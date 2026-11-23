@@ -1,0 +1,171 @@
+# loker-nx: Desain Sistem Loker IoT
+
+Status: DRAFT, belum disetujui. Tanggal: 2026-11-23.
+Pemilik: Dhimas. Pelanggan: proyek mahasiswa (nama dan kontak tidak dicatat di repo).
+
+## 1. Intent dan alasan
+
+Pelanggan ingin sistem loker yang dikunci dan dibuka secara elektronik. Pengguna mendaftar lewat web, memakai loker, dan membukanya tanpa kunci fisik. Pintu digerakkan oleh PLC dengan solenoid. Satu monitor kecil di lokasi menampilkan status loker.
+
+Proyek ini berumur pendek, dikerjakan oleh satu orang, dan harus bisa didemokan. Karena itu desain memilih paling sedikit komponen yang masih aman untuk pintu fisik.
+
+## 2. Tujuan, bukan-tujuan, anti-tujuan
+
+Tujuan:
+- Pengguna mendaftar, login, memilih atau menerima loker, dan membukanya lewat web di HP.
+- Admin mengelola loker dan pengguna, dan melihat audit log.
+- Monitor di lokasi menampilkan status seluruh loker secara langsung.
+- Seluruh sistem berjalan di satu PC di lokasi, tetap berfungsi tanpa internet.
+- Seluruh sistem bisa dikembangkan dan didemokan tanpa PLC asli.
+
+Bukan-tujuan:
+- Multi-lokasi, multi-tenant, atau skala besar.
+- Pembayaran, penagihan, atau integrasi pihak ketiga.
+- Aplikasi mobile native.
+- Ketersediaan tinggi (redundansi server).
+
+Anti-tujuan (dianggap gagal walau secara teknis jalan):
+- Ada jalur apa pun yang membuka pintu tanpa melewati pemeriksaan dan audit di server.
+- Pintu terbuka atau terkunci permanen karena PC hang atau mati.
+- Sistem tidak bisa didemokan karena menunggu perangkat keras.
+
+## 3. Batasan
+
+- Satu PC Windows sekaligus server, gateway, dan penampil monitor.
+- Satu monitor kecil, hanya sebagai papan status.
+- PLC berkomunikasi lewat Modbus. Jenis (TCP atau RTU) dan merek belum diketahui.
+- SQLite sebagai database (proyek jangka pendek, satu mesin).
+- Monorepo Nx. Web berasal dari starter `archmage-blackcorp-next-starter` (Next 16, React 19, Tailwind v4, shadcn, pnpm).
+- Cara membuka loker belum final. Asumsi: lewat web.
+
+## 4. Arsitektur
+
+```
+ PC (satu mesin, Windows)
+ ┌──────────────────────────────────────────────────────────┐
+ │  Board (.NET Avalonia) ──SSE, read-only──┐               │
+ │                                          ▼               │
+ │  HP user ──(Wi-Fi lokasi)──────────► Next.js (fullstack) │
+ │                                      UI + API + auth     │
+ │                                          │               │
+ │                                          ▼               │
+ │                                    SQLite (WAL)          │
+ │                                          ▲               │
+ │                                          │ poll ~200 ms  │
+ │                                    Gateway (Node service)│
+ │                                          │ Modbus master │
+ └──────────────────────────────────────────┼───────────────┘
+                                            ▼
+                                  PLC ──► solenoid + sensor pintu
+```
+
+### Prinsip
+
+1. Next.js adalah satu-satunya otak. Otorisasi, validasi, dan audit hanya ada di sana.
+2. Gateway adalah penerjemah. Ia tidak tahu user atau booking.
+3. Board hanya membaca. Tidak ada endpoint tulis untuk board.
+4. PLC memegang logika pintu: durasi solenoid (timer di program PLC), interlock, dan status fisik.
+5. Database adalah satu-satunya bus antara Next dan gateway.
+
+### Komponen
+
+| Komponen | Teknologi | Tugas |
+|---|---|---|
+| `apps/web` | Next.js, Drizzle, better-sqlite3 | UI pengguna dan admin, API, auth, SSE |
+| `apps/gateway` | Node, `modbus-serial` | Ambil `commands`, tulis ke PLC, baca status, tulis `events` |
+| `apps/board` | .NET Avalonia | Papan status layar penuh, hanya membaca |
+| `packages/contracts` | zod | Skema API, tipe, definisi perintah dan event |
+| `packages/drivers` | TypeScript | `LockerDriver`, `ModbusDriver`, `SimulatedDriver` |
+
+### Alur membuka loker
+
+1. Pengguna memindai stiker QR di pintu (`/l/{lockerId}`), login, lalu menekan Buka.
+2. Next memeriksa: sesi valid, loker milik pengguna, masih dalam masa pakai, rate limit.
+3. Next menulis baris `commands` (status `pending`, `id` unik) dan baris audit dalam satu transaksi.
+4. Gateway mengambil perintah itu, menulis coil Modbus untuk loker tersebut, dan mengubah status menjadi `sent`.
+5. PLC menyalakan solenoid selama waktu yang diatur di programnya.
+6. Gateway membaca sensor pintu, menulis `events`, dan menutup perintah (`done` atau `failed`).
+7. Next mendorong hasil lewat SSE ke HP pengguna dan ke board.
+
+### Komunikasi Next dan gateway
+
+Lewat SQLite. Gateway melakukan polling `commands` tiap sekitar 200 ms dan menulis `events`. Next membaca `events` baru untuk SSE. Latensi 200 sampai 400 ms dapat diterima untuk membuka pintu. Keuntungan: perintah yang sudah tercatat tidak hilang bila Next restart, dan gateway tetap memegang koneksi PLC.
+
+Dua proses menulis ke satu file SQLite. Pakai mode WAL dan `busy_timeout`. Transaksi pendek.
+
+## 5. Model data (garis besar)
+
+- `users`: id, email, password_hash, role (`user`, `admin`), created_at.
+- `lockers`: id, label, plc_address (peta coil dan input), status.
+- `assignments`: id, locker_id, user_id, starts_at, ends_at, status.
+- `commands`: id, type (`unlock`), locker_id, requested_by, status (`pending`, `sent`, `done`, `failed`, `expired`), error, created_at, expires_at.
+- `events`: id (autoincrement, dipakai sebagai kursor SSE), locker_id, kind (`door_open`, `door_closed`, `fault`, `plc_offline`), payload, created_at.
+- `audit_log`: id, actor, action, locker_id, result, created_at.
+
+## 6. Keamanan
+
+- Web hanya dilayani di jaringan lokal (Wi-Fi lokasi). Kehadiran fisik terbukti dengan keberadaan di jaringan itu. Tidak ada tunnel pada versi pertama.
+- Stiker QR per pintu hanya berisi alamat loker, bukan rahasia. Otorisasi tetap berasal dari sesi login.
+- Password di-hash (argon2 atau bcrypt), rate limit pada login, registrasi, dan buka.
+- Endpoint admin hanya untuk role `admin`. Board memakai token baca-saja.
+- PLC berada di jaringan atau NIC terpisah dan hanya dijangkau gateway.
+- Setiap perintah dan hasilnya tercatat di `audit_log`.
+- Tidak ada rahasia di repo. Konfigurasi lewat environment variable.
+
+## 7. Ketahanan dan keselamatan
+
+- Timer solenoid ada di program PLC, bukan di software.
+- Perintah punya `id` (idempoten) dan `expires_at`. Perintah kedaluwarsa tidak dieksekusi belakangan.
+- Setelah reboot, gateway membaca status fisik dari PLC dan menjadikannya sumber kebenaran.
+- Bila gateway mati, perintah menumpuk lalu kedaluwarsa. Web menampilkan "perangkat offline".
+- Semua proses berjalan sebagai Windows service dengan auto-restart (WinSW atau NSSM). Restart otomatis Windows Update dimatikan pada jam operasional. UPS disarankan. Jam sistem disinkronkan (NTP).
+- Perilaku saat listrik atau PC mati ditentukan di sisi PLC dan perangkat keras: fail-secure atau fail-safe, dan pelepas darurat manual. Ini keputusan pelanggan, harus ditanyakan.
+- Backup: salin SQLite lewat `.backup` setiap malam ke folder lain.
+
+## 8. Pendekatan yang dipertimbangkan
+
+1. **Next.js fullstack tanpa proses terpisah.** Paling sederhana, tapi koneksi PLC hidup di proses yang bisa restart dan hot reload. Ditolak karena risiko untuk pintu fisik.
+2. **Next.js + NestJS + MQTT + MCU.** Lebih "standar IoT", tapi menambah backend, broker, dan firmware tanpa kebutuhan jelas karena PLC sudah menggerakkan solenoid. Ditolak (YAGNI). MCU dan MQTT bisa ditambahkan nanti sebagai driver baru.
+3. **Next.js + gateway Node terpisah dengan SQLite sebagai bus.** Dipilih. Satu codebase, satu database, dua proses, dan gateway tidak mati bersama Next.
+
+Pilihan kiosk:
+- Browser fullscreen ke `/board`: paling murah.
+- Native .NET Avalonia: dipilih karena disebut pelanggan sebagai "desktop native". Lingkupnya hanya papan status. Dapat ditukar ke browser tanpa mengubah bagian lain.
+- Flutter ditolak: library Modbus dan serial lebih lemah, dukungan Nx lebih buruk, dan .NET sejalan dengan stack Dhimas.
+
+## 9. Keputusan yang saya ambil (bukan kesepakatan)
+
+- Drizzle dan better-sqlite3, bukan TypeORM (dekorator TypeORM merepotkan di Turbopack).
+- Gateway di Node, supaya satu bahasa dengan web dan memakai `modbus-serial`.
+- Polling DB 200 ms sebagai bus, bukan HTTP atau antrean pesan.
+- Pemesanan loker oleh pengguna dari daftar kosong, dengan override admin.
+- Tanpa akses internet pada versi pertama.
+
+## 10. Pertanyaan untuk pelanggan
+
+1. Merek dan model PLC, jumlah I/O, dan Modbus TCP atau RTU (RS485)?
+2. Jumlah loker dan jumlah unit kontrol?
+3. Loker untuk titip harian, sewa berhari-hari, atau paket kurir? Siapa yang menetapkan loker?
+4. Apakah registrasi harus bisa dari luar lokasi?
+5. Apakah "desktop native" wajib, dan kenapa?
+6. Perilaku solenoid saat listrik mati, dan apakah ada pelepas darurat?
+7. OS dan spesifikasi PC, serta jaringan Wi-Fi lokasi yang akan dipakai pengguna?
+8. Siapa yang memprogram PLC dan peta register (coil, input, register) disepakati bersama?
+
+## 11. Diserahkan ke pembangun
+
+- Peta register Modbus final setelah PLC diketahui.
+- Detail UI web dan papan status (ikuti token dan konvensi starter).
+- Pilihan hashing, library QR, dan format stiker.
+- Detail layanan Windows dan kiosk lockdown.
+
+## 12. Struktur monorepo
+
+```
+apps/web        Next.js fullstack + SQLite
+apps/gateway    Node service, Modbus master
+apps/board      .NET Avalonia, papan status
+packages/contracts
+packages/drivers
+docs/superpowers/{specs,plans}
+```
