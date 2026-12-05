@@ -9,7 +9,6 @@ Prinsip kerja: TDD (tes dulu), `SimulatedDriver` sebelum PLC asli, commit kecil 
 - Inisialisasi Nx dengan pnpm workspace (`apps/*`, `packages/*`).
 - Salin starter `archmage-blackcorp-next-starter` ke `apps/web` (salin file, bukan submodule). Bawa `CLAUDE.md` dan `DESIGN.md` starter ke `apps/web`.
 - Hapus route group `(landing)`. Sisakan `(auth)` (login, registrasi) dan dashboard.
-- Pasang `@nx-dotnet/core` untuk `apps/board` nanti.
 - Target Nx: `typecheck`, `lint`, `test`, `build` per proyek. CI GitHub Actions untuk web dan packages.
 - Selesai bila: `pnpm nx run-many -t typecheck lint build` hijau, dan `apps/web` jalan dengan login, registrasi, dashboard kosong.
 
@@ -46,18 +45,19 @@ Prinsip kerja: TDD (tes dulu), `SimulatedDriver` sebelum PLC asli, commit kecil 
 ## Fase 5: UI web
 
 - Halaman pengguna: loker saya, tombol Buka, hasil langsung.
-- Rute `/l/[lockerId]` untuk stiker QR, dengan login lalu langsung ke loker itu.
+- Web hanya dua halaman: `/login` (masuk dan daftar dalam satu halaman) dan `/app/dashboard`. Admin memakai dashboard yang sama dengan bagian tambahan.
 - Halaman admin: loker, pengguna, audit log.
 - SSE untuk pembaruan langsung (kursor `events.id`).
-- Generator PDF stiker QR per loker.
+- Rute `/scan`: verifikasi token QR, pasang cookie `presence`, alihkan ke dashboard.
+- `GET /api/kiosk/qr` dan `GET /api/kiosk/lockers` dengan token kiosk.
 - Ikuti konvensi starter: token warna, shadcn lewat CLI, nama file kebab-case.
-- Selesai bila: alur penuh di HP (pindai QR, login, buka) berjalan di atas simulator.
+- Selesai bila: alur penuh di HP (pindai QR kiosk, login, pakai loker, buka) berjalan di atas simulator.
 
-## Fase 6: Papan status (board)
+## Fase 6: Kiosk (Flutter Windows)
 
-- Pertama: halaman `/board` di Next (read-only token) sebagai referensi.
-- `apps/board` Avalonia: layar penuh, peta loker, status langsung lewat SSE, petunjuk dan alamat Wi-Fi.
-- Selesai bila: board menampilkan perubahan status dalam kurang dari satu detik, tanpa endpoint tulis.
+- `apps/kiosk` Flutter target Windows: layar penuh, daftar loker tersedia lewat SSE, QR dinamis yang diperbarui tiap 20 detik, nama Wi-Fi.
+- Target Nx lewat `nx:run-commands` (`flutter analyze`, `flutter test`, `flutter build windows`).
+- Selesai bila: kiosk menampilkan perubahan status dalam kurang dari satu detik dan QR yang dipindai membawa HP ke dashboard.
 
 ## Fase 7: ModbusDriver dan PLC asli
 
@@ -69,9 +69,9 @@ Bergantung pada jawaban pelanggan (pertanyaan 1 dan 8 di desain).
 
 ## Fase 8: Pengerasan dan deployment
 
-- Windows service untuk web dan gateway (auto-restart), kiosk lockdown untuk board, auto-login.
+- Windows service untuk web dan gateway (auto-restart), kiosk lockdown untuk `apps/kiosk`, auto-login.
 - Matikan restart otomatis Windows Update, atur NTP, backup SQLite malam hari.
-- Pemeriksaan keamanan: rate limit, endpoint admin, token board, akses jaringan, tanpa rahasia di repo.
+- Pemeriksaan keamanan: rate limit, endpoint admin, token kiosk, akses jaringan, tanpa rahasia di repo.
 - Uji kegagalan: cabut listrik, matikan gateway, matikan Next, penuh disk.
 - Selesai bila: daftar periksa deployment selesai dan skenario kegagalan terdokumentasi.
 
@@ -86,7 +86,7 @@ Bergantung pada jawaban pelanggan (pertanyaan 1 dan 8 di desain).
 | Risiko | Dampak | Penanganan |
 |---|---|---|
 | Peta register PLC belum jelas | Fase 7 mundur | Simulator dan antarmuka driver |
-| Pelanggan mewajibkan akses dari luar lokasi | Perubahan keamanan | Tambahkan tunnel terisolasi dan QR dinamis di board |
+| Pelanggan mewajibkan akses dari luar lokasi | Perubahan keamanan | Tambahkan tunnel terisolasi; QR kiosk tetap jadi bukti kehadiran |
 | PC mati atau hang | Sistem tidak bisa dipakai | Service auto-restart, UPS, timer di PLC, pelepas manual |
 | Dua proses menulis SQLite | Kunci database | WAL, transaksi pendek, `busy_timeout` |
 | Waktu proyek singkat | Tidak selesai | Fase 0 sampai 5 sudah menghasilkan demo penuh dengan simulator |

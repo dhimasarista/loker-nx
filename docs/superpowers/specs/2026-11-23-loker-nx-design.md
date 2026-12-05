@@ -43,7 +43,7 @@ Anti-tujuan (dianggap gagal walau secara teknis jalan):
 ```
  PC (satu mesin, Windows)
  ┌──────────────────────────────────────────────────────────┐
- │  Board (.NET Avalonia) ──SSE, read-only──┐               │
+ │  Kiosk (Flutter Windows) ──SSE + QR──────┐               │
  │                                          ▼               │
  │  HP user ──(Wi-Fi lokasi)──────────► Next.js (fullstack) │
  │                                      UI + API + auth     │
@@ -63,7 +63,7 @@ Anti-tujuan (dianggap gagal walau secara teknis jalan):
 
 1. Next.js adalah satu-satunya otak. Otorisasi, validasi, dan audit hanya ada di sana.
 2. Gateway adalah penerjemah. Ia tidak tahu user atau booking.
-3. Board hanya membaca. Tidak ada endpoint tulis untuk board.
+3. Kiosk hanya membaca status dan mengambil QR. Tidak ada endpoint yang mengubah data untuk kiosk.
 4. PLC memegang logika pintu: durasi solenoid (timer di program PLC), interlock, dan status fisik.
 5. Database adalah satu-satunya bus antara Next dan gateway.
 
@@ -73,19 +73,31 @@ Anti-tujuan (dianggap gagal walau secara teknis jalan):
 |---|---|---|
 | `apps/web` | Next.js, Drizzle, better-sqlite3 | UI pengguna dan admin, API, auth, SSE |
 | `apps/gateway` | Node, `modbus-serial` | Ambil `commands`, tulis ke PLC, baca status, tulis `events` |
-| `apps/board` | .NET Avalonia | Papan status layar penuh, hanya membaca |
+| `apps/kiosk` | Flutter (target Windows) | Layar penuh di monitor lokasi: daftar loker tersedia dan QR dinamis |
 | `packages/contracts` | zod | Skema API, tipe, definisi perintah dan event |
 | `packages/drivers` | TypeScript | `LockerDriver`, `ModbusDriver`, `SimulatedDriver` |
 
 ### Alur membuka loker
 
-1. Pengguna memindai stiker QR di pintu (`/l/{lockerId}`), login, lalu menekan Buka.
-2. Next memeriksa: sesi valid, loker milik pengguna, masih dalam masa pakai, rate limit.
+1. Pengguna memindai QR dinamis di layar kiosk, login bila belum, lalu menekan Buka di dashboard (lihat "Alur QR").
+2. Next memeriksa: sesi valid, bukti kehadiran (cookie dari scan QR) masih berlaku, loker milik pengguna, masih dalam masa pakai, rate limit.
 3. Next menulis baris `commands` (status `pending`, `id` unik) dan baris audit dalam satu transaksi.
 4. Gateway mengambil perintah itu, menulis coil Modbus untuk loker tersebut, dan mengubah status menjadi `sent`.
 5. PLC menyalakan solenoid selama waktu yang diatur di programnya.
 6. Gateway membaca sensor pintu, menulis `events`, dan menutup perintah (`done` atau `failed`).
-7. Next mendorong hasil lewat SSE ke HP pengguna dan ke board.
+7. Next mendorong hasil lewat SSE ke HP pengguna dan ke kiosk.
+
+### Alur QR
+
+Diputuskan 2026-12-05: QR dinamis di layar kiosk, dipindai HP pengguna. Tanpa scanner atau kamera tambahan, satu QR untuk semua loker, dan foto QR lama tidak bisa dipakai.
+
+1. Kiosk meminta `GET /api/kiosk/qr` (token kiosk dari environment) tiap 20 detik. Server menjawab URL `http://{host}/scan?t={token}`. Token berisi `kioskId` dan waktu kedaluwarsa 45 detik, ditandatangani HMAC-SHA256 dengan rahasia server.
+2. Kiosk menampilkan QR itu bersama daftar loker tersedia (`GET /api/kiosk/lockers` + SSE) dan nama Wi-Fi lokasi.
+3. HP memindai QR dan membuka `/scan`. Server memverifikasi tanda tangan dan masa berlaku, lalu memasang cookie `presence` (httpOnly, ditandatangani, berlaku 10 menit) dan mengalihkan ke `/app/dashboard`, atau ke `/login` dulu bila belum login.
+4. Dashboard: bila belum punya loker, pengguna memilih loker tersedia dan menekan Pakai. Bila sudah punya, tombol Buka.
+5. `POST /api/lockers/{id}/unlock` ditolak bila cookie `presence` tidak ada atau kedaluwarsa. Pengguna diminta memindai QR lagi.
+
+Token QR bukan alat otorisasi. Ia hanya membuktikan pengguna berada di depan kiosk dalam beberapa menit terakhir. Otorisasi tetap dari sesi login dan kepemilikan loker.
 
 ### Komunikasi Next dan gateway
 
@@ -105,9 +117,9 @@ Dua proses menulis ke satu file SQLite. Pakai mode WAL dan `busy_timeout`. Trans
 ## 6. Keamanan
 
 - Web hanya dilayani di jaringan lokal (Wi-Fi lokasi). Kehadiran fisik terbukti dengan keberadaan di jaringan itu. Tidak ada tunnel pada versi pertama.
-- Stiker QR per pintu hanya berisi alamat loker, bukan rahasia. Otorisasi tetap berasal dari sesi login.
+- QR kiosk hanya bukti kehadiran: berumur 45 detik, ditandatangani HMAC, dan rahasianya hanya ada di server. Otorisasi tetap berasal dari sesi login.
 - Password di-hash (argon2 atau bcrypt), rate limit pada login, registrasi, dan buka.
-- Endpoint admin hanya untuk role `admin`. Board memakai token baca-saja.
+- Endpoint admin hanya untuk role `admin`. Kiosk memakai token sendiri yang hanya bisa membaca status dan mengambil QR.
 - PLC berada di jaringan atau NIC terpisah dan hanya dijangkau gateway.
 - Setiap perintah dan hasilnya tercatat di `audit_log`.
 - Tidak ada rahasia di repo. Konfigurasi lewat environment variable.
@@ -129,9 +141,8 @@ Dua proses menulis ke satu file SQLite. Pakai mode WAL dan `busy_timeout`. Trans
 3. **Next.js + gateway Node terpisah dengan SQLite sebagai bus.** Dipilih. Satu codebase, satu database, dua proses, dan gateway tidak mati bersama Next.
 
 Pilihan kiosk:
-- Browser fullscreen ke `/board`: paling murah.
-- Native .NET Avalonia: dipilih karena disebut pelanggan sebagai "desktop native". Lingkupnya hanya papan status. Dapat ditukar ke browser tanpa mengubah bagian lain.
-- Flutter ditolak: library Modbus dan serial lebih lemah, dukungan Nx lebih buruk, dan .NET sejalan dengan stack Dhimas.
+- Flutter dengan target Windows: dipilih (keputusan Dhimas, 2026-12-05). Kiosk tidak bicara Modbus, jadi kelemahan library Modbus di Flutter tidak berpengaruh. Lingkupnya daftar loker dan QR.
+- Browser fullscreen: cadangan bila build Windows bermasalah. API yang sama dipakai.
 
 ## 9. Keputusan yang saya ambil (bukan kesepakatan)
 
@@ -156,7 +167,7 @@ Pilihan kiosk:
 
 - Peta register Modbus final setelah PLC diketahui.
 - Detail UI web dan papan status (ikuti token dan konvensi starter).
-- Pilihan hashing, library QR, dan format stiker.
+- Pilihan hashing dan library QR.
 - Detail layanan Windows dan kiosk lockdown.
 
 ## 12. Struktur monorepo
@@ -164,7 +175,7 @@ Pilihan kiosk:
 ```
 apps/web        Next.js fullstack + SQLite
 apps/gateway    Node service, Modbus master
-apps/board      .NET Avalonia, papan status
+apps/kiosk      Flutter (Windows), daftar loker + QR
 packages/contracts
 packages/drivers
 docs/superpowers/{specs,plans}

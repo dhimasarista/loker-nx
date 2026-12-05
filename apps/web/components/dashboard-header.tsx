@@ -3,14 +3,13 @@
 import Image from "next/image";
 import * as React from "react";
 import { ModeToggle } from "@/components/mode-toggle";
-import { Search, Bell, Mail, LogOut, Settings, User } from "lucide-react";
+import { Search, Bell, Mail, LogOut } from "lucide-react";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -98,10 +97,10 @@ export function DashboardHeader() {
                 </div>
                 <div className="hidden flex-col text-sm md:flex">
                   <span className="leading-none font-semibold text-foreground">
-                    Totok Michael
+                    Pengguna
                   </span>
                   <span className="mt-1 text-xs text-muted-foreground">
-                    tmichael20@mail.com
+                    pengguna@contoh.com
                   </span>
                 </div>
               </div>
@@ -109,34 +108,17 @@ export function DashboardHeader() {
             <DropdownMenuContent className="w-56" align="end" forceMount>
               <DropdownMenuLabel className="font-normal">
                 <div className="flex flex-col space-y-1">
-                  <p className="text-sm leading-none font-medium">
-                    Totok Michael
-                  </p>
+                  <p className="text-sm leading-none font-medium">Pengguna</p>
                   <p className="text-xs leading-none text-muted-foreground">
-                    tmichael20@mail.com
+                    pengguna@contoh.com
                   </p>
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                <DropdownMenuItem asChild>
-                  <Link href="/app/settings">
-                    <User className="mr-2 h-4 w-4" />
-                    <span>Profile</span>
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/app/settings">
-                    <Settings className="mr-2 h-4 w-4" />
-                    <span>Settings</span>
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <Link href="/">
                   <LogOut className="mr-2 h-4 w-4" />
-                  <span>Log out</span>
+                  <span>Keluar</span>
                 </Link>
               </DropdownMenuItem>
             </DropdownMenuContent>

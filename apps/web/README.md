@@ -2,7 +2,7 @@
 
 Web fullstack loker-nx: UI pengguna dan admin, API, auth. Berasal dari starter `archmage-blackcorp-next-starter` (Next.js 16, React 19, Tailwind v4, shadcn/ui).
 
-Status Fase 0: login, registrasi, dan dashboard masih UI saja. Auth dan database masuk di Fase 2.
+Web hanya dua halaman: `/login` (masuk dan daftar) dan `/app/dashboard`. Keduanya masih UI saja sampai Fase 2. Auth dan database masuk di Fase 2.
 
 ## Menjalankan
 
@@ -18,10 +18,8 @@ pnpm nx run @loker/web:build
 
 ```
 app/
-  (auth)/login/      masuk
-  (auth)/register/   daftar
+  (auth)/login/      masuk dan daftar (dua tab)
   app/dashboard/     dashboard pengguna
-  app/settings/      pengaturan (layout saja)
 components/
   ui/                output shadcn, ubah lewat CLI
   auth/              kerangka halaman auth

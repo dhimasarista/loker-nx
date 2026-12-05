@@ -2,12 +2,7 @@
 
 import * as React from "react";
 import { useState } from "react";
-import {
-  LayoutDashboard,
-  Settings,
-  LayoutGrid,
-  type LucideIcon,
-} from "lucide-react";
+import { LayoutDashboard, LayoutGrid, type LucideIcon } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 import {
@@ -47,19 +42,12 @@ type MenuItem = {
   badge?: string;
 };
 
-const data: { menu: MenuItem[]; general: MenuItem[] } = {
+const data: { menu: MenuItem[] } = {
   menu: [
     {
       title: "Dashboard",
       url: "/app/dashboard",
       icon: LayoutDashboard,
-    },
-  ],
-  general: [
-    {
-      title: "Settings",
-      url: "/app/settings",
-      icon: Settings,
     },
   ],
 };
@@ -253,17 +241,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
               {renderMenuItems(data.menu)}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup>
-          <SidebarGroupLabel className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground/60 group-data-[collapsible=icon]:hidden">
-            GENERAL
-          </SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-1">
-              {renderMenuItems(data.general)}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
