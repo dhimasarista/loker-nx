@@ -3,6 +3,7 @@ packages:
   - packages/*
 
 allowBuilds:
+  "@serialport/bindings-cpp": true
   msw: true
   nx: true
   sharp: true

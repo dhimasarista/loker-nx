@@ -1,0 +1,72 @@
+# loker-nx: Kontrak runtime
+
+Tanggal: 2026-12-05. Pelengkap `2026-11-23-loker-nx-design.md`. Dokumen ini mengikat `apps/web`, `apps/gateway`, dan `apps/kiosk`.
+
+## Database
+
+- Satu file SQLite, default `data/loker.db` di root repo (folder `data/` di-gitignore). Override lewat `LOKER_DB_PATH` (absolut, atau relatif terhadap cwd proses).
+- Dibuka hanya lewat `openDatabase(path)` dari `@loker/core` (`node:sqlite`, WAL, `busy_timeout` 5 detik, migrasi otomatis). Satu koneksi per proses.
+- Semua logika domain ada di `@loker/core`. Web dan gateway tidak menulis SQL sendiri.
+
+## Environment
+
+| Variabel | Dipakai | Arti |
+|---|---|---|
+| `LOKER_DB_PATH` | web, gateway | Lokasi file SQLite |
+| `QR_SECRET` | web | Rahasia HMAC token QR dan cookie presence, minimal 32 karakter |
+| `KIOSK_TOKEN` | web, kiosk | Bearer token kiosk, minimal 32 karakter |
+| `PUBLIC_BASE_URL` | web | URL yang dibuka HP, mis. `http://192.168.1.10:3000` |
+| `WIFI_NAME` | web | Nama Wi-Fi lokasi yang ditampilkan kiosk |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | web | Admin awal, dibuat saat start bila belum ada |
+| `SEED_LOCKERS` | web | Jumlah loker contoh untuk database kosong (default 12) |
+| `DRIVER` | gateway | `simulated` (default) atau `modbus` |
+| `POLL_MS` | gateway | Interval polling, default 200 |
+| `SIM_AUTO_CLOSE_MS` | gateway | Simulator menutup pintu otomatis setelah N ms (default 5000, 0 = tidak) |
+| `MODBUS_TRANSPORT` | gateway | `tcp` atau `rtu` |
+| `MODBUS_HOST`, `MODBUS_PORT` | gateway | Modbus TCP |
+| `MODBUS_SERIAL_PATH`, `MODBUS_BAUD` | gateway | Modbus RTU (RS485) |
+| `MODBUS_UNIT_ID`, `MODBUS_TIMEOUT_MS` | gateway | Slave id (default 1), timeout per request (default 1000) |
+| `BACKUP_DIR`, `BACKUP_KEEP` | gateway | Backup malam (02:00 waktu lokal), default `data/backups`, simpan 14 |
+| `LOKER_API_BASE` | kiosk | Base URL web, default `http://localhost:3000` |
+
+## HTTP API (apps/web)
+
+Semua error memakai `apiErrorSchema` dari contracts: `{ "error": { "code", "message" } }`. Status: validation_failed 400, unauthorized 401, forbidden 403, not_found 404, conflict 409, rate_limited 429, device_offline 503, internal 500.
+
+Pengguna (cookie sesi `loker_session`, httpOnly, SameSite=Lax):
+- `POST /api/lockers/{id}/unlock`: wajib sesi, cookie `loker_presence` yang valid, Origin sama dengan host, rate limit `unlock` per user. Jawaban 202 `unlockResponseSchema`. Tanpa presence: 403 dengan pesan "Pindai QR di kiosk dulu".
+- `GET /api/commands/{id}`: status perintah milik sendiri (admin: semua).
+- `GET /api/events`: SSE untuk dashboard (lihat format di bawah).
+- Form login, daftar, pakai, lepas, keluar, dan aksi admin memakai Server Actions.
+
+Scan:
+- `GET /scan?t={token}`: verifikasi token `kiosk_qr`, pasang cookie `loker_presence` (token `presence`, subject = kioskId, 10 menit, httpOnly, SameSite=Lax), alihkan ke `/app/dashboard`. Belum login: alihkan ke `/login?next=/app/dashboard`, cookie tetap dipasang. Token salah atau kedaluwarsa: halaman `/login` dengan pesan "QR kedaluwarsa, pindai ulang".
+
+Kiosk (header `Authorization: Bearer {KIOSK_TOKEN}`, dibandingkan timing-safe; salah = 401):
+- `GET /api/kiosk/qr` → `{ "url": "http://.../scan?t=...", "expiresAt": "ISO", "refreshSeconds": 20 }`. TTL token 45 detik.
+- `GET /api/kiosk/lockers` → snapshot (format di bawah).
+- `GET /api/kiosk/events` → SSE.
+
+Snapshot:
+```json
+{
+  "lockers": [{ "id": "A01", "label": "Loker A01", "status": "available", "door": "closed" }],
+  "gateway": { "online": true, "plcOnline": true },
+  "wifiName": "LOKER-WIFI",
+  "generatedAt": "2026-12-05T10:00:00.000Z"
+}
+```
+
+SSE (kiosk dan dashboard): server memeriksa database tiap 500 ms.
+- `event: snapshot` dengan data snapshot di atas, dikirim saat terhubung dan setiap kali isinya (tanpa `generatedAt`) berubah. Ini menangkap perubahan pemesanan, pintu, dan status gateway.
+- `event: door` dengan data `StoredEvent` dari `@loker/core` untuk setiap baris `events` baru (kursor `events.id`, mendukung header `Last-Event-ID`).
+- Komentar `: ping` tiap 15 detik.
+- Dashboard pengguna menerima snapshot yang sama (tanpa alamat PLC dan tanpa email pemegang).
+
+## Gateway (apps/gateway)
+
+Loop tiap `POLL_MS`:
+1. `recordHeartbeat(db, plcOnline, now)`.
+2. `driver.readState()` → `applyDoorStates`. Gagal: sekali `markPlcOffline` per transisi ke offline.
+3. `takePendingCommands` → untuk tiap perintah: `markCommandSent`, `driver.unlock`. Berhasil: `finishCommand ok`. `io_error`: baca ulang state; pintu terbuka berarti `ok`, selain itu `failed`. Kegagalan lain: `failed` dengan kode driver.
+Saat start: `failInterruptedCommands`, lalu baca state (rekonsiliasi). Peta loker (coil, input pintu) dibaca dari tabel `lockers` dan dimuat ulang tiap 5 detik.

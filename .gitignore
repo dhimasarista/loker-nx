@@ -44,3 +44,6 @@ next-env.d.ts
 .nx/cache
 .nx/workspace-data
 dist
+
+# Runtime data (SQLite, backups)
+data/

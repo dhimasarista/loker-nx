@@ -1,0 +1,22 @@
+{
+  "name": "@loker/gateway",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run --coverage",
+    "start": "node --env-file-if-exists=.env dist/main.js"
+  },
+  "dependencies": {
+    "@loker/contracts": "workspace:*",
+    "@loker/core": "workspace:*",
+    "@loker/drivers": "workspace:*",
+    "modbus-serial": "^8.0.25"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
+  }
+}
