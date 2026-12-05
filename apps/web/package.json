@@ -39,7 +39,7 @@
     "typescript": "^5.9.3"
   },
   "engines": {
-    "node": ">=20.9"
+    "node": ">=22.16"
   },
   "packageManager": "pnpm@12.4.1"
 }

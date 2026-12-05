@@ -1,0 +1,92 @@
+/**
+ * Append only. Index i upgrades user_version i to i + 1.
+ * Timestamps are ISO strings with milliseconds (see contracts timestampSchema),
+ * so string comparison is time order.
+ */
+export const MIGRATIONS: readonly string[] = [
+  `
+  CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('user', 'admin')),
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE sessions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  );
+  CREATE INDEX sessions_user ON sessions (user_id);
+
+  CREATE TABLE lockers (
+    id TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    coil INTEGER NOT NULL UNIQUE,
+    door_input INTEGER NOT NULL UNIQUE,
+    status TEXT NOT NULL CHECK (status IN ('available', 'assigned', 'disabled')),
+    door TEXT NOT NULL DEFAULT 'unknown' CHECK (door IN ('open', 'closed', 'unknown'))
+  );
+
+  CREATE TABLE assignments (
+    id TEXT PRIMARY KEY,
+    locker_id TEXT NOT NULL REFERENCES lockers (id),
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('active', 'released', 'expired'))
+  );
+  CREATE UNIQUE INDEX assignments_one_active_locker
+    ON assignments (locker_id) WHERE status = 'active';
+  CREATE UNIQUE INDEX assignments_one_active_user
+    ON assignments (user_id) WHERE status = 'active';
+
+  CREATE TABLE commands (
+    id TEXT PRIMARY KEY,
+    type TEXT NOT NULL CHECK (type IN ('unlock')),
+    locker_id TEXT NOT NULL REFERENCES lockers (id),
+    requested_by TEXT NOT NULL,
+    status TEXT NOT NULL
+      CHECK (status IN ('pending', 'sent', 'done', 'failed', 'expired')),
+    error TEXT,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX commands_status ON commands (status, created_at);
+
+  CREATE TABLE events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    locker_id TEXT,
+    kind TEXT NOT NULL
+      CHECK (kind IN ('door_open', 'door_closed', 'fault', 'plc_offline')),
+    payload TEXT,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor TEXT NOT NULL,
+    action TEXT NOT NULL,
+    locker_id TEXT,
+    result TEXT NOT NULL,
+    detail TEXT,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE rate_limits (
+    key TEXT PRIMARY KEY,
+    window_start TEXT NOT NULL,
+    count INTEGER NOT NULL
+  );
+
+  CREATE TABLE gateway_status (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    seen_at TEXT NOT NULL,
+    plc_online INTEGER NOT NULL
+  );
+  `,
+];

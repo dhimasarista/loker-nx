@@ -10,7 +10,7 @@
     "format:check": "prettier --check ."
   },
   "engines": {
-    "node": ">=20.9"
+    "node": ">=22.16"
   },
   "packageManager": "pnpm@12.4.1",
   "devDependencies": {

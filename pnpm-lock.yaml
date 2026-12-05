@@ -282,6 +282,16 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  packages/core:
+    dependencies:
+      '@loker/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+
   packages/drivers:
     dependencies:
       '@loker/contracts':
