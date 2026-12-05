@@ -288,6 +288,12 @@ importers:
         specifier: workspace:*
         version: link:../contracts
 
+  packages/signed-token:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+
 packages:
 
   '@alloc/quick-lru@5.3.0':
