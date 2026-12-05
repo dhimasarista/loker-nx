@@ -1,0 +1,28 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "kiosk",
+  "projectType": "application",
+  "sourceRoot": "apps/kiosk/lib",
+  "targets": {
+    "analyze": {
+      "executor": "nx:run-commands",
+      "options": { "command": "flutter analyze", "cwd": "apps/kiosk" }
+    },
+    "flutter-test": {
+      "executor": "nx:run-commands",
+      "options": { "command": "flutter test", "cwd": "apps/kiosk" }
+    },
+    "build-windows": {
+      "executor": "nx:run-commands",
+      "outputs": ["{projectRoot}/build/windows"],
+      "options": {
+        "command": "flutter build windows --release",
+        "cwd": "apps/kiosk"
+      }
+    },
+    "run": {
+      "executor": "nx:run-commands",
+      "options": { "command": "flutter run -d windows", "cwd": "apps/kiosk" }
+    }
+  }
+}
