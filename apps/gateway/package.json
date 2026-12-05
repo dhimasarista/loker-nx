@@ -8,7 +8,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run --coverage",
-    "start": "node --env-file-if-exists=.env dist/main.js"
+    "start": "node --env-file-if-exists=.env dist/main.js",
+    "dev": "node scripts/dev.mjs",
+    "backup": "node --env-file-if-exists=.env dist/backup-cli.js"
   },
   "dependencies": {
     "@loker/contracts": "workspace:*",

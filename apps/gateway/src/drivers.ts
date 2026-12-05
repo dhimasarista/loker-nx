@@ -1,0 +1,119 @@
+import { listLockers, type Database } from "@loker/core";
+import {
+  ModbusDriver,
+  type LockerDriver,
+  type ModbusClient,
+  type ModbusLocker,
+} from "@loker/drivers";
+import type { GatewayConfig } from "./config.js";
+import { describeError, type Logger } from "./logger.js";
+import type { Scheduler } from "./scheduler.js";
+import { AutoCloseSimulator } from "./sim-driver.js";
+
+/** How often the locker map (id, coil, door input) is re-read from the db. */
+export const LOCKER_MAP_RELOAD_MS = 5000;
+
+export type ClosableModbusClient = ModbusClient & { close(): void };
+
+export type DriverManagerOptions = {
+  readonly db: Database;
+  readonly config: Pick<GatewayConfig, "driver" | "simAutoCloseMs">;
+  readonly now: () => Date;
+  readonly log: Logger;
+  /** Required for DRIVER=modbus; created once and shared across rebuilds. */
+  readonly modbusClient?: ClosableModbusClient;
+  readonly schedule?: Scheduler;
+};
+
+export type DriverManager = {
+  /** Current driver, rebuilt when the locker map changed; null if no lockers. */
+  getDriver(): Promise<LockerDriver | null>;
+  close(): void;
+};
+
+export function readLockerMap(db: Database, now: Date): ModbusLocker[] {
+  return listLockers(db, now).map((l) => ({ id: l.id, address: l.plcAddress }));
+}
+
+function mapKey(lockers: readonly ModbusLocker[]): string {
+  return lockers
+    .map((l) => `${l.id}:${l.address.coil}:${l.address.doorInput}`)
+    .sort()
+    .join(",");
+}
+
+export function createDriverManager(
+  options: DriverManagerOptions,
+): DriverManager {
+  const { db, config, now, log } = options;
+  if (config.driver === "modbus" && !options.modbusClient) {
+    throw new Error("DRIVER=modbus needs a Modbus client");
+  }
+  let driver: LockerDriver | null = null;
+  let key: string | null = null;
+  let loadedAt = Number.NEGATIVE_INFINITY;
+
+  const build = async (
+    lockers: readonly ModbusLocker[],
+  ): Promise<LockerDriver | null> => {
+    if (lockers.length === 0) return null;
+    if (config.driver === "modbus") {
+      return new ModbusDriver({ client: options.modbusClient!, lockers });
+    }
+    const previous = driver;
+    const lockerIds = lockers.map((l) => l.id);
+    const next = new AutoCloseSimulator({
+      lockerIds,
+      autoCloseMs: config.simAutoCloseMs,
+      ...(options.schedule ? { schedule: options.schedule } : {}),
+    });
+    if (previous instanceof AutoCloseSimulator) {
+      await carryOpenDoors(previous, next, new Set(lockerIds));
+      previous.dispose();
+    }
+    return next;
+  };
+
+  const refresh = async (): Promise<void> => {
+    loadedAt = now().getTime();
+    const lockers = readLockerMap(db, now());
+    const nextKey = mapKey(lockers);
+    if (nextKey === key) return;
+    try {
+      driver = await build(lockers);
+      key = nextKey;
+      log.info("locker map loaded", {
+        driver: config.driver,
+        lockers: lockers.length,
+      });
+    } catch (error) {
+      log.error("driver rebuild failed, keeping the previous one", {
+        error: describeError(error),
+      });
+    }
+  };
+
+  return {
+    async getDriver() {
+      if (now().getTime() - loadedAt >= LOCKER_MAP_RELOAD_MS) await refresh();
+      return driver;
+    },
+    close() {
+      if (driver instanceof AutoCloseSimulator) driver.dispose();
+      options.modbusClient?.close();
+    },
+  };
+}
+
+/** Lockers present in both maps keep an open door open in the simulator. */
+async function carryOpenDoors(
+  from: AutoCloseSimulator,
+  to: AutoCloseSimulator,
+  keep: ReadonlySet<string>,
+): Promise<void> {
+  const state = await from.readState();
+  if (!state.ok) return;
+  for (const s of state.states) {
+    if (s.door === "open" && keep.has(s.lockerId)) await to.unlock(s.lockerId);
+  }
+}

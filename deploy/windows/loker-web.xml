@@ -1,0 +1,26 @@
+<!--
+  WinSW service: Next.js web (UI + API).
+  Taruh di deploy\windows\ bersama loker-web.exe (salinan WinSW-x64.exe).
+  install.ps1 mengisi folder ini dan mendaftarkan service.
+-->
+<service>
+  <id>loker-web</id>
+  <name>Loker Web</name>
+  <description>Loker: Next.js UI, API, auth dan SSE</description>
+  <executable>node</executable>
+  <arguments>--env-file-if-exists=.env node_modules\next\dist\bin\next start --port 3000 --hostname 0.0.0.0</arguments>
+  <workingdirectory>%BASE%\..\..\apps\web</workingdirectory>
+  <env name="NODE_ENV" value="production" />
+  <startmode>Automatic</startmode>
+  <delayedAutoStart>false</delayedAutoStart>
+  <onfailure action="restart" delay="5 sec" />
+  <onfailure action="restart" delay="10 sec" />
+  <onfailure action="restart" delay="30 sec" />
+  <resetfailure>1 hour</resetfailure>
+  <stoptimeout>15 sec</stoptimeout>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+  <logpath>%BASE%\..\..\data\logs</logpath>
+</service>

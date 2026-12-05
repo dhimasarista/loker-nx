@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -47,3 +48,6 @@ dist
 
 # Runtime data (SQLite, backups)
 data/
+
+# WinSW binaries downloaded by deploy/windows/install.ps1
+deploy/windows/*.exe

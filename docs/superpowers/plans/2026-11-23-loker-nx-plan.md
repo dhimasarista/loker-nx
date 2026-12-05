@@ -21,7 +21,7 @@ Prinsip kerja: TDD (tes dulu), `SimulatedDriver` sebelum PLC asli, commit kecil 
 
 ## Fase 2: Database dan auth
 
-- Skema Drizzle: `users`, `lockers`, `assignments`, `commands`, `events`, `audit_log`. Migrasi.
+- Skema SQL di `packages/core` (`node:sqlite`): `users`, `sessions`, `lockers`, `assignments`, `commands`, `events`, `audit_log`, `rate_limits`, `gateway_status`. Migrasi berbasis `user_version`.
 - Pengaturan SQLite: WAL, `busy_timeout`, satu koneksi per proses.
 - Auth: registrasi, login, sesi, role `user` dan `admin`, rate limit, hashing password.
 - Tes integrasi untuk registrasi, login, dan penolakan akses.

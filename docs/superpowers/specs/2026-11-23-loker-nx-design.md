@@ -71,11 +71,12 @@ Anti-tujuan (dianggap gagal walau secara teknis jalan):
 
 | Komponen | Teknologi | Tugas |
 |---|---|---|
-| `apps/web` | Next.js, Drizzle, better-sqlite3 | UI pengguna dan admin, API, auth, SSE |
+| `apps/web` | Next.js | UI pengguna dan admin, API, auth, SSE |
 | `apps/gateway` | Node, `modbus-serial` | Ambil `commands`, tulis ke PLC, baca status, tulis `events` |
 | `apps/kiosk` | Flutter (target Windows) | Layar penuh di monitor lokasi: daftar loker tersedia dan QR dinamis |
 | `packages/contracts` | zod | Skema API, tipe, definisi perintah dan event |
 | `packages/drivers` | TypeScript | `LockerDriver`, `ModbusDriver`, `SimulatedDriver` |
+| `packages/core` | TypeScript, `node:sqlite` | Skema, migrasi, dan seluruh logika domain yang dipakai web dan gateway |
 
 ### Alur membuka loker
 
@@ -146,7 +147,7 @@ Pilihan kiosk:
 
 ## 9. Keputusan yang saya ambil (bukan kesepakatan)
 
-- Drizzle dan better-sqlite3, bukan TypeORM (dekorator TypeORM merepotkan di Turbopack).
+- `node:sqlite` bawaan Node dengan SQL tertulis di `packages/core`, bukan ORM. Diganti dari rencana awal Drizzle + better-sqlite3 pada 2026-12-05 karena better-sqlite3 tidak punya prebuilt untuk Node terbaru di Windows dan gagal dikompilasi; `node:sqlite` tidak butuh native build di PC lokasi.
 - Gateway di Node, supaya satu bahasa dengan web dan memakai `modbus-serial`.
 - Polling DB 200 ms sebagai bus, bukan HTTP atau antrean pesan.
 - Pemesanan loker oleh pengguna dari daftar kosong, dengan override admin.
@@ -167,7 +168,7 @@ Pilihan kiosk:
 
 - Peta register Modbus final setelah PLC diketahui.
 - Detail UI web dan papan status (ikuti token dan konvensi starter).
-- Pilihan hashing dan library QR.
+- Library QR di kiosk. Hashing diputuskan: scrypt dari `node:crypto` (tanpa native addon, tanpa batas 72 byte bcrypt).
 - Detail layanan Windows dan kiosk lockdown.
 
 ## 12. Struktur monorepo
