@@ -1,0 +1,103 @@
+"use server";
+
+import type { User } from "@loker/core";
+import { revalidatePath } from "next/cache";
+import { errorState, type ActionState } from "@/lib/action-state";
+import {
+  adminAssign,
+  adminCreateLocker,
+  adminRelease,
+  adminSetDisabled,
+  adminSetRole,
+} from "@/lib/server/admin-service";
+import { getDb } from "@/lib/server/db";
+import { formInt, formText } from "@/lib/server/form-data";
+import { getCurrentUser } from "@/lib/server/session";
+
+type AdminTask = (user: User, formData: FormData, now: Date) => ActionState;
+
+async function runAsAdmin(
+  formData: FormData,
+  task: AdminTask,
+): Promise<ActionState> {
+  const user = await getCurrentUser();
+  if (!user) return errorState("Sesi berakhir, silakan masuk lagi");
+  const state = task(user, formData, new Date());
+  revalidatePath("/app/dashboard");
+  return state;
+}
+
+export async function setLockerDisabledAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runAsAdmin(formData, (user, data, now) =>
+    adminSetDisabled(
+      getDb(),
+      user,
+      formText(data, "lockerId"),
+      formText(data, "disabled") === "true",
+      now,
+    ),
+  );
+}
+
+export async function adminReleaseAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runAsAdmin(formData, (user, data, now) =>
+    adminRelease(getDb(), user, formText(data, "lockerId"), now),
+  );
+}
+
+export async function adminAssignAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runAsAdmin(formData, (user, data, now) =>
+    adminAssign(
+      getDb(),
+      user,
+      {
+        userId: formText(data, "userId"),
+        lockerId: formText(data, "lockerId"),
+        days: formInt(data, "days"),
+      },
+      now,
+    ),
+  );
+}
+
+export async function createLockerAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runAsAdmin(formData, (user, data, now) =>
+    adminCreateLocker(
+      getDb(),
+      user,
+      {
+        id: formText(data, "id"),
+        label: formText(data, "label"),
+        coil: formInt(data, "coil"),
+        doorInput: formInt(data, "doorInput"),
+      },
+      now,
+    ),
+  );
+}
+
+export async function setUserRoleAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runAsAdmin(formData, (user, data, now) =>
+    adminSetRole(
+      getDb(),
+      user,
+      { userId: formText(data, "userId"), role: formText(data, "role") },
+      now,
+    ),
+  );
+}

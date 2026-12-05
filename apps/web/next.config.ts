@@ -1,12 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  images: {
-    remotePatterns: [
-      { protocol: "https", hostname: "i.pravatar.cc" },
-      { protocol: "https", hostname: "images.unsplash.com" },
-    ],
-  },
+  // @loker/core opens SQLite through node:sqlite; load it from node_modules at
+  // runtime instead of bundling it.
+  serverExternalPackages: ["@loker/core"],
 };
 
 export default nextConfig;

@@ -2,21 +2,32 @@
 
 Sistem loker berbasis PLC dan web. Pengguna mendaftar dan membuka loker lewat web di HP, PLC menggerakkan solenoid, dan satu monitor di lokasi menampilkan status seluruh loker. Satu PC menjalankan semuanya dan tetap berfungsi tanpa internet.
 
-Status: Fase 1 selesai. `packages/contracts` (skema zod) dan `packages/drivers` (`LockerDriver`, `SimulatedDriver`, kerangka `ModbusDriver`) sudah ada dengan tes. `packages/signed-token` menandatangani token QR kiosk dan cookie kehadiran. Web hanya `/login` (masuk dan daftar) dan `/app/dashboard`, masih UI saja.
+Status: Fase 0 sampai 9 selesai di level software, berjalan penuh di atas simulator. Yang masih menunggu pelanggan: peta register PLC final dan uji di meja dengan PLC asli (lihat pertanyaan di dokumen desain).
+
+| Bagian                                                            | Isi                                                                                            |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `apps/web`                                                        | Next.js: `/login` (masuk dan daftar), `/app/dashboard` (pengguna dan admin), `/scan`, API, SSE |
+| `apps/gateway`                                                    | Service Node: perintah ke PLC lewat Modbus TCP/RTU atau simulator, status pintu, backup malam  |
+| `apps/kiosk`                                                      | Flutter Windows: papan loker layar penuh dan QR dinamis                                        |
+| `packages/core`                                                   | Skema SQLite (`node:sqlite`) dan seluruh logika domain                                         |
+| `packages/contracts`, `packages/drivers`, `packages/signed-token` | Skema zod, driver PLC, token HMAC                                                              |
 
 ## Menjalankan
 
-Butuh Node.js 20.9+ dan pnpm 12.
+Butuh Node.js 22.16+ (disarankan 24 LTS), pnpm 12, dan Flutter (untuk kiosk).
 
 ```bash
 pnpm install
-pnpm dev            # apps/web di http://localhost:3000
+pnpm demo           # web + gateway simulator, http://localhost:3000, admin admin@loker.local / admin12345
+pnpm nx run kiosk:run -- --dart-define=KIOSK_TOKEN=dev-only-kiosk-token-not-for-production-01
 pnpm check          # nx run-many -t typecheck lint build
 pnpm test           # nx run-many -t test (coverage minimal 80%)
 pnpm format:check
 ```
 
+Alur demo: buka kiosk, pindai QR dari HP (atau buka URL QR di browser), login, Pakai loker, Buka. Simulator membuka pintu dan menutupnya lagi setelah 5 detik.
+
+- Kontrak runtime: [docs/superpowers/specs/2026-12-05-runtime-contract.md](docs/superpowers/specs/2026-12-05-runtime-contract.md)
+- Operasional dan deployment: [docs/operasional.md](docs/operasional.md), skrip di `deploy/windows`
 - Desain: [docs/superpowers/specs/2026-11-23-loker-nx-design.md](docs/superpowers/specs/2026-11-23-loker-nx-design.md)
 - Rencana: [docs/superpowers/plans/2026-11-23-loker-nx-plan.md](docs/superpowers/plans/2026-11-23-loker-nx-plan.md)
-
-Monorepo Nx: `apps/web` (Next.js), `apps/gateway` (Modbus), `apps/kiosk` (Flutter Windows), `packages/contracts`, `packages/drivers`.

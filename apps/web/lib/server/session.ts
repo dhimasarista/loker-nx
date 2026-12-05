@@ -1,0 +1,71 @@
+import {
+  deleteSession,
+  findSessionUser,
+  type NewSession,
+  type User,
+} from "@loker/core";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { getDb } from "./db";
+import { isSecureDeployment } from "./env";
+
+export const SESSION_COOKIE = "loker_session";
+
+type CookieReader = {
+  get(name: string): { value: string } | undefined;
+};
+
+export function sessionCookieOptions(expiresAt: string) {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: isSecureDeployment(),
+    path: "/",
+    expires: new Date(expiresAt),
+  };
+}
+
+export function userFromToken(
+  token: string | undefined,
+  now: Date = new Date(),
+): User | null {
+  if (!token) return null;
+  return findSessionUser(getDb(), token, now);
+}
+
+/** Route handlers read cookies from the request itself. */
+export function userFromCookies(store: CookieReader): User | null {
+  return userFromToken(store.get(SESSION_COOKIE)?.value);
+}
+
+export async function getCurrentUser(): Promise<User | null> {
+  return userFromCookies(await cookies());
+}
+
+export async function requireUser(): Promise<User> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  return user;
+}
+
+export async function requireAdmin(): Promise<User> {
+  const user = await requireUser();
+  if (user.role !== "admin") redirect("/app/dashboard");
+  return user;
+}
+
+export async function startSession(session: NewSession): Promise<void> {
+  const store = await cookies();
+  store.set(
+    SESSION_COOKIE,
+    session.token,
+    sessionCookieOptions(session.expiresAt),
+  );
+}
+
+export async function endSession(): Promise<void> {
+  const store = await cookies();
+  const token = store.get(SESSION_COOKIE)?.value;
+  if (token) deleteSession(getDb(), token);
+  store.delete(SESSION_COOKIE);
+}

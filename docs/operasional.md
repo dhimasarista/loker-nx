@@ -89,4 +89,4 @@ Audit lengkap ada di tabel `audit_log` pada `data\loker.db`.
 
 ## Mode demo tanpa perangkat keras
 
-Di laptop pengembang: `pnpm install`, lalu `pnpm demo`. Web jalan di `http://localhost:3000` dan gateway memakai simulator: pintu terbuka saat Buka ditekan dan tertutup sendiri setelah 5 detik. Admin demo dan token kiosk demo diambil dari nilai default development. Jalankan kiosk dengan `pnpm nx run kiosk:run`.
+Di laptop pengembang: `pnpm install`, lalu `pnpm demo`. Web jalan di `http://localhost:3000` dan gateway memakai simulator: pintu terbuka saat Buka ditekan dan tertutup sendiri setelah 5 detik. Admin demo `admin@loker.local` / `admin12345`. Jalankan kiosk dengan `pnpm nx run kiosk:run -- --dart-define=KIOSK_TOKEN=dev-only-kiosk-token-not-for-production-01` (token default development dari web).

@@ -49,4 +49,4 @@ Bricolage Grotesque for headings (`font-display`), Geist for text and Geist Mono
 - Screens with no backend say so on the page.
 - The three photographs on `/about` are placeholders (laptops and code, no faces). The footer photo was supplied by the owner.
 - Every figure on `/about` is a count from the repository. The reference's percentages were not copied.
-- The restored sidebar and header still contain mock data and links to routes that do not exist (`/app/tasks`, `/app/calendar`, `/app/team`, `/app/help`). They were restored as requested and not changed.
+- The sidebar and header show the signed-in user (name, email, role) and a Keluar button. The mock search, mail, bell, avatar photo and dashboard switcher were removed when auth landed.

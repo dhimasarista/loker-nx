@@ -1,6 +1,6 @@
 # loker-nx: Rencana Implementasi
 
-Status: DRAFT, mengikuti desain `../specs/2026-11-23-loker-nx-design.md`. Belum disetujui, belum ada kode.
+Status: Fase 0 sampai 9 terimplementasi (2026-12-05) di atas simulator. Sisa Fase 7: peta register final dan uji dengan PLC asli. Sisa Fase 8: uji kegagalan fisik di lokasi (daftar periksa di `docs/operasional.md`).
 
 Prinsip kerja: TDD (tes dulu), `SimulatedDriver` sebelum PLC asli, commit kecil per tugas. Setiap fase punya kriteria selesai yang bisa diperiksa.
 

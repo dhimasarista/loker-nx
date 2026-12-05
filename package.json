@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "nx run @loker/web:dev",
+    "demo": "node scripts/demo.mjs",
     "check": "nx run-many -t typecheck lint build",
     "test": "nx run-many -t test",
     "format": "prettier --write .",
