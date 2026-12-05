@@ -1,0 +1,51 @@
+import type { LockerId } from "@loker/contracts";
+
+export type DoorState = "open" | "closed" | "unknown";
+
+export type LockerState = {
+  readonly lockerId: LockerId;
+  readonly door: DoorState;
+};
+
+export type DriverErrorCode =
+  "unknown_locker" | "door_stuck" | "offline" | "io_error";
+
+export type DriverFailure = {
+  readonly ok: false;
+  readonly code: DriverErrorCode;
+  readonly message: string;
+};
+
+export type UnlockResult = { readonly ok: true } | DriverFailure;
+
+export type ReadStateResult =
+  | { readonly ok: true; readonly states: readonly LockerState[] }
+  | DriverFailure;
+
+/**
+ * The only thing the gateway knows about hardware. It never sees users or
+ * bookings; it moves doors and reports what the doors are doing.
+ */
+export interface LockerDriver {
+  unlock(lockerId: LockerId): Promise<UnlockResult>;
+  readState(): Promise<ReadStateResult>;
+}
+
+export function failure(code: DriverErrorCode, message: string): DriverFailure {
+  return { ok: false, code, message };
+}
+
+export function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function assertUnique(
+  values: readonly (string | number)[],
+  label: string,
+): void {
+  const seen = new Set<string | number>();
+  for (const value of values) {
+    if (seen.has(value)) throw new RangeError(`duplicate ${label}: ${value}`);
+    seen.add(value);
+  }
+}

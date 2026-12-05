@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "nx run @loker/web:dev",
     "check": "nx run-many -t typecheck lint build",
+    "test": "nx run-many -t test",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
@@ -13,8 +14,15 @@
   },
   "packageManager": "pnpm@12.4.1",
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
     "nx": "^24.1.1",
     "prettier": "^3.10.2",
-    "prettier-plugin-tailwindcss": "^0.8.1"
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   }
 }
