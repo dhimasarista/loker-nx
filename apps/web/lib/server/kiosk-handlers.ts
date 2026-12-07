@@ -41,5 +41,9 @@ export function handleKioskLockers(request: Request): Response {
 
 export function handleKioskEvents(request: Request): Response {
   if (!isKioskAuthorized(request.headers)) return unauthorized();
-  return eventStreamResponse(request);
+  return eventStreamResponse(request, {
+    client: "kiosk",
+    mayReplay: true,
+    redact: true,
+  });
 }

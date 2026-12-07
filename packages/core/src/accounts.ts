@@ -7,6 +7,7 @@ import {
   newPasswordProblem,
   verifyPassword,
 } from "./password.js";
+import { RATE_LIMITS, hitRateLimit } from "./rate-limit.js";
 import { fail, iso, ok, type Result } from "./result.js";
 import { deleteOtherSessions, deleteUserSessions } from "./sessions.js";
 import {
@@ -35,6 +36,16 @@ export async function changePassword(
   const user = findUserWithHash(db, input.userId);
   if (!user || user.disabledAt) {
     return fail("unauthorized", "Sesi berakhir, silakan masuk lagi");
+  }
+  // A stolen session must not become a way to guess the password.
+  const limit = hitRateLimit(
+    db,
+    `password:${user.id}`,
+    RATE_LIMITS.changePassword,
+    now,
+  );
+  if (!limit.allowed) {
+    return fail("rate_limited", "Terlalu banyak percobaan, coba lagi nanti");
   }
   if (!(await verifyPassword(input.currentPassword, user.passwordHash))) {
     appendAudit(

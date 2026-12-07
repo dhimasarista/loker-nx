@@ -73,7 +73,13 @@ Snapshot:
 }
 ```
 
-SSE (kiosk dan dashboard): server memeriksa database tiap 500 ms.
+SSE (kiosk dan dashboard): server memeriksa database tiap 500 ms. Maksimal 4 stream per pengguna (kiosk dihitung satu klien) dan 100 stream total; lebih dari itu dijawab 429. Pengguna biasa tidak bisa memutar ulang riwayat lewat `Last-Event-ID` (mulai dari event terbaru) dan menerima `payload: null`; admin dan kiosk boleh melanjutkan dari `Last-Event-ID`.
+
+Keamanan umum web:
+- IP klien = alamat socket TCP (`server.mjs` menimpa `X-Forwarded-For`). Rate limit: login per email+IP (10/15 menit) dan per IP (30/15 menit), register per IP (5/jam), lupa password per IP dan per email (5/jam), ganti password per pengguna (5/15 menit). Baris `rate_limits` lebih tua dari 1 jam dihapus.
+- Pengguna dengan password sementara hanya bisa membuka `/app/account` dan mengganti password; API unlock, `/api/system/io`, `/api/events`, dan Server Actions lain menolak dengan 403.
+- Perintah unlock yang masih `pending` dibatalkan (`expired`, error `locker changed hands`) saat loker dilepas, dilepas paksa, atau masa pakainya habis.
+- Header: `Content-Security-Policy: frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, tanpa `X-Powered-By`.
 - `event: snapshot` dengan data snapshot di atas, dikirim saat terhubung dan setiap kali isinya (tanpa `generatedAt`) berubah. Ini menangkap perubahan pemesanan, pintu, dan status gateway.
 - `event: door` dengan data `StoredEvent` dari `@loker/core` untuk setiap baris `events` baru (kursor `events.id`, mendukung header `Last-Event-ID`).
 - Komentar `: ping` tiap 15 detik.

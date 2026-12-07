@@ -47,10 +47,15 @@ function fieldErrorsFrom(issues: readonly { path: PropertyKey[] }[]) {
 
 export type LoginInput = { readonly email: string; readonly password: string };
 
-/** Rate limit keyed by the normalized email, then core login. */
+/**
+ * Two limits before core login: email + IP (a stranger cannot lock someone
+ * else out by failing their email) and IP alone (bounds the scrypt work one
+ * device can trigger by rotating emails).
+ */
 export async function performLogin(
   db: Database,
   input: LoginInput,
+  ip: string,
   now: Date,
 ): Promise<AuthOutcome> {
   const parsed = loginRequestSchema.safeParse(input);
@@ -61,13 +66,16 @@ export async function performLogin(
       : errors;
     return failure("Periksa kembali isian kamu", fieldErrors);
   }
-  const limit = hitRateLimit(
+  const bySource = hitRateLimit(db, `login-ip:${ip}`, RATE_LIMITS.loginIp, now);
+  const byAccount = hitRateLimit(
     db,
-    `login:${parsed.data.email}`,
+    `login:${parsed.data.email}:${ip}`,
     RATE_LIMITS.login,
     now,
   );
-  if (!limit.allowed) return failure(RATE_LIMIT_MESSAGE);
+  if (!bySource.allowed || !byAccount.allowed) {
+    return failure(RATE_LIMIT_MESSAGE);
+  }
   const result = await login(db, parsed.data, now);
   if (!result.ok) return failure(result.message);
   return { ok: true, session: result.value.session };

@@ -38,10 +38,39 @@ type LockerRow = {
 };
 
 /**
+ * When a locker changes hands, an unlock queued by the previous holder must
+ * not run: ownership is checked when the command is created, and the gateway
+ * may pick it up seconds later. Commands already sent cannot be recalled.
+ */
+export function cancelPendingUnlocks(
+  db: Database,
+  lockerId: string,
+  now: Date,
+): number {
+  return Number(
+    db
+      .prepare(
+        `UPDATE commands SET status = 'expired', error = 'locker changed hands', updated_at = ?
+         WHERE locker_id = ? AND status = 'pending'`,
+      )
+      .run(iso(now), lockerId).changes,
+  );
+}
+
+/**
  * Flips active assignments past ends_at to expired and frees their lockers.
  * Idempotent and cheap; every read that shows availability calls it first.
  */
 export function expireAssignments(db: Database, now: Date): number {
+  // Read first, outside any lock: this runs on every SSE tick for every
+  // connection, and almost always finds nothing to do. Only a real expiry
+  // takes the write lock.
+  const anyDue = db
+    .prepare(
+      "SELECT 1 FROM assignments WHERE status = 'active' AND ends_at <= ? LIMIT 1",
+    )
+    .get(iso(now));
+  if (!anyDue) return 0;
   return transaction(db, () => {
     const due = db
       .prepare(
@@ -55,6 +84,7 @@ export function expireAssignments(db: Database, now: Date): number {
       db.prepare(
         "UPDATE lockers SET status = 'available' WHERE id = ? AND status = 'assigned'",
       ).run(a.locker_id);
+      cancelPendingUnlocks(db, a.locker_id, now);
       appendAudit(
         db,
         {

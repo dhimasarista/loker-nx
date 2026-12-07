@@ -36,6 +36,7 @@ export async function loginAction(
   const outcome = await performLogin(
     await dbReady(),
     { email, password: formText(formData, "password") },
+    clientIp(await headers()),
     new Date(),
   );
   return finish(outcome, formData, { email, name: "" });

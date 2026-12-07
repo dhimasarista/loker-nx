@@ -31,10 +31,10 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `pnpm exec next start -p ${PORT} -H 127.0.0.1`,
+    command: "node server.mjs",
     cwd: WEB_DIR,
     url: `${BASE_URL}/login`,
-    env: SERVER_ENV,
+    env: { ...SERVER_ENV, PORT: String(PORT), HOSTNAME: "127.0.0.1" },
     reuseExistingServer: false,
     timeout: 120_000,
     stdout: "ignore",

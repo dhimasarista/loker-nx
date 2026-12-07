@@ -35,7 +35,16 @@ Cek status service: `Get-Service loker-*`. Log ada di `data\logs\`.
 - [ ] Restart PC: semua hidup lagi tanpa disentuh, kiosk tampil layar penuh.
 - [ ] `data\backups\` berisi file setelah jam 02:00, atau jalankan backup manual sekali.
 - [ ] Tidak ada file `.env` di repo git (`git status` bersih).
+- [ ] Wi-Fi loker memakai client isolation, atau web sudah HTTPS (lihat Keamanan jaringan).
 - [ ] Timer solenoid dan pelepas darurat sudah diuji di sisi PLC.
+
+### Keamanan jaringan
+
+- **HTTP polos bisa disadap.** Tanpa HTTPS, cookie sesi dan password lewat di Wi-Fi tanpa enkripsi. Siapa pun yang tersambung ke Wi-Fi yang sama (PSK bersama) bisa mencurinya dan memakai akun korban, termasuk akun admin. Minimal: nyalakan **client isolation** di access point dan pakai Wi-Fi khusus loker dengan password sendiri. Lebih baik: pasang HTTPS dan isi `PUBLIC_BASE_URL` dengan `https://...`; cookie otomatis jadi `Secure`.
+- Web dijalankan lewat `apps\web\server.mjs`, bukan `next start`, supaya IP klien untuk rate limit diambil dari koneksi dan tidak bisa dipalsukan lewat header `X-Forwarded-For`. Kalau kelak ada reverse proxy di depan web, file ini perlu disesuaikan.
+- Web menolak start di production bila `QR_SECRET`, `KIOSK_TOKEN`, atau `ADMIN_PASSWORD` masih berisi contoh.
+- Kedua service berjalan sebagai LocalSystem (bawaan WinSW). Untuk lokasi yang menuntut lebih, buat akun lokal tanpa hak admin, beri hak tulis hanya ke `data\`, lalu isi `<serviceaccount>` di `deploy\windows\loker-*.xml`.
+- `install.ps1` memeriksa SHA256 WinSW sebelum memakainya.
 
 ## Pekerjaan rutin
 

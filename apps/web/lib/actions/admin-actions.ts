@@ -18,7 +18,15 @@ import {
 } from "@/lib/server/account-service";
 import { getDb } from "@/lib/server/db";
 import { formInt, formText } from "@/lib/server/form-data";
-import { getCurrentUser } from "@/lib/server/session";
+import { MUST_CHANGE_MESSAGE, getReadyUser } from "@/lib/server/session";
+
+function readyError(error: "signed_out" | "must_change"): ActionState {
+  return errorState(
+    error === "signed_out"
+      ? "Sesi berakhir, silakan masuk lagi"
+      : MUST_CHANGE_MESSAGE,
+  );
+}
 
 type AdminTask = (user: User, formData: FormData, now: Date) => ActionState;
 
@@ -26,9 +34,9 @@ async function runAsAdmin(
   formData: FormData,
   task: AdminTask,
 ): Promise<ActionState> {
-  const user = await getCurrentUser();
-  if (!user) return errorState("Sesi berakhir, silakan masuk lagi");
-  const state = task(user, formData, new Date());
+  const ready = await getReadyUser();
+  if ("error" in ready) return readyError(ready.error);
+  const state = task(ready.user, formData, new Date());
   revalidatePath("/app/dashboard");
   revalidatePath("/app/system");
   return state;
@@ -146,11 +154,11 @@ export async function resetUserPasswordAction(
   _prev: TempPasswordState,
   formData: FormData,
 ): Promise<TempPasswordState> {
-  const user = await getCurrentUser();
-  if (!user) return errorState("Sesi berakhir, silakan masuk lagi");
+  const ready = await getReadyUser();
+  if ("error" in ready) return readyError(ready.error);
   const state = await performAdminResetPassword(
     getDb(),
-    user,
+    ready.user,
     formText(formData, "userId"),
     new Date(),
   );

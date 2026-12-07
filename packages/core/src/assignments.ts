@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { MAX_BOOKING_DAYS } from "@loker/contracts";
 import { appendAudit } from "./audit.js";
 import { transaction, type Database } from "./database.js";
-import { expireAssignments, getLocker } from "./lockers.js";
+import {
+  cancelPendingUnlocks,
+  expireAssignments,
+  getLocker,
+} from "./lockers.js";
 import { fail, iso, ok, type Result } from "./result.js";
 import { findUserById } from "./users.js";
 
@@ -188,6 +192,7 @@ function endAssignment(
   db.prepare(
     "UPDATE lockers SET status = 'available' WHERE id = ? AND status = 'assigned'",
   ).run(lockerId);
+  cancelPendingUnlocks(db, lockerId, now);
   appendAudit(db, { actor, action, lockerId, result: "ok" }, now);
   return ok({ lockerId });
 }

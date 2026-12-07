@@ -10,6 +10,25 @@ export const DEV_KIOSK_TOKEN = "dev-only-kiosk-token-not-for-production-01";
 
 const DEFAULT_SEED_LOCKERS = 12;
 
+/**
+ * Values copied from .env.example or the dev fallbacks pass the length
+ * check, yet are public. In production they would give anyone the admin
+ * account, the kiosk API, or forged presence cookies.
+ */
+const PLACEHOLDER = /replace|change[-_ ]?me|example|placeholder|dev-only/i;
+const PRODUCTION_SECRETS = [
+  "QR_SECRET",
+  "KIOSK_TOKEN",
+  "ADMIN_PASSWORD",
+] as const;
+
+export function placeholderSecrets(env: Readonly<Record<string, unknown>>) {
+  return PRODUCTION_SECRETS.filter((name) => {
+    const value = env[name];
+    return typeof value === "string" && PLACEHOLDER.test(value);
+  });
+}
+
 const optionalText = z
   .string()
   .trim()
@@ -77,6 +96,14 @@ export function getEnv(raw: RawEnv = process.env): WebEnv {
       .map((i) => `${String(i.path[0] ?? "env")}: ${i.message}`)
       .join("; ");
     throw new Error(`Konfigurasi environment tidak valid: ${issues}`);
+  }
+  if (raw.NODE_ENV === "production") {
+    const bad = placeholderSecrets(parsed.data);
+    if (bad.length > 0) {
+      throw new Error(
+        `Konfigurasi environment tidak valid: ${bad.join(", ")} masih berisi contoh, ganti dengan nilai acak`,
+      );
+    }
   }
   return parsed.data;
 }

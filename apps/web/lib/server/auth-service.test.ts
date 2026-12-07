@@ -86,6 +86,7 @@ describe("performLogin", () => {
     const outcome = await performLogin(
       db,
       { email: "ADMIN@contoh.com ", password: PASSWORD },
+      "10.0.0.9",
       new Date(),
     );
     expect(outcome.ok).toBe(true);
@@ -95,6 +96,7 @@ describe("performLogin", () => {
     const outcome = await performLogin(
       db,
       { email: "admin@contoh.com", password: "salah-salah" },
+      "10.0.0.9",
       new Date(),
     );
     expect(outcome).toMatchObject({
@@ -107,6 +109,7 @@ describe("performLogin", () => {
     const outcome = await performLogin(
       db,
       { email: "x", password: "" },
+      "10.0.0.9",
       new Date(),
     );
     expect(outcome).toMatchObject({
@@ -121,10 +124,11 @@ describe("performLogin", () => {
   it("rate limits logins per email", async () => {
     const now = new Date();
     const wrong = { email: "admin@contoh.com", password: "salah-salah" };
-    for (let i = 0; i < 10; i++) await performLogin(db, wrong, now);
+    for (let i = 0; i < 10; i++) await performLogin(db, wrong, "10.0.0.9", now);
     const blocked = await performLogin(
       db,
       { email: "admin@contoh.com", password: PASSWORD },
+      "10.0.0.9",
       now,
     );
     expect(blocked.ok).toBe(false);

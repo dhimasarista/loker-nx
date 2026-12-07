@@ -20,15 +20,20 @@ import {
   rateLimitedResponse,
 } from "./http";
 import { PRESENCE_COOKIE, verifyPresence } from "./presence";
-import { userFromCookies } from "./session";
+import { MUST_CHANGE_MESSAGE, userFromCookies } from "./session";
 
 const UNAUTHORIZED_MESSAGE = "Silakan masuk dulu";
 export const NO_PRESENCE_MESSAGE = "Pindai QR di kiosk dulu";
 
-/** Order: session, same origin, presence, rate limit, then core. */
+/**
+ * Order: session (and no pending temporary password), same origin,
+ * presence, rate limit, then core.
+ */
 export function handleUnlock(request: NextRequest, rawId: string): Response {
   const user = userFromCookies(request.cookies);
   if (!user) return apiError("unauthorized", UNAUTHORIZED_MESSAGE);
+  if (user.mustChangePassword)
+    return apiError("forbidden", MUST_CHANGE_MESSAGE);
   if (!isSameOrigin(request.headers)) {
     return apiError("forbidden", "Asal permintaan tidak sah");
   }

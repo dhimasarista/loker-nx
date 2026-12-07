@@ -1,10 +1,20 @@
-import { latestEventId, listEventsAfter, type Database } from "@loker/core";
+import {
+  latestEventId,
+  listEventsAfter,
+  type Database,
+  type StoredEvent,
+} from "@loker/core";
 import { getDb } from "./db";
 import { getEnv } from "./env";
+import { apiError } from "./http";
 import { buildSnapshot, snapshotKey } from "./snapshot";
 
 export const SSE_POLL_MS = 500;
 export const SSE_PING_MS = 15_000;
+/** A phone needs one stream (two with a stale tab); more is abuse. */
+export const MAX_STREAMS_PER_CLIENT = 4;
+/** Every stream polls SQLite; this bounds the load whoever opens them. */
+export const MAX_STREAMS_TOTAL = 100;
 const RETRY_MS = 3000;
 
 export const SSE_HEADERS = {
@@ -23,7 +33,16 @@ export type EventStreamOptions = {
   readonly pollMs?: number;
   readonly pingMs?: number;
   readonly now?: () => Date;
+  /** Drop event payloads (they carry PLC error text) for non-admins. */
+  readonly redact?: boolean;
+  /** Called once when the stream ends, however it ends. */
+  readonly onClose?: () => void;
 };
+
+/** What a non-admin may see of a door event: no payload. */
+export function redactEvent(event: StoredEvent): StoredEvent {
+  return { ...event, payload: null };
+}
 
 export function formatSse(event: string, data: unknown, id?: number): string {
   const idLine = id === undefined ? "" : `id: ${id}\n`;
@@ -68,7 +87,8 @@ export function createEventStream(
           }
           for (const event of listEventsAfter(db, cursor)) {
             cursor = event.id;
-            send(formatSse("door", event, event.id));
+            const shown = options.redact ? redactEvent(event) : event;
+            send(formatSse("door", shown, event.id));
           }
         } catch (error) {
           // Usually SQLITE_BUSY while the gateway writes; the next tick retries.
@@ -81,6 +101,7 @@ export function createEventStream(
         clearInterval(poll);
         clearInterval(ping);
         signal.removeEventListener("abort", onAbort);
+        options.onClose?.();
       };
       const onAbort = () => {
         if (closed) return;
@@ -104,12 +125,51 @@ export function createEventStream(
   });
 }
 
-export function eventStreamResponse(request: Request): Response {
+const openStreams = new Map<string, number>();
+let totalStreams = 0;
+
+/** Reserves a slot for `client`; null when its share or the total is used up. */
+export function acquireStream(client: string): (() => void) | null {
+  const mine = openStreams.get(client) ?? 0;
+  if (mine >= MAX_STREAMS_PER_CLIENT || totalStreams >= MAX_STREAMS_TOTAL) {
+    return null;
+  }
+  openStreams.set(client, mine + 1);
+  totalStreams++;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    totalStreams--;
+    const left = (openStreams.get(client) ?? 1) - 1;
+    if (left <= 0) openStreams.delete(client);
+    else openStreams.set(client, left);
+  };
+}
+
+export type StreamAccess = {
+  /** Who the per-client cap counts against: a user id or "kiosk". */
+  readonly client: string;
+  /** Admins and the kiosk may resume from Last-Event-ID; users start now. */
+  readonly mayReplay: boolean;
+  readonly redact: boolean;
+};
+
+export function eventStreamResponse(
+  request: Request,
+  access: StreamAccess,
+): Response {
+  const release = acquireStream(access.client);
+  if (!release) {
+    return apiError("rate_limited", "Terlalu banyak koneksi terbuka");
+  }
   const stream = createEventStream({
     db: getDb(),
     wifiName: getEnv().WIFI_NAME,
-    lastEventId: parseLastEventId(request.headers),
+    lastEventId: access.mayReplay ? parseLastEventId(request.headers) : null,
     signal: request.signal,
+    redact: access.redact,
+    onClose: release,
   });
   return new Response(stream, { headers: SSE_HEADERS });
 }

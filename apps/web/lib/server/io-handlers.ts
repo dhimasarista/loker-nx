@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { getDb } from "./db";
 import { NO_STORE, apiError, failureResponse, isSameOrigin } from "./http";
-import { userFromCookies } from "./session";
+import { MUST_CHANGE_MESSAGE, userFromCookies } from "./session";
 
 const ioBodySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("write_coil"), address: z.int() }),
@@ -27,6 +27,8 @@ function adminFrom(
   if (user.role !== "admin") {
     return apiError("forbidden", "Hanya admin yang boleh melakukan ini");
   }
+  if (user.mustChangePassword)
+    return apiError("forbidden", MUST_CHANGE_MESSAGE);
   return { id: user.id, role: "admin" };
 }
 

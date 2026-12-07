@@ -42,6 +42,22 @@ export async function getCurrentUser(): Promise<User | null> {
   return userFromCookies(await cookies());
 }
 
+/** Shown when a user still holding a temporary password calls an API. */
+export const MUST_CHANGE_MESSAGE = "Ganti password dulu di halaman Akun";
+
+/**
+ * For Server Actions other than changing the password: a user holding an
+ * admin-issued temporary password may do nothing else until it is replaced.
+ */
+export async function getReadyUser(): Promise<
+  { user: User } | { error: "signed_out" | "must_change" }
+> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "signed_out" };
+  if (user.mustChangePassword) return { error: "must_change" };
+  return { user };
+}
+
 export async function requireUser(): Promise<User> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");

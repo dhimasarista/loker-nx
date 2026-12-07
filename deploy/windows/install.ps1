@@ -20,6 +20,9 @@ $Here = $PSScriptRoot
 $Root = Resolve-Path (Join-Path $Here "..\..")
 $WinSwVersion = "v2.12.0"
 $WinSwUrl = "https://github.com/winsw/winsw/releases/download/$WinSwVersion/WinSW-x64.exe"
+# SHA256 of that release asset (18243033 bytes), taken 2026-12-07. GitHub
+# publishes no digest for this release, so a mismatch means a different file.
+$WinSwSha256 = "05b82d46ad331cc16bdc00de5c6332c1ef818df8ceefcd49c726553209b3a0da"
 $Services = @("loker-gateway", "loker-web")
 
 function Invoke-Service([string]$Name, [string]$Verb) {
@@ -59,6 +62,12 @@ $winsw = Join-Path $Here "WinSW-x64.exe"
 if (-not (Test-Path $winsw)) {
   Write-Host "Mengunduh WinSW $WinSwVersion ..."
   Invoke-WebRequest -Uri $WinSwUrl -OutFile $winsw
+}
+# Service ini berjalan dengan hak tinggi; jangan pakai binary yang berubah.
+$actual = (Get-FileHash -Algorithm SHA256 $winsw).Hash.ToLowerInvariant()
+if ($actual -ne $WinSwSha256) {
+  Remove-Item $winsw -Force
+  throw "Hash WinSW-x64.exe tidak cocok (dapat $actual). File dihapus; periksa unduhan."
 }
 
 foreach ($s in $Services) {

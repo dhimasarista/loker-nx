@@ -7,12 +7,23 @@ export type RateLimitRule = {
 };
 
 export const RATE_LIMITS = {
+  /**
+   * Keyed by email + client IP: a stranger cannot lock someone else out by
+   * failing their email on purpose. loginIp caps one source across emails,
+   * which also bounds the scrypt work a single device can trigger.
+   */
   login: { limit: 10, windowMs: 15 * 60 * 1000 },
+  loginIp: { limit: 30, windowMs: 15 * 60 * 1000 },
+  changePassword: { limit: 5, windowMs: 15 * 60 * 1000 },
   register: { limit: 5, windowMs: 60 * 60 * 1000 },
   unlock: { limit: 6, windowMs: 60 * 1000 },
   scan: { limit: 30, windowMs: 60 * 1000 },
   passwordReset: { limit: 5, windowMs: 60 * 60 * 1000 },
 } as const satisfies Record<string, RateLimitRule>;
+
+const LONGEST_WINDOW_MS = Math.max(
+  ...Object.values(RATE_LIMITS).map((rule) => rule.windowMs),
+);
 
 export type RateLimitResult =
   | { readonly allowed: true }
@@ -26,6 +37,10 @@ export function hitRateLimit(
   now: Date,
 ): RateLimitResult {
   return transaction(db, (): RateLimitResult => {
+    // Every key is per IP or per email, so the table would grow forever.
+    db.prepare("DELETE FROM rate_limits WHERE window_start < ?").run(
+      iso(new Date(now.getTime() - LONGEST_WINDOW_MS)),
+    );
     const row = db
       .prepare("SELECT window_start, count FROM rate_limits WHERE key = ?")
       .get(key) as { window_start: string; count: number } | undefined;

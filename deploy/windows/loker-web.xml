@@ -8,9 +8,12 @@
   <name>Loker Web</name>
   <description>Loker: Next.js UI, API, auth dan SSE</description>
   <executable>node</executable>
-  <arguments>--env-file-if-exists=.env node_modules\next\dist\bin\next start --port 3000 --hostname 0.0.0.0</arguments>
+  <!-- server.mjs, not `next start`: it takes the client IP from the socket. -->
+  <arguments>--env-file-if-exists=.env server.mjs</arguments>
   <workingdirectory>%BASE%\..\..\apps\web</workingdirectory>
   <env name="NODE_ENV" value="production" />
+  <env name="PORT" value="3000" />
+  <env name="HOSTNAME" value="0.0.0.0" />
   <startmode>Automatic</startmode>
   <delayedAutoStart>false</delayedAutoStart>
   <onfailure action="restart" delay="5 sec" />
