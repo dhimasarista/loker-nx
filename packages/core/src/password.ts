@@ -1,4 +1,5 @@
-import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
+import { MIN_PASSWORD_LENGTH } from "@loker/contracts";
 
 const KEY_LENGTH = 64;
 const SALT_BYTES = 16;
@@ -59,4 +60,29 @@ let dummyHash: Promise<string> | undefined;
 export function dummyPasswordHash(): Promise<string> {
   dummyHash ??= hashPassword(randomBytes(16).toString("hex"));
   return dummyHash;
+}
+
+export const MAX_PASSWORD_LENGTH = 128;
+
+/** The one rule for every new password (register, reset, change). */
+export function newPasswordProblem(password: string): string | null {
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return `Password minimal ${MIN_PASSWORD_LENGTH} karakter`;
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return `Password maksimal ${MAX_PASSWORD_LENGTH} karakter`;
+  }
+  return null;
+}
+
+/** No 0/O, 1/l/I: the admin reads it out or writes it on paper. */
+const TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export const TEMP_PASSWORD_LENGTH = 12;
+
+export function generateTempPassword(): string {
+  let out = "";
+  for (let i = 0; i < TEMP_PASSWORD_LENGTH; i++) {
+    out += TEMP_ALPHABET[randomInt(TEMP_ALPHABET.length)];
+  }
+  return out;
 }

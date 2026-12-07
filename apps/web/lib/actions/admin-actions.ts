@@ -11,6 +11,11 @@ import {
   adminSetDisabled,
   adminSetRole,
 } from "@/lib/server/admin-service";
+import {
+  performAdminResetPassword,
+  performSetUserDisabled,
+  type TempPasswordState,
+} from "@/lib/server/account-service";
 import { getDb } from "@/lib/server/db";
 import { formInt, formText } from "@/lib/server/form-data";
 import { getCurrentUser } from "@/lib/server/session";
@@ -120,4 +125,35 @@ export async function rewireLockerAction(
       now,
     ),
   );
+}
+
+export async function setUserDisabledAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runAsAdmin(formData, (user, data, now) =>
+    performSetUserDisabled(
+      getDb(),
+      user,
+      formText(data, "userId"),
+      formText(data, "disabled") === "true",
+      now,
+    ),
+  );
+}
+
+export async function resetUserPasswordAction(
+  _prev: TempPasswordState,
+  formData: FormData,
+): Promise<TempPasswordState> {
+  const user = await getCurrentUser();
+  if (!user) return errorState("Sesi berakhir, silakan masuk lagi");
+  const state = await performAdminResetPassword(
+    getDb(),
+    user,
+    formText(formData, "userId"),
+    new Date(),
+  );
+  revalidatePath("/app/dashboard");
+  return state;
 }

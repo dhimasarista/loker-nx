@@ -4,7 +4,7 @@ import { getDb } from "@/lib/server/db";
 import { getEnv } from "@/lib/server/env";
 import { loadDashboard } from "@/lib/server/dashboard-data";
 import { PRESENCE_COOKIE } from "@/lib/server/presence";
-import { requireUser } from "@/lib/server/session";
+import { requireReadyUser } from "@/lib/server/session";
 import { AdminPanel } from "./_components/admin-panel";
 import { AvailableLockers } from "./_components/available-lockers";
 import { LiveUpdates } from "./_components/live-updates";
@@ -24,7 +24,7 @@ type DashboardPageProps = {
 export default async function DashboardPage({
   searchParams,
 }: DashboardPageProps) {
-  const user = await requireUser();
+  const user = await requireReadyUser();
   const [params, store] = await Promise.all([searchParams, cookies()]);
   const data = loadDashboard(
     getDb(),

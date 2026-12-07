@@ -10,6 +10,10 @@ export type User = {
   readonly name: string;
   readonly role: Role;
   readonly createdAt: string;
+  /** Set after an admin reset: the temporary password must be replaced. */
+  readonly mustChangePassword: boolean;
+  /** Disabled accounts cannot sign in; history and audit stay. */
+  readonly disabledAt: string | null;
 };
 
 type UserRow = {
@@ -19,6 +23,8 @@ type UserRow = {
   role: Role;
   created_at: string;
   password_hash: string;
+  must_change_password: number;
+  disabled_at: string | null;
 };
 
 function toUser(row: UserRow): User {
@@ -28,6 +34,21 @@ function toUser(row: UserRow): User {
     name: row.name,
     role: row.role,
     createdAt: row.created_at,
+    mustChangePassword: row.must_change_password === 1,
+    disabledAt: row.disabled_at,
+  };
+}
+
+/** The public view of a row that was read together with its hash. */
+export function stripHash(user: User & { passwordHash: string }): User {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    createdAt: user.createdAt,
+    mustChangePassword: user.mustChangePassword,
+    disabledAt: user.disabledAt,
   };
 }
 
@@ -54,6 +75,8 @@ export function createUser(
     role: input.role,
     created_at: iso(now),
     password_hash: input.passwordHash,
+    must_change_password: 0,
+    disabled_at: null,
   };
   db.prepare(
     `INSERT INTO users (id, email, name, password_hash, role, created_at)
@@ -84,6 +107,15 @@ export function findUserById(db: Database, id: string): User | null {
   return row ? toUser(row) : null;
 }
 
+export function findUserWithHash(
+  db: Database,
+  id: string,
+): (User & { readonly passwordHash: string }) | null {
+  const row = db.prepare("SELECT * FROM users WHERE id = ?").get(id) as
+    UserRow | undefined;
+  return row ? { ...toUser(row), passwordHash: row.password_hash } : null;
+}
+
 export function listUsers(db: Database): User[] {
   const rows = db
     .prepare("SELECT * FROM users ORDER BY created_at")
@@ -93,7 +125,9 @@ export function listUsers(db: Database): User[] {
 
 export function countAdmins(db: Database): number {
   const row = db
-    .prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'")
+    .prepare(
+      "SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND disabled_at IS NULL",
+    )
     .get() as { n: number };
   return row.n;
 }
@@ -112,21 +146,27 @@ export function setUserRole(
   return ok({ ...user, role });
 }
 
+/** Replaces the hash; `mustChange` marks it temporary (admin reset). */
 export function updatePasswordHash(
   db: Database,
   userId: string,
   passwordHash: string,
+  mustChange = false,
 ): boolean {
   const result = db
-    .prepare("UPDATE users SET password_hash = ? WHERE id = ?")
-    .run(passwordHash, userId);
+    .prepare(
+      "UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?",
+    )
+    .run(passwordHash, mustChange ? 1 : 0, userId);
   return result.changes === 1;
 }
 
 /** Recipients for operational alerts. */
 export function listAdminEmails(db: Database): string[] {
   const rows = db
-    .prepare("SELECT email FROM users WHERE role = 'admin' ORDER BY created_at")
+    .prepare(
+      "SELECT email FROM users WHERE role = 'admin' AND disabled_at IS NULL ORDER BY created_at",
+    )
     .all() as { email: string }[];
   return rows.map((r) => r.email);
 }

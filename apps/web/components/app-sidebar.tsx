@@ -1,6 +1,6 @@
 "use client";
 
-import { Cpu, LayoutDashboard } from "lucide-react";
+import { Cpu, LayoutDashboard, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type * as React from "react";
@@ -27,6 +27,7 @@ const MENU = [
     adminOnly: false,
   },
   { title: "Sistem", url: "/app/system", icon: Cpu, adminOnly: true },
+  { title: "Akun", url: "/app/account", icon: UserRound, adminOnly: false },
 ] as const;
 
 type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {

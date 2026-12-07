@@ -125,4 +125,8 @@ export const MIGRATIONS: readonly string[] = [
     alerted_at TEXT
   );
   `,
+  `
+  ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE users ADD COLUMN disabled_at TEXT;
+  `,
 ];

@@ -84,6 +84,9 @@ Masuk sebagai admin, buka Dashboard, tab Loker atau Pengguna.
 - Ganti loker rusak: Nonaktifkan (harus dilepas dulu bila sedang dipakai). Aktifkan lagi setelah diperbaiki.
 - Tetapkan loker ke pengguna atau lepas paksa: tombol di tabel loker.
 - Jadikan admin: tab Pengguna. Admin terakhir tidak bisa diturunkan.
+- Pengguna lupa password dan email tidak aktif: tab Pengguna, Reset password. Sistem menampilkan password sementara sekali saja; berikan ke pengguna. Pengguna dikeluarkan dari semua perangkat dan wajib membuat password baru saat masuk.
+- Nonaktifkan akun: tab Pengguna, Nonaktifkan. Pengguna tidak bisa masuk dan semua sesinya diputus; riwayat dan audit tetap ada. Harus lepas lokernya dulu bila sedang dipakai. Akunmu sendiri dan admin aktif terakhir tidak bisa dinonaktifkan.
+- Setiap pengguna bisa mengganti password sendiri di menu Akun. Perangkat lain yang masih masuk akan dikeluarkan.
 
 ### Membaca audit log
 
@@ -101,6 +104,10 @@ Tab Audit menampilkan 100 kejadian terakhir: siapa, aksi, loker, hasil. Aksi pen
 | `io_write_coil` | Admin mengirim pulse coil dari halaman Sistem |
 | `password_reset_request` ok / denied | Permintaan tautan lupa password (denied = email tidak terdaftar) |
 | `password_reset` | Password diganti lewat tautan, semua sesi pengguna itu keluar |
+| `password_change` ok / denied | Pengguna mengganti password sendiri (denied = password lama salah) |
+| `admin_password_reset` | Admin membuat password sementara untuk pengguna |
+| `user_disable`, `user_enable` | Akun dinonaktifkan atau diaktifkan lagi |
+| `login` denied, detail `disabled` | Akun nonaktif mencoba masuk dengan password benar |
 
 Audit lengkap ada di tabel `audit_log` pada `data\loker.db`.
 

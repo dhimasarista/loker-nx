@@ -1,14 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { MIN_PASSWORD_LENGTH } from "@loker/contracts";
 import { appendAudit } from "./audit.js";
 import { transaction, type Database } from "./database.js";
-import { hashPassword } from "./password.js";
+import { hashPassword, newPasswordProblem } from "./password.js";
 import { fail, iso, ok, type Result } from "./result.js";
 import { deleteUserSessions, hashToken } from "./sessions.js";
 import { findUserByEmail, updatePasswordHash } from "./users.js";
 
 export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
-const MAX_PASSWORD_LENGTH = 128;
 
 export type NewPasswordReset = {
   /** Goes into the emailed link only; the database keeps its hash. */
@@ -30,7 +28,7 @@ export function createPasswordReset(
 ): NewPasswordReset | null {
   const email = rawEmail.trim().toLowerCase();
   const user = findUserByEmail(db, email);
-  if (!user) {
+  if (!user || user.disabledAt) {
     appendAudit(
       db,
       {
@@ -93,18 +91,8 @@ export async function resetPassword(
   password: string,
   now: Date,
 ): Promise<Result<{ userId: string }>> {
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    return fail(
-      "validation_failed",
-      `Password minimal ${MIN_PASSWORD_LENGTH} karakter`,
-    );
-  }
-  if (password.length > MAX_PASSWORD_LENGTH) {
-    return fail(
-      "validation_failed",
-      `Password maksimal ${MAX_PASSWORD_LENGTH} karakter`,
-    );
-  }
+  const problem = newPasswordProblem(password);
+  if (problem) return fail("validation_failed", problem);
   if (!findUsable(db, token, now)) {
     return fail("not_found", "Tautan tidak berlaku atau sudah dipakai");
   }

@@ -48,10 +48,27 @@ export async function requireUser(): Promise<User> {
   return user;
 }
 
-export async function requireAdmin(): Promise<User> {
+export const ACCOUNT_PATH = "/app/account";
+
+/**
+ * For every page except Akun: a user holding an admin-issued temporary
+ * password is sent to change it first.
+ */
+export async function requireReadyUser(): Promise<User> {
   const user = await requireUser();
+  if (user.mustChangePassword) redirect(`${ACCOUNT_PATH}?wajib=1`);
+  return user;
+}
+
+export async function requireAdmin(): Promise<User> {
+  const user = await requireReadyUser();
   if (user.role !== "admin") redirect("/app/dashboard");
   return user;
+}
+
+/** Raw session token of this request, to keep it alive on password change. */
+export async function currentSessionToken(): Promise<string | null> {
+  return (await cookies()).get(SESSION_COOKIE)?.value ?? null;
 }
 
 export async function startSession(session: NewSession): Promise<void> {

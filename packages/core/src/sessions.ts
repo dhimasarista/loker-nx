@@ -39,7 +39,8 @@ export function findSessionUser(
     deleteSession(db, token);
     return null;
   }
-  return findUserById(db, row.user_id);
+  const user = findUserById(db, row.user_id);
+  return user?.disabledAt ? null : user;
 }
 
 export function deleteSession(db: Database, token: string): void {
@@ -57,5 +58,18 @@ export function purgeExpiredSessions(db: Database, now: Date): number {
 export function deleteUserSessions(db: Database, userId: string): number {
   return Number(
     db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId).changes,
+  );
+}
+
+/** Signs the user out of every other device after a password change. */
+export function deleteOtherSessions(
+  db: Database,
+  userId: string,
+  keepToken: string,
+): number {
+  return Number(
+    db
+      .prepare("DELETE FROM sessions WHERE user_id = ? AND id != ?")
+      .run(userId, hashToken(keepToken)).changes,
   );
 }

@@ -8,18 +8,9 @@ import {
   createUser,
   findUserByEmail,
   setUserRole,
+  stripHash,
   type User,
 } from "./users.js";
-
-function withoutHash(user: User & { passwordHash: string }): User {
-  return {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-    createdAt: user.createdAt,
-  };
-}
 
 export type AuthSuccess = { readonly user: User; readonly session: NewSession };
 
@@ -90,7 +81,17 @@ export async function login(
     );
     return fail("unauthorized", "Email atau password salah");
   }
-  const user = withoutHash(found);
+  const user = stripHash(found);
+  // Only after the password matched, so a disabled account is not revealed
+  // to someone guessing.
+  if (user.disabledAt) {
+    appendAudit(
+      db,
+      { actor: user.id, action: "login", result: "denied", detail: "disabled" },
+      now,
+    );
+    return fail("forbidden", "Akun dinonaktifkan. Hubungi admin.");
+  }
   appendAudit(db, { actor: user.id, action: "login", result: "ok" }, now);
   return ok({ user, session: createSession(db, user.id, now) });
 }
@@ -105,7 +106,7 @@ export async function ensureAdmin(
   const existing = findUserByEmail(db, email);
   if (existing) {
     if (existing.role === "admin") {
-      return ok(withoutHash(existing));
+      return ok(stripHash(existing));
     }
     return setUserRole(db, existing.id, "admin");
   }
