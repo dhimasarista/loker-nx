@@ -70,3 +70,31 @@ export function plcOnlineEmail(input: {
       SIGNATURE,
   };
 }
+
+export function gatewayOfflineEmail(input: {
+  readonly lastSeen: Date | null;
+}): EmailContent {
+  const seen = input.lastSeen
+    ? `Heartbeat terakhir ${formatWhen(input.lastSeen)}.`
+    : "Gateway belum pernah melapor sejak web berjalan.";
+  return {
+    subject: "[Loker] Gateway mati",
+    text:
+      `Service loker-gateway tidak mengirim heartbeat. ${seen}\n\n` +
+      `Selama gateway mati, pintu tidak bisa dibuka dari HP dan status pintu tidak diperbarui. ` +
+      `Cek di PC lokasi: Get-Service loker-gateway, dan log di data\\logs.` +
+      SIGNATURE,
+  };
+}
+
+export function gatewayOnlineEmail(input: {
+  readonly downForMs: number;
+}): EmailContent {
+  return {
+    subject: "[Loker] Gateway hidup kembali",
+    text:
+      `Service loker-gateway mengirim heartbeat lagi setelah mati sekitar ` +
+      `${formatDuration(input.downForMs)}. Loker bisa dibuka seperti biasa.` +
+      SIGNATURE,
+  };
+}

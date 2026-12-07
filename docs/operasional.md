@@ -72,7 +72,8 @@ Alamat di sini adalah alamat protokol Modbus (mulai dari 0). Kalau programmer PL
 
 Isi `SMTP_*` dan `MAIL_FROM` dengan nilai yang sama di `apps\web\.env` dan `apps\gateway\.env`, lalu restart kedua service. Tanpa `SMTP_HOST`, email mati dan sistem tetap jalan.
 - **Lupa password**: tombol di halaman masuk. Tautan berlaku 30 menit dan sekali pakai. Butuh `PUBLIC_BASE_URL`.
-- **Alert PLC**: semua admin menerima email bila PLC offline lebih dari `ALERT_AFTER_MS` (default 1 menit), dan sekali lagi saat PLC kembali.
+- **Alert PLC**: semua admin menerima email bila PLC offline lebih dari `ALERT_AFTER_MS` (default 1 menit), dan sekali lagi saat PLC kembali. Dikirim oleh gateway.
+- **Alert gateway mati**: web memeriksa heartbeat gateway tiap 10 detik. Bila berhenti lebih dari `ALERT_AFTER_MS`, semua admin menerima email, dan sekali lagi saat gateway hidup. Kalau web juga mati (PC mati atau listrik padam), tidak ada email sama sekali.
 - Untuk uji di PC pengembang: jalankan Papercut SMTP, isi `SMTP_HOST=localhost` dan `SMTP_PORT=25`. Semua email tertangkap di Papercut, tidak ada yang keluar ke internet.
 - Kalau email tidak sampai, cek log `loker-gateway` (`alert email failed`) atau log `loker-web` (`[mail]`).
 
@@ -108,7 +109,7 @@ Audit lengkap ada di tabel `audit_log` pada `data\loker.db`.
 | Kejadian | Yang terjadi | Tindakan |
 |---|---|---|
 | Listrik mati | Pintu mengikuti perilaku solenoid (fail-secure atau fail-safe, keputusan pelanggan). Software tidak bisa membuka pintu. | Pelepas darurat manual. Setelah listrik kembali PC nyala sendiri (BIOS) dan service hidup. |
-| Gateway mati | Web menolak Buka dengan "perangkat offline" (heartbeat lebih dari 5 detik). Perintah lama kedaluwarsa. | Service restart otomatis. Cek `data\logs\loker-gateway*.log`. |
+| Gateway mati | Web menolak Buka dengan "perangkat offline" (heartbeat lebih dari 5 detik). Perintah lama kedaluwarsa. Admin menerima email setelah `ALERT_AFTER_MS` bila SMTP aktif. | Service restart otomatis. Cek `data\logs\loker-gateway*.log`. |
 | Web mati | Pengguna tidak bisa login atau membuka. Gateway tetap memantau pintu. | Service restart otomatis. |
 | PLC tercabut atau mati | Event `plc_offline`, semua pintu tampil "?", Buka ditolak. | Colok lagi, gateway menyambung ulang sendiri. |
 | Kiosk tertutup | Loker tetap bisa dipakai oleh yang presence-nya masih berlaku (10 menit). | Jalankan ulang dari shortcut atau login ulang akun kiosk. |

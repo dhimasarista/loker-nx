@@ -118,4 +118,11 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX password_resets_user ON password_resets (user_id);
   `,
+  `
+  CREATE TABLE alert_state (
+    key TEXT PRIMARY KEY,
+    down_since TEXT NOT NULL,
+    alerted_at TEXT
+  );
+  `,
 ];

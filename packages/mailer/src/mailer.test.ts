@@ -4,6 +4,8 @@ import {
   MailConfigError,
   createMailer,
   formatDuration,
+  gatewayOfflineEmail,
+  gatewayOnlineEmail,
   passwordResetEmail,
   plcOfflineEmail,
   plcOnlineEmail,
@@ -155,5 +157,22 @@ describe("templates", () => {
       plcOnlineEmail({ downForMs: 90 * 60_000, endpoint: "rtu COM3 9600" })
         .text,
     ).toContain("1 jam 30 menit");
+  });
+});
+
+describe("gateway templates", () => {
+  it("mentions the last heartbeat, or that there was none", () => {
+    const seen = gatewayOfflineEmail({
+      lastSeen: new Date("2026-12-07T10:00:00Z"),
+    });
+    expect(seen.subject).toBe("[Loker] Gateway mati");
+    expect(seen.text).toContain("Heartbeat terakhir");
+    expect(seen.text).toContain(String.raw`data\logs`);
+    expect(gatewayOfflineEmail({ lastSeen: null }).text).toContain(
+      "belum pernah melapor",
+    );
+    expect(gatewayOnlineEmail({ downForMs: 3 * 60_000 }).text).toContain(
+      "3 menit",
+    );
   });
 });

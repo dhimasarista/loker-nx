@@ -38,6 +38,13 @@ const envSchema = z.object({
     .min(0)
     .max(500)
     .default(DEFAULT_SEED_LOCKERS),
+  /** Gateway silent this long = email to admins (needs SMTP_HOST). */
+  ALERT_AFTER_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(86_400_000)
+    .default(60_000),
 });
 
 export type WebEnv = z.infer<typeof envSchema>;

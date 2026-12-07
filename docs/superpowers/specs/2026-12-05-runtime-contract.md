@@ -28,7 +28,7 @@ Tanggal: 2026-12-05. Pelengkap `2026-11-23-loker-nx-design.md`. Dokumen ini meng
 | `MODBUS_UNIT_ID`, `MODBUS_TIMEOUT_MS` | gateway | Slave id (default 1), timeout per request (default 1000) |
 | `BACKUP_DIR`, `BACKUP_KEEP` | gateway | Backup malam (02:00 waktu lokal), default `data/backups`, simpan 14 |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | web, gateway | SMTP (`@loker/mailer`). `SMTP_HOST` kosong = email mati. Default port 25, tanpa TLS implisit, pengirim `Loker <loker@localhost>` |
-| `ALERT_AFTER_MS` | gateway | Email ke semua admin bila PLC offline selama N ms (default 60000), lalu sekali lagi saat kembali online |
+| `ALERT_AFTER_MS` | web, gateway | Email ke semua admin bila PLC offline (gateway) atau heartbeat gateway berhenti (web) selama N ms (default 60000), lalu sekali lagi saat pulih |
 | `LOKER_API_BASE` | kiosk | Base URL web, default `http://localhost:3000` |
 
 ## HTTP API (apps/web)
@@ -73,6 +73,8 @@ SSE (kiosk dan dashboard): server memeriksa database tiap 500 ms.
 - `event: door` dengan data `StoredEvent` dari `@loker/core` untuk setiap baris `events` baru (kursor `events.id`, mendukung header `Last-Event-ID`).
 - Komentar `: ping` tiap 15 detik.
 - Dashboard pengguna menerima snapshot yang sama (tanpa alamat PLC dan tanpa email pemegang).
+
+Pemantau gateway (web, `instrumentation.ts`, hanya bila `SMTP_HOST` diisi): tiap 10 detik `checkGateway` membaca `gateway_status`. Gateway dianggap mati sejak heartbeat terakhir; setelah `ALERT_AFTER_MS` semua admin menerima satu email, dan satu lagi saat heartbeat kembali. Status gangguan disimpan di tabel `alert_state` (key `gateway`) supaya restart web tidak mengirim ulang.
 
 ## Gateway (apps/gateway)
 
