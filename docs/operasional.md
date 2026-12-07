@@ -68,6 +68,14 @@ Langkah commissioning di lokasi:
 
 Alamat di sini adalah alamat protokol Modbus (mulai dari 0). Kalau programmer PLC memberi alamat gaya 00001/10001, kurangi 1 dan buang digit awalnya.
 
+### Email (SMTP)
+
+Isi `SMTP_*` dan `MAIL_FROM` dengan nilai yang sama di `apps\web\.env` dan `apps\gateway\.env`, lalu restart kedua service. Tanpa `SMTP_HOST`, email mati dan sistem tetap jalan.
+- **Lupa password**: tombol di halaman masuk. Tautan berlaku 30 menit dan sekali pakai. Butuh `PUBLIC_BASE_URL`.
+- **Alert PLC**: semua admin menerima email bila PLC offline lebih dari `ALERT_AFTER_MS` (default 1 menit), dan sekali lagi saat PLC kembali.
+- Untuk uji di PC pengembang: jalankan Papercut SMTP, isi `SMTP_HOST=localhost` dan `SMTP_PORT=25`. Semua email tertangkap di Papercut, tidak ada yang keluar ke internet.
+- Kalau email tidak sampai, cek log `loker-gateway` (`alert email failed`) atau log `loker-web` (`[mail]`).
+
 ### Mengelola loker dan pengguna
 
 Masuk sebagai admin, buka Dashboard, tab Loker atau Pengguna.
@@ -90,6 +98,8 @@ Tab Audit menampilkan 100 kejadian terakhir: siapa, aksi, loker, hasil. Aksi pen
 | `assignment_expired` | Masa pakai habis, loker kembali tersedia |
 | `locker_rewire` | Alamat coil atau input pintu loker diubah |
 | `io_write_coil` | Admin mengirim pulse coil dari halaman Sistem |
+| `password_reset_request` ok / denied | Permintaan tautan lupa password (denied = email tidak terdaftar) |
+| `password_reset` | Password diganti lewat tautan, semua sesi pengguna itu keluar |
 
 Audit lengkap ada di tabel `audit_log` pada `data\loker.db`.
 
@@ -103,6 +113,7 @@ Audit lengkap ada di tabel `audit_log` pada `data\loker.db`.
 | PLC tercabut atau mati | Event `plc_offline`, semua pintu tampil "?", Buka ditolak. | Colok lagi, gateway menyambung ulang sendiri. |
 | Kiosk tertutup | Loker tetap bisa dipakai oleh yang presence-nya masih berlaku (10 menit). | Jalankan ulang dari shortcut atau login ulang akun kiosk. |
 | Disk penuh | SQLite gagal menulis, web menjawab error. | Hapus backup lama dan log di `data\`. |
+| SMTP mati | Lupa password menampilkan "Email gagal dikirim", alert PLC hanya tercatat di log. Fungsi loker tidak terpengaruh. | Cek server SMTP dan isian `SMTP_*`. |
 | Jam PC salah | Token QR dan sesi kedaluwarsa terlalu cepat atau lambat. | Cek `w32tm /query /status`. |
 
 ## Mode demo tanpa perangkat keras

@@ -59,6 +59,11 @@ export type GatewayOptions = {
   readonly getRawIo?: () => Promise<RawIo>;
   readonly identity?: GatewayIdentity;
   readonly lockersLoaded?: () => number;
+  /** Told the PLC link state after every read, e.g. to send alert emails. */
+  readonly onPlcState?: (
+    online: boolean,
+    reason: string | null,
+  ) => Promise<void>;
 };
 
 export type Gateway = {
@@ -225,6 +230,10 @@ export function createGateway(options: GatewayOptions): Gateway {
       if ((options.lockersLoaded?.() ?? 0) !== reportedLockers) writeInfo();
       if (driver) {
         await syncDoors(driver);
+        await options.onPlcState?.(
+          plcOnline === true,
+          lastError?.message ?? null,
+        );
         await runCommands(driver);
       }
       await runIoRequests();

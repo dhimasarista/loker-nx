@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,7 +34,15 @@ export function LoginForm({ next }: { next: string }) {
         <FieldError id="login-email-error" message={errors.email} />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="login-password">Password</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="login-password">Password</Label>
+          <Link
+            href="/forgot-password"
+            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            Lupa password?
+          </Link>
+        </div>
         <Input
           id="login-password"
           name="password"

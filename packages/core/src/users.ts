@@ -111,3 +111,22 @@ export function setUserRole(
   db.prepare("UPDATE users SET role = ? WHERE id = ?").run(role, id);
   return ok({ ...user, role });
 }
+
+export function updatePasswordHash(
+  db: Database,
+  userId: string,
+  passwordHash: string,
+): boolean {
+  const result = db
+    .prepare("UPDATE users SET password_hash = ? WHERE id = ?")
+    .run(passwordHash, userId);
+  return result.changes === 1;
+}
+
+/** Recipients for operational alerts. */
+export function listAdminEmails(db: Database): string[] {
+  const rows = db
+    .prepare("SELECT email FROM users WHERE role = 'admin' ORDER BY created_at")
+    .all() as { email: string }[];
+  return rows.map((r) => r.email);
+}

@@ -246,3 +246,32 @@ describe("SimulatedRawIo", () => {
     await expect(io.readDiscreteInputs(0, 1)).rejects.toThrow("offline: down");
   });
 });
+
+describe("onPlcState", () => {
+  it("reports the link state and last error after each read", async () => {
+    const clock = fakeClock();
+    const f = fixture(clock.now());
+    let online = true;
+    const seen: [boolean, string | null][] = [];
+    const gateway = createGateway({
+      db: f.db,
+      getDriver: async () => ({
+        unlock: async () => ({ ok: true }),
+        readState: async () =>
+          online ? { ok: true, states: [] } : failure("offline", "timeout"),
+      }),
+      onPlcState: async (state, reason) => {
+        seen.push([state, reason]);
+      },
+      now: clock.now,
+      log: captureLog(),
+    });
+    await gateway.tick();
+    online = false;
+    await gateway.tick();
+    expect(seen).toEqual([
+      [true, null],
+      [false, "offline: timeout"],
+    ]);
+  });
+});

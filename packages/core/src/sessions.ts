@@ -5,8 +5,8 @@ import { findUserById, type User } from "./users.js";
 
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Only the hash is stored, so a leaked database does not leak live sessions. */
-function hashToken(token: string): string {
+/** Only the hash is stored, so a leaked database does not leak live tokens. */
+export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("base64url");
 }
 
@@ -51,4 +51,11 @@ export function purgeExpiredSessions(db: Database, now: Date): number {
     .prepare("DELETE FROM sessions WHERE expires_at <= ?")
     .run(iso(now));
   return Number(result.changes);
+}
+
+/** Signs the user out everywhere, e.g. after a password reset. */
+export function deleteUserSessions(db: Database, userId: string): number {
+  return Number(
+    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId).changes,
+  );
 }

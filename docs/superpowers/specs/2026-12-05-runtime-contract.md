@@ -27,6 +27,8 @@ Tanggal: 2026-12-05. Pelengkap `2026-11-23-loker-nx-design.md`. Dokumen ini meng
 | `MODBUS_SERIAL_PATH`, `MODBUS_BAUD` | gateway | Modbus RTU (RS485) |
 | `MODBUS_UNIT_ID`, `MODBUS_TIMEOUT_MS` | gateway | Slave id (default 1), timeout per request (default 1000) |
 | `BACKUP_DIR`, `BACKUP_KEEP` | gateway | Backup malam (02:00 waktu lokal), default `data/backups`, simpan 14 |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | web, gateway | SMTP (`@loker/mailer`). `SMTP_HOST` kosong = email mati. Default port 25, tanpa TLS implisit, pengirim `Loker <loker@localhost>` |
+| `ALERT_AFTER_MS` | gateway | Email ke semua admin bila PLC offline selama N ms (default 60000), lalu sekali lagi saat kembali online |
 | `LOKER_API_BASE` | kiosk | Base URL web, default `http://localhost:3000` |
 
 ## HTTP API (apps/web)
@@ -43,6 +45,10 @@ Admin, halaman `/app/system` (sesi dengan role admin):
 - `POST /api/system/io` dengan body `{ "kind": "write_coil", "address": n }` atau `{ "kind": "read_inputs", "address": n, "count": 1..64 }`. Wajib Origin sama dengan host dan gateway online. Jawaban 202 `{ "id" }`. Permintaan disimpan di tabel `io_requests` dengan TTL 10 detik. Hanya `write_coil` yang dicatat di audit (`io_write_coil`).
 - `GET /api/system/io/{id}` → `{ id, kind, address, count, status: pending|done|failed|expired, values: boolean[] | null, error }`.
 - Ubah alamat loker (`updateLockerAddress`, audit `locker_rewire`) memakai Server Action.
+
+Lupa password (halaman publik, Server Actions):
+- `/forgot-password`: kirim email berisi `{PUBLIC_BASE_URL}/reset-password?t={token}`. Jawaban sama untuk email terdaftar atau tidak. Rate limit `passwordReset` per IP dan per email. Di production tanpa `PUBLIC_BASE_URL` fitur ini mati (tautan tidak boleh dibangun dari header Host).
+- `/reset-password?t=`: token sekali pakai, berlaku 30 menit, hanya hash yang disimpan (`password_resets`). Token baru membatalkan token lama. Berhasil = password diganti dan semua sesi pengguna itu dihapus.
 
 Scan:
 - `GET /scan?t={token}`: verifikasi token `kiosk_qr`, pasang cookie `loker_presence` (token `presence`, subject = kioskId, 10 menit, httpOnly, SameSite=Lax), alihkan ke `/app/dashboard`. Belum login: alihkan ke `/login?next=/app/dashboard`, cookie tetap dipasang. Token salah atau kedaluwarsa: halaman `/login` dengan pesan "QR kedaluwarsa, pindai ulang".

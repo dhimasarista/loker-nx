@@ -1,4 +1,9 @@
 import path from "node:path";
+import {
+  MailConfigError,
+  readMailConfig,
+  type MailConfig,
+} from "@loker/mailer";
 
 export type DriverKind = "simulated" | "modbus";
 export type ModbusTransport = "tcp" | "rtu";
@@ -21,6 +26,9 @@ export type GatewayConfig = {
   readonly modbus: ModbusConfig;
   readonly backupDir: string;
   readonly backupKeep: number;
+  /** null when SMTP_HOST is unset: no alert emails. */
+  readonly mail: MailConfig | null;
+  readonly alertAfterMs: number;
 };
 
 export const MIN_POLL_MS = 50;
@@ -74,6 +82,14 @@ export function loadConfig(
     ? path.resolve(cwd, backupText)
     : path.join(path.dirname(dbPath), "backups");
   const backupKeep = read.int("BACKUP_KEEP", 14, 1, 3650);
+  const alertAfterMs = read.int("ALERT_AFTER_MS", 60_000, 0, 86_400_000);
+  let mail: MailConfig | null = null;
+  try {
+    mail = readMailConfig(env);
+  } catch (error) {
+    if (!(error instanceof MailConfigError)) throw error;
+    issues.push(...error.issues);
+  }
 
   if (issues.length > 0) throw new ConfigError(issues);
   return {
@@ -84,6 +100,8 @@ export function loadConfig(
     modbus,
     backupDir,
     backupKeep,
+    mail,
+    alertAfterMs,
   };
 }
 

@@ -24,7 +24,29 @@ describe("loadConfig", () => {
       },
       backupDir: path.join(path.dirname(dbPath), "backups"),
       backupKeep: 14,
+      mail: null,
+      alertAfterMs: 60_000,
     });
+  });
+
+  it("reads SMTP settings and the alert delay", () => {
+    const config = loadConfig(
+      { SMTP_HOST: "localhost", SMTP_PORT: "2525", ALERT_AFTER_MS: "0" },
+      cwd,
+    );
+    expect(config.mail).toMatchObject({ host: "localhost", port: 2525 });
+    expect(config.alertAfterMs).toBe(0);
+  });
+
+  it("reports SMTP problems with the other issues", () => {
+    expect(() =>
+      loadConfig({ SMTP_HOST: "x", SMTP_PORT: "0", POLL_MS: "1" }, cwd),
+    ).toThrow(ConfigError);
+    try {
+      loadConfig({ SMTP_HOST: "x", SMTP_PORT: "0", POLL_MS: "1" }, cwd);
+    } catch (error) {
+      expect((error as ConfigError).issues).toHaveLength(2);
+    }
   });
 
   it("reads every variable", () => {
@@ -62,6 +84,8 @@ describe("loadConfig", () => {
       },
       backupDir: path.resolve(cwd, "bk"),
       backupKeep: 3,
+      mail: null,
+      alertAfterMs: 60_000,
     });
   });
 

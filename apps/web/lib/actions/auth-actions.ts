@@ -12,6 +12,13 @@ import { dbReady } from "@/lib/server/db";
 import { formText } from "@/lib/server/form-data";
 import { clientIp } from "@/lib/server/http";
 import { safeNextPath } from "@/lib/server/safe-next";
+import { getEnv } from "@/lib/server/env";
+import { getMailer } from "@/lib/server/mail";
+import {
+  performForgotPassword,
+  performResetPassword,
+  type ResetOutcome,
+} from "@/lib/server/password-reset-service";
 import { endSession, startSession } from "@/lib/server/session";
 
 export type AuthFormState = {
@@ -68,4 +75,48 @@ async function finish(
 export async function logoutAction(): Promise<void> {
   await endSession();
   redirect("/login");
+}
+
+export type ResetFormState =
+  ResetOutcome | { readonly ok: null; readonly message: null };
+
+/** PUBLIC_BASE_URL, or in development the address the browser used. */
+function resetLinkBase(requestHeaders: Headers): string | null {
+  const configured = getEnv().PUBLIC_BASE_URL;
+  if (configured) return configured;
+  if (process.env.NODE_ENV === "production") return null;
+  const host = requestHeaders.get("host");
+  return host ? `http://${host}` : null;
+}
+
+export async function forgotPasswordAction(
+  _prev: ResetFormState,
+  formData: FormData,
+): Promise<ResetFormState> {
+  const requestHeaders = await headers();
+  return performForgotPassword(
+    await dbReady(),
+    getMailer(),
+    {
+      email: formText(formData, "email"),
+      ip: clientIp(requestHeaders),
+      baseUrl: resetLinkBase(requestHeaders),
+    },
+    new Date(),
+  );
+}
+
+export async function resetPasswordAction(
+  _prev: ResetFormState,
+  formData: FormData,
+): Promise<ResetFormState> {
+  return performResetPassword(
+    await dbReady(),
+    {
+      token: formText(formData, "token"),
+      password: formText(formData, "password"),
+      confirm: formText(formData, "confirm"),
+    },
+    new Date(),
+  );
 }

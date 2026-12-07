@@ -11,6 +11,7 @@ export const RATE_LIMITS = {
   register: { limit: 5, windowMs: 60 * 60 * 1000 },
   unlock: { limit: 6, windowMs: 60 * 1000 },
   scan: { limit: 30, windowMs: 60 * 1000 },
+  passwordReset: { limit: 5, windowMs: 60 * 60 * 1000 },
 } as const satisfies Record<string, RateLimitRule>;
 
 export type RateLimitResult =

@@ -1,3 +1,5 @@
+import { createMailer } from "@loker/mailer";
+import { createPlcAlerter } from "./alerts.js";
 import { startBackupScheduler } from "./backup.js";
 import { createDriverManager } from "./drivers.js";
 import { createGateway, describeIdentity } from "./gateway.js";
@@ -23,12 +25,27 @@ const drivers = createDriverManager({
     ? { modbusClient: new ModbusSerialClient({ config: config.modbus, log }) }
     : {}),
 });
+const identity = describeIdentity(config);
+const mailer = config.mail ? createMailer(config.mail) : null;
+const alerter = mailer
+  ? createPlcAlerter({
+      db,
+      mailer,
+      now,
+      log,
+      endpoint: identity.endpoint,
+      afterMs: config.alertAfterMs,
+    })
+  : null;
+log.info(mailer ? "alert emails on" : "alert emails off (SMTP_HOST unset)");
+
 const gateway = createGateway({
   db,
   getDriver: drivers.getDriver,
   getRawIo: drivers.getRawIo,
   lockersLoaded: drivers.lockersLoaded,
-  identity: describeIdentity(config),
+  identity,
+  ...(alerter ? { onPlcState: alerter.observe } : {}),
   now,
   log,
   pollMs: config.pollMs,
@@ -50,6 +67,7 @@ async function shutdown(signal: string): Promise<void> {
     backups.stop();
     await gateway.stop();
     drivers.close();
+    mailer?.close();
     db.close();
   } catch (error) {
     log.error("shutdown failed", { error: describeError(error) });
