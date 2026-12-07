@@ -1,0 +1,64 @@
+import { expect, test } from "@playwright/test";
+import { login, loginAsAdmin, logout, seedUser } from "../support/helpers";
+
+test.beforeEach(async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.getByRole("link", { name: "Sistem" }).click();
+  await expect(page).toHaveURL(/\/app\/system/);
+});
+
+test("shows the gateway and the simulator connection", async ({ page }) => {
+  await expect(page.getByText("Gateway: online")).toBeVisible();
+  await expect(page.getByText("PLC: online")).toBeVisible();
+  await expect(page.getByText("Simulator (tanpa PLC)")).toBeVisible();
+});
+
+test("a coil pulse opens the mapped door, seen on its input", async ({
+  page,
+}) => {
+  await page.getByLabel("Alamat coil").fill("1");
+  await page.getByRole("button", { name: "Pulse", exact: true }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("loker A02");
+  await confirm.getByRole("button", { name: "Kirim ON" }).click();
+  await expect(page.getByText("Coil 1 dikirim ON.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Baca sekali" }).click();
+  const input1 = page.getByRole("listitem").filter({ hasText: /^1\s*ON/ });
+  await expect(input1).toContainText("A02");
+});
+
+test("admin rewires a locker to new PLC addresses", async ({ page }) => {
+  const row = page.getByRole("row").filter({ hasText: "A06" });
+  await row.getByRole("button", { name: "Ubah alamat" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Coil").fill("40");
+  await dialog.getByLabel("Input pintu").fill("41");
+  await dialog.getByRole("button", { name: "Simpan" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row.getByRole("cell").nth(1)).toHaveText("40");
+  await expect(row.getByRole("cell").nth(2)).toHaveText("41");
+
+  // Another locker's address is refused.
+  await row.getByRole("button", { name: "Ubah alamat" }).click();
+  await dialog.getByLabel("Coil").fill("0");
+  await dialog.getByRole("button", { name: "Simpan" }).click();
+  await expect(dialog.getByText("Alamat PLC sudah dipakai A01")).toBeVisible();
+});
+
+test("a regular user neither sees nor opens the Sistem page", async ({
+  page,
+}) => {
+  await logout(page);
+  const user = await seedUser("Biasa", "rahasia-123");
+  await login(page, user.email, user.password);
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+  await expect(page.getByRole("link", { name: "Sistem" })).toHaveCount(0);
+  await page.goto("/app/system");
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+  const response = await page.request.post("/api/system/io", {
+    headers: { origin: page.url().replace(/\/app.*$/, "") },
+    data: { kind: "write_coil", address: 0 },
+  });
+  expect(response.status()).toBe(403);
+});

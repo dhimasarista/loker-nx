@@ -1,0 +1,30 @@
+{
+  "name": "@loker/web-e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint ."
+  },
+  "nx": {
+    "targets": {
+      "e2e": {
+        "dependsOn": [
+          "^build"
+        ],
+        "cache": false
+      }
+    }
+  },
+  "devDependencies": {
+    "@loker/core": "workspace:*",
+    "@loker/gateway": "workspace:*",
+    "@loker/web": "workspace:*",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/smtp-server": "^3.5.13",
+    "smtp-server": "^3.21.9"
+  }
+}

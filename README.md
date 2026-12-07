@@ -22,6 +22,7 @@ pnpm demo           # web + gateway simulator, http://localhost:3000, admin admi
 pnpm nx run kiosk:run -- --dart-define=KIOSK_TOKEN=dev-only-kiosk-token-not-for-production-01
 pnpm check          # nx run-many -t typecheck lint build
 pnpm test           # nx run-many -t test (coverage minimal 80%)
+pnpm e2e            # Playwright: build web + gateway, jalankan alur kritis di Chromium
 pnpm format:check
 ```
 
