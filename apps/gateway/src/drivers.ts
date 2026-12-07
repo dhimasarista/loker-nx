@@ -7,6 +7,7 @@ import {
 } from "@loker/drivers";
 import type { GatewayConfig } from "./config.js";
 import { describeError, type Logger } from "./logger.js";
+import { SimulatedRawIo, type RawIo } from "./raw-io.js";
 import type { Scheduler } from "./scheduler.js";
 import { AutoCloseSimulator } from "./sim-driver.js";
 
@@ -28,6 +29,10 @@ export type DriverManagerOptions = {
 export type DriverManager = {
   /** Current driver, rebuilt when the locker map changed; null if no lockers. */
   getDriver(): Promise<LockerDriver | null>;
+  /** Address-level access for the Sistem page; works with no lockers mapped. */
+  getRawIo(): Promise<RawIo>;
+  /** Lockers in the map the current driver was built from. */
+  lockersLoaded(): number;
   close(): void;
 };
 
@@ -50,6 +55,7 @@ export function createDriverManager(
     throw new Error("DRIVER=modbus needs a Modbus client");
   }
   let driver: LockerDriver | null = null;
+  let lockersInMap: readonly ModbusLocker[] = [];
   let key: string | null = null;
   let loadedAt = Number.NEGATIVE_INFINITY;
 
@@ -81,6 +87,7 @@ export function createDriverManager(
     if (nextKey === key) return;
     try {
       driver = await build(lockers);
+      lockersInMap = lockers;
       key = nextKey;
       log.info("locker map loaded", {
         driver: config.driver,
@@ -93,11 +100,18 @@ export function createDriverManager(
     }
   };
 
+  const current = async (): Promise<LockerDriver | null> => {
+    if (now().getTime() - loadedAt >= LOCKER_MAP_RELOAD_MS) await refresh();
+    return driver;
+  };
+
   return {
-    async getDriver() {
-      if (now().getTime() - loadedAt >= LOCKER_MAP_RELOAD_MS) await refresh();
-      return driver;
+    getDriver: current,
+    async getRawIo() {
+      if (options.modbusClient) return options.modbusClient;
+      return new SimulatedRawIo(await current(), lockersInMap);
     },
+    lockersLoaded: () => lockersInMap.length,
     close() {
       if (driver instanceof AutoCloseSimulator) driver.dispose();
       options.modbusClient?.close();

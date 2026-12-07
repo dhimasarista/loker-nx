@@ -89,4 +89,23 @@ export const MIGRATIONS: readonly string[] = [
     plc_online INTEGER NOT NULL
   );
   `,
+  `
+  ALTER TABLE gateway_status ADD COLUMN info TEXT;
+
+  CREATE TABLE io_requests (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('write_coil', 'read_inputs')),
+    address INTEGER NOT NULL,
+    count INTEGER NOT NULL,
+    requested_by TEXT NOT NULL,
+    status TEXT NOT NULL
+      CHECK (status IN ('pending', 'done', 'failed', 'expired')),
+    result TEXT,
+    error TEXT,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX io_requests_status ON io_requests (status, created_at);
+  `,
 ];

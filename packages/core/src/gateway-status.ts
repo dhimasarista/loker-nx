@@ -23,6 +23,45 @@ export function recordHeartbeat(
   ).run(iso(now), plcOnline ? 1 : 0);
 }
 
+/**
+ * What the gateway is connected to, for the admin Sistem page. Written on
+ * start and whenever the PLC link changes, never on every beat.
+ */
+export type GatewayInfo = {
+  readonly driver: "simulated" | "modbus";
+  /** "tcp 192.168.10.5:502", "rtu COM3 9600" or "simulator". */
+  readonly endpoint: string;
+  readonly unitId: number | null;
+  readonly pollMs: number;
+  readonly startedAt: string;
+  readonly lockersLoaded: number;
+  readonly lastError: string | null;
+  readonly lastErrorAt: string | null;
+};
+
+export function recordGatewayInfo(
+  db: Database,
+  info: GatewayInfo,
+  now: Date,
+): void {
+  db.prepare(
+    `INSERT INTO gateway_status (id, seen_at, plc_online, info) VALUES (1, ?, 0, ?)
+     ON CONFLICT (id) DO UPDATE SET info = excluded.info`,
+  ).run(iso(now), JSON.stringify(info));
+}
+
+export function getGatewayInfo(db: Database): GatewayInfo | null {
+  const row = db
+    .prepare("SELECT info FROM gateway_status WHERE id = 1")
+    .get() as { info: string | null } | undefined;
+  if (!row?.info) return null;
+  try {
+    return JSON.parse(row.info) as GatewayInfo;
+  } catch {
+    return null;
+  }
+}
+
 export function getGatewayStatus(db: Database, now: Date): GatewayStatus {
   const row = db
     .prepare("SELECT seen_at, plc_online FROM gateway_status WHERE id = 1")

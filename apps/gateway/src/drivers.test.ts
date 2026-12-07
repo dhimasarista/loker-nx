@@ -210,3 +210,41 @@ describe("createDriverManager (modbus)", () => {
     expect(log.lines.map((l) => l.level)).toContain("error");
   });
 });
+
+describe("DriverManager raw io", () => {
+  it("serves the simulator by address and counts the loaded lockers", async () => {
+    const clock = fakeClock();
+    const { db } = fixture(clock.now(), 2);
+    const manager = createDriverManager({
+      db,
+      config: { driver: "simulated", simAutoCloseMs: 0 },
+      now: clock.now,
+      log: captureLog(),
+    });
+    expect(manager.lockersLoaded()).toBe(0);
+    const io = await manager.getRawIo();
+    expect(manager.lockersLoaded()).toBe(2);
+    await io.writeCoil(1, true);
+    expect(await io.readDiscreteInputs(0, 2)).toEqual([false, true]);
+    manager.close();
+  });
+
+  it("hands out the shared Modbus client even with no lockers", async () => {
+    const clock = fakeClock();
+    const db = openDatabase(":memory:");
+    const client: ClosableModbusClient = {
+      writeCoil: async () => undefined,
+      readDiscreteInputs: async () => [],
+      close: () => undefined,
+    };
+    const manager = createDriverManager({
+      db,
+      config: { driver: "modbus", simAutoCloseMs: 0 },
+      now: clock.now,
+      log: captureLog(),
+      modbusClient: client,
+    });
+    expect(await manager.getRawIo()).toBe(client);
+    expect(await manager.getDriver()).toBeNull();
+  });
+});

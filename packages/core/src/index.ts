@@ -11,3 +11,4 @@ export * from "./assignments.js";
 export * from "./commands.js";
 export * from "./events.js";
 export * from "./gateway-status.js";
+export * from "./io-requests.js";

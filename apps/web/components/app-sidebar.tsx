@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutDashboard } from "lucide-react";
+import { Cpu, LayoutDashboard } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type * as React from "react";
@@ -20,7 +20,13 @@ import { initials, type Identity } from "@/lib/identity";
 import { ROLE_LABEL } from "@/lib/labels";
 
 const MENU = [
-  { title: "Dashboard", url: "/app/dashboard", icon: LayoutDashboard },
+  {
+    title: "Dashboard",
+    url: "/app/dashboard",
+    icon: LayoutDashboard,
+    adminOnly: false,
+  },
+  { title: "Sistem", url: "/app/system", icon: Cpu, adminOnly: true },
 ] as const;
 
 type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
@@ -72,7 +78,9 @@ export function AppSidebar({ user, ...props }: AppSidebarProps) {
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
-              {MENU.map((item) => {
+              {MENU.filter(
+                (item) => !item.adminOnly || user.role === "admin",
+              ).map((item) => {
                 const isActive =
                   pathname === item.url || pathname.startsWith(`${item.url}/`);
                 return (

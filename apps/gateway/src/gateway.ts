@@ -2,17 +2,51 @@ import {
   applyDoorStates,
   failInterruptedCommands,
   finishCommand,
+  finishIoRequest,
   markCommandSent,
   markPlcOffline,
+  pruneIoRequests,
+  recordGatewayInfo,
   recordHeartbeat,
   takePendingCommands,
+  takePendingIoRequests,
   type CommandOutcome,
   type Database,
+  type GatewayInfo,
+  type IoOutcome,
+  type IoRequest,
   type StoredCommand,
 } from "@loker/core";
 import type { LockerDriver } from "@loker/drivers";
 import { describeError, type Logger } from "./logger.js";
+import type { GatewayConfig } from "./config.js";
+import type { RawIo } from "./raw-io.js";
 import { realScheduler, type Scheduler } from "./scheduler.js";
+
+/** What the gateway reports about itself; the rest of GatewayInfo it tracks. */
+export type GatewayIdentity = Pick<
+  GatewayInfo,
+  "driver" | "endpoint" | "unitId"
+>;
+
+/** Human-readable connection summary from the gateway config. */
+export function describeIdentity(
+  config: Pick<GatewayConfig, "driver" | "modbus">,
+): GatewayIdentity {
+  if (config.driver === "simulated") {
+    return { driver: "simulated", endpoint: "simulator", unitId: null };
+  }
+  const m = config.modbus;
+  const endpoint =
+    m.transport === "tcp"
+      ? `tcp ${m.host ?? "?"}:${m.port}`
+      : `rtu ${m.serialPath ?? "?"} ${m.baud}`;
+  return { driver: "modbus", endpoint, unitId: m.unitId };
+}
+
+/** Finished diagnostic requests are kept this long for the page to read. */
+export const IO_REQUEST_KEEP_MS = 10 * 60 * 1000;
+const PRUNE_EVERY_MS = 60_000;
 
 export type GatewayOptions = {
   readonly db: Database;
@@ -21,6 +55,10 @@ export type GatewayOptions = {
   readonly log: Logger;
   readonly pollMs?: number;
   readonly schedule?: Scheduler;
+  /** Serves the admin Sistem page's raw coil and input requests. */
+  readonly getRawIo?: () => Promise<RawIo>;
+  readonly identity?: GatewayIdentity;
+  readonly lockersLoaded?: () => number;
 };
 
 export type Gateway = {
@@ -40,20 +78,47 @@ export function createGateway(options: GatewayOptions): Gateway {
   let inFlight: Promise<void> | null = null;
   let running = false;
   let cancelTimer: (() => void) | null = null;
+  const startedAt = now().toISOString();
+  let lastError: { message: string; at: string } | null = null;
+  let prunedAt = Number.NEGATIVE_INFINITY;
+  let reportedLockers: number | null = null;
+
+  const writeInfo = (): void => {
+    if (!options.identity) return;
+    reportedLockers = options.lockersLoaded?.() ?? 0;
+    recordGatewayInfo(
+      db,
+      {
+        ...options.identity,
+        pollMs,
+        startedAt,
+        lockersLoaded: reportedLockers,
+        lastError: lastError?.message ?? null,
+        lastErrorAt: lastError?.at ?? null,
+      },
+      now(),
+    );
+  };
 
   const syncDoors = async (driver: LockerDriver): Promise<void> => {
     const result = await driver.readState();
     if (result.ok) {
-      if (plcOnline !== true) log.info("PLC online");
-      plcOnline = true;
+      if (plcOnline !== true) {
+        log.info("PLC online");
+        plcOnline = true;
+        writeInfo();
+      }
       applyDoorStates(db, result.states, now());
       return;
     }
     if (plcOnline !== false) {
-      markPlcOffline(db, `${result.code}: ${result.message}`, now());
+      const reason = `${result.code}: ${result.message}`;
+      markPlcOffline(db, reason, now());
       log.warn("PLC offline", { code: result.code, reason: result.message });
+      plcOnline = false;
+      lastError = { message: reason, at: now().toISOString() };
+      writeInfo();
     }
-    plcOnline = false;
   };
 
   const outcomeOf = async (
@@ -111,13 +176,58 @@ export function createGateway(options: GatewayOptions): Gateway {
     }
   };
 
+  const ioOutcome = async (
+    io: RawIo,
+    request: IoRequest,
+  ): Promise<IoOutcome> => {
+    try {
+      if (request.kind === "write_coil") {
+        await io.writeCoil(request.address, true);
+        return { ok: true };
+      }
+      const values = await io.readDiscreteInputs(
+        request.address,
+        request.count,
+      );
+      return { ok: true, values };
+    } catch (error) {
+      return { ok: false, error: describeError(error) };
+    }
+  };
+
+  /** After doors and unlocks, so commissioning never delays a real user. */
+  const runIoRequests = async (): Promise<void> => {
+    if (!options.getRawIo) return;
+    const pending = takePendingIoRequests(db, now());
+    if (pending.length > 0) {
+      const io = await options.getRawIo();
+      for (const request of pending) {
+        const outcome = await ioOutcome(io, request);
+        finishIoRequest(db, request.id, outcome, now());
+        if (request.kind === "write_coil") {
+          log.info("coil pulsed from Sistem page", {
+            coil: request.address,
+            ...(outcome.ok ? {} : { error: outcome.error }),
+          });
+        }
+      }
+    }
+    if (now().getTime() - prunedAt >= PRUNE_EVERY_MS) {
+      prunedAt = now().getTime();
+      pruneIoRequests(db, new Date(prunedAt - IO_REQUEST_KEEP_MS));
+    }
+  };
+
   const runTick = async (): Promise<void> => {
     try {
       const driver = await getDriver();
       recordHeartbeat(db, plcOnline === true, now());
-      if (!driver) return;
-      await syncDoors(driver);
-      await runCommands(driver);
+      if ((options.lockersLoaded?.() ?? 0) !== reportedLockers) writeInfo();
+      if (driver) {
+        await syncDoors(driver);
+        await runCommands(driver);
+      }
+      await runIoRequests();
     } catch (error) {
       log.error("tick failed", { error: describeError(error) });
     }
@@ -154,6 +264,7 @@ export function createGateway(options: GatewayOptions): Gateway {
       if (running) return;
       running = true;
       await reconcile();
+      writeInfo();
       log.info("gateway loop started", { pollMs });
       await loop();
     },

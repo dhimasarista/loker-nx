@@ -52,6 +52,22 @@ Cek status service: `Get-Service loker-*`. Log ada di `data\logs\`.
 - Salin folder `data\backups` ke flashdisk atau drive lain secara berkala.
 - Restore: hentikan kedua service, salin file backup menjadi `data\loker.db`, hapus `data\loker.db-wal` dan `data\loker.db-shm`, nyalakan lagi service.
 
+### Halaman Sistem dan commissioning peta register
+
+Menu **Sistem** (khusus admin, `/app/system`) berisi:
+- **Koneksi PLC**: status gateway dan PLC, driver, alamat koneksi (`tcp host:port` atau `rtu COMx baud`), unit ID, error Modbus terakhir. Parameter koneksi tetap diatur di `apps\gateway\.env`, lalu `Restart-Service loker-gateway`.
+- **Peta register**: coil dan input pintu tiap loker, dengan tombol Ubah alamat. Gateway memuat peta baru dalam 5 detik.
+- **Alat uji I/O**: baca input (FC02) dan pulse coil (FC05) di alamat mana pun, termasuk yang belum dipetakan.
+
+Langkah commissioning di lokasi:
+1. Pastikan Koneksi PLC menampilkan PLC online. Kalau offline, baca Error terakhir (timeout biasanya berarti IP, port, atau kabel; `illegal data address` berarti alamat di luar area PLC).
+2. Di Baca input, isi rentang alamat dari programmer PLC, nyalakan Pantau tiap detik. Buka pintu satu per satu dengan kunci manual dan catat alamat yang jadi ON.
+3. Di Pulse coil, kirim ON ke tiap alamat coil dan lihat pintu mana yang terbuka.
+4. Isi hasilnya lewat Ubah alamat (loker yang sudah ada) atau Dashboard, tab Loker (loker baru). Untuk menukar alamat dua loker, pindahkan salah satunya ke alamat kosong dulu.
+5. Uji tombol Buka dari HP untuk tiap loker.
+
+Alamat di sini adalah alamat protokol Modbus (mulai dari 0). Kalau programmer PLC memberi alamat gaya 00001/10001, kurangi 1 dan buang digit awalnya.
+
 ### Mengelola loker dan pengguna
 
 Masuk sebagai admin, buka Dashboard, tab Loker atau Pengguna.
@@ -72,6 +88,8 @@ Tab Audit menampilkan 100 kejadian terakhir: siapa, aksi, loker, hasil. Aksi pen
 | `unlock_done`, `unlock_failed` | Hasil dari gateway |
 | `unlock_expired` | Gateway tidak mengambil perintah dalam 15 detik |
 | `assignment_expired` | Masa pakai habis, loker kembali tersedia |
+| `locker_rewire` | Alamat coil atau input pintu loker diubah |
+| `io_write_coil` | Admin mengirim pulse coil dari halaman Sistem |
 
 Audit lengkap ada di tabel `audit_log` pada `data\loker.db`.
 

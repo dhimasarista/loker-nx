@@ -5,6 +5,7 @@ import {
   releaseLockerByAdmin,
   setLockerDisabled,
   setUserRole,
+  updateLockerAddress,
   type Database,
   type Role,
   type User,
@@ -123,4 +124,31 @@ export function adminSetRole(
     now,
   );
   return okState(`${result.value.email} sekarang ${input.role}`);
+}
+
+export type RewireInput = {
+  readonly lockerId: string;
+  readonly coil: number;
+  readonly doorInput: number;
+};
+
+export function adminRewire(
+  db: Database,
+  admin: Admin,
+  input: RewireInput,
+  now: Date,
+): ActionState {
+  if (!isAdmin(admin)) return FORBIDDEN;
+  const result = updateLockerAddress(
+    db,
+    input.lockerId,
+    { coil: input.coil, doorInput: input.doorInput },
+    admin.id,
+    now,
+  );
+  return result.ok
+    ? okState(
+        `${input.lockerId}: coil ${input.coil}, input ${input.doorInput}. Gateway memuat dalam 5 detik.`,
+      )
+    : errorState(result.message);
 }

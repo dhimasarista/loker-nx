@@ -1,6 +1,6 @@
 import { startBackupScheduler } from "./backup.js";
 import { createDriverManager } from "./drivers.js";
-import { createGateway } from "./gateway.js";
+import { createGateway, describeIdentity } from "./gateway.js";
 import { describeError } from "./logger.js";
 import { ModbusSerialClient } from "./modbus-client.js";
 import { openRuntime } from "./runtime.js";
@@ -26,6 +26,9 @@ const drivers = createDriverManager({
 const gateway = createGateway({
   db,
   getDriver: drivers.getDriver,
+  getRawIo: drivers.getRawIo,
+  lockersLoaded: drivers.lockersLoaded,
+  identity: describeIdentity(config),
   now,
   log,
   pollMs: config.pollMs,

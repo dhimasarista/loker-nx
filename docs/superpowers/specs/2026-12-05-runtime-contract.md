@@ -39,6 +39,11 @@ Pengguna (cookie sesi `loker_session`, httpOnly, SameSite=Lax):
 - `GET /api/events`: SSE untuk dashboard (lihat format di bawah).
 - Form login, daftar, pakai, lepas, keluar, dan aksi admin memakai Server Actions.
 
+Admin, halaman `/app/system` (sesi dengan role admin):
+- `POST /api/system/io` dengan body `{ "kind": "write_coil", "address": n }` atau `{ "kind": "read_inputs", "address": n, "count": 1..64 }`. Wajib Origin sama dengan host dan gateway online. Jawaban 202 `{ "id" }`. Permintaan disimpan di tabel `io_requests` dengan TTL 10 detik. Hanya `write_coil` yang dicatat di audit (`io_write_coil`).
+- `GET /api/system/io/{id}` → `{ id, kind, address, count, status: pending|done|failed|expired, values: boolean[] | null, error }`.
+- Ubah alamat loker (`updateLockerAddress`, audit `locker_rewire`) memakai Server Action.
+
 Scan:
 - `GET /scan?t={token}`: verifikasi token `kiosk_qr`, pasang cookie `loker_presence` (token `presence`, subject = kioskId, 10 menit, httpOnly, SameSite=Lax), alihkan ke `/app/dashboard`. Belum login: alihkan ke `/login?next=/app/dashboard`, cookie tetap dipasang. Token salah atau kedaluwarsa: halaman `/login` dengan pesan "QR kedaluwarsa, pindai ulang".
 
@@ -69,4 +74,5 @@ Loop tiap `POLL_MS`:
 1. `recordHeartbeat(db, plcOnline, now)`.
 2. `driver.readState()` → `applyDoorStates`. Gagal: sekali `markPlcOffline` per transisi ke offline.
 3. `takePendingCommands` → untuk tiap perintah: `markCommandSent`, `driver.unlock`. Berhasil: `finishCommand ok`. `io_error`: baca ulang state; pintu terbuka berarti `ok`, selain itu `failed`. Kegagalan lain: `failed` dengan kode driver.
-Saat start: `failInterruptedCommands`, lalu baca state (rekonsiliasi). Peta loker (coil, input pintu) dibaca dari tabel `lockers` dan dimuat ulang tiap 5 detik.
+4. `takePendingIoRequests` → jalankan langsung ke alamat Modbus (FC05 tulis ON, FC02 baca), tanpa lewat peta loker, lalu `finishIoRequest`. Dijalankan paling akhir supaya tidak menunda pintu pengguna. Permintaan yang sudah selesai dihapus setelah 10 menit.
+Saat start: `failInterruptedCommands`, lalu baca state (rekonsiliasi), lalu `recordGatewayInfo` (driver, alamat koneksi, unit ID, interval, jumlah loker dimuat). Info ditulis ulang saat PLC berganti online/offline (dengan error terakhir) dan saat jumlah loker berubah. Peta loker (coil, input pintu) dibaca dari tabel `lockers` dan dimuat ulang tiap 5 detik.

@@ -7,6 +7,7 @@ import {
   adminAssign,
   adminCreateLocker,
   adminRelease,
+  adminRewire,
   adminSetDisabled,
   adminSetRole,
 } from "@/lib/server/admin-service";
@@ -24,6 +25,7 @@ async function runAsAdmin(
   if (!user) return errorState("Sesi berakhir, silakan masuk lagi");
   const state = task(user, formData, new Date());
   revalidatePath("/app/dashboard");
+  revalidatePath("/app/system");
   return state;
 }
 
@@ -97,6 +99,24 @@ export async function setUserRoleAction(
       getDb(),
       user,
       { userId: formText(data, "userId"), role: formText(data, "role") },
+      now,
+    ),
+  );
+}
+
+export async function rewireLockerAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runAsAdmin(formData, (user, data, now) =>
+    adminRewire(
+      getDb(),
+      user,
+      {
+        lockerId: formText(data, "lockerId"),
+        coil: formInt(data, "coil"),
+        doorInput: formInt(data, "doorInput"),
+      },
       now,
     ),
   );

@@ -54,6 +54,7 @@ type RequestOptions = {
   readonly cookies?: Readonly<Record<string, string>>;
   readonly headers?: Readonly<Record<string, string>>;
   readonly signal?: AbortSignal;
+  readonly body?: string;
 };
 
 export function makeRequest(
@@ -72,6 +73,7 @@ export function makeRequest(
     method: options.method ?? "GET",
     headers,
     signal: options.signal,
+    ...(options.body === undefined ? {} : { body: options.body }),
   });
 }
 

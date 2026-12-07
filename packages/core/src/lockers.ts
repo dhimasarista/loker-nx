@@ -158,6 +158,51 @@ export function createLocker(
   });
 }
 
+/**
+ * Rewires a locker to other PLC addresses (commissioning, or a replaced
+ * relay). The gateway picks the new map up within LOCKER_MAP_RELOAD_MS.
+ */
+export function updateLockerAddress(
+  db: Database,
+  id: string,
+  address: PlcAddress,
+  actor: string,
+  now: Date,
+): Result<{ id: string; plcAddress: PlcAddress }> {
+  if (!plcAddressSchema.safeParse(address).success) {
+    return fail("validation_failed", "Alamat PLC harus 0 sampai 65535");
+  }
+  return transaction(db, () => {
+    const row = db
+      .prepare("SELECT coil, door_input FROM lockers WHERE id = ?")
+      .get(id) as { coil: number; door_input: number } | undefined;
+    if (!row) return fail("not_found", "Loker tidak ditemukan");
+    const clash = db
+      .prepare(
+        "SELECT id FROM lockers WHERE id != ? AND (coil = ? OR door_input = ?)",
+      )
+      .get(id, address.coil, address.doorInput) as { id: string } | undefined;
+    if (clash) {
+      return fail("conflict", `Alamat PLC sudah dipakai ${clash.id}`);
+    }
+    db.prepare(
+      "UPDATE lockers SET coil = ?, door_input = ?, door = 'unknown' WHERE id = ?",
+    ).run(address.coil, address.doorInput, id);
+    appendAudit(
+      db,
+      {
+        actor,
+        action: "locker_rewire",
+        lockerId: id,
+        result: "ok",
+        detail: `coil ${row.coil}->${address.coil}, input ${row.door_input}->${address.doorInput}`,
+      },
+      now,
+    );
+    return ok({ id, plcAddress: address });
+  });
+}
+
 /** A locker in use cannot be disabled; release it first. */
 export function setLockerDisabled(
   db: Database,
