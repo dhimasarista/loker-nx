@@ -179,10 +179,10 @@ export function extendOwnAssignment(
       );
     }
     const endsAt = iso(new Date(newEnd));
-    db.prepare("UPDATE assignments SET ends_at = ? WHERE id = ?").run(
-      endsAt,
-      active.id,
-    );
+    // Any extension puts the end more than a day away, so remind again later.
+    db.prepare(
+      "UPDATE assignments SET ends_at = ?, reminded_at = NULL WHERE id = ?",
+    ).run(endsAt, active.id);
     appendAudit(
       db,
       {

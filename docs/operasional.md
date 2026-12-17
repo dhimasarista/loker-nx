@@ -83,6 +83,7 @@ Isi `SMTP_*` dan `MAIL_FROM` dengan nilai yang sama di `apps\web\.env` dan `apps
 - **Lupa password**: tombol di halaman masuk. Tautan berlaku 30 menit dan sekali pakai. Butuh `PUBLIC_BASE_URL`.
 - **Alert PLC**: semua admin menerima email bila PLC offline lebih dari `ALERT_AFTER_MS` (default 1 menit), dan sekali lagi saat PLC kembali. Dikirim oleh gateway.
 - **Alert gateway mati**: web memeriksa heartbeat gateway tiap 10 detik. Bila berhenti lebih dari `ALERT_AFTER_MS`, semua admin menerima email, dan sekali lagi saat gateway hidup. Kalau web juga mati (PC mati atau listrik padam), tidak ada email sama sekali.
+- **Pengingat masa pakai**: web mengirim satu email ke pengguna sekitar 24 jam sebelum masa pakai habis (rental 1 hari langsung dapat). Kalau pengiriman gagal, dicoba lagi tiap menit. Pengguna bisa menekan Perpanjang di dashboard, maksimal sisa waktu 30 hari; setelah diperpanjang, pengingat dikirim lagi mendekati waktu berakhir yang baru.
 - Untuk uji di PC pengembang: jalankan Papercut SMTP, isi `SMTP_HOST=localhost` dan `SMTP_PORT=25`. Semua email tertangkap di Papercut, tidak ada yang keluar ke internet.
 - Kalau email tidak sampai, cek log `loker-gateway` (`alert email failed`) atau log `loker-web` (`[mail]`).
 
@@ -104,7 +105,7 @@ Tab Audit menampilkan 100 kejadian terakhir: siapa, aksi, loker, hasil. Aksi pen
 | Aksi | Arti |
 |---|---|
 | `login` denied | Password salah atau email tidak dikenal |
-| `book`, `release`, `admin_assign`, `admin_release` | Perubahan pemakaian loker |
+| `book`, `release`, `extend`, `admin_assign`, `admin_release` | Perubahan pemakaian loker (`extend` = pengguna memperpanjang, detail `+N hari`) |
 | `unlock_request` ok / denied | Permintaan buka, ditolak bila bukan pemilik, loker nonaktif, atau perangkat offline |
 | `unlock_done`, `unlock_failed` | Hasil dari gateway |
 | `unlock_expired` | Gateway tidak mengambil perintah dalam 15 detik |
