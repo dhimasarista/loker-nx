@@ -210,6 +210,20 @@ describe("describeIdentity", () => {
       unitId: null,
     });
   });
+
+  it("shows the listen address in Modbus server mode", () => {
+    expect(
+      describeIdentity({
+        driver: "modbus-server",
+        modbus,
+        modbusServer: { host: "0.0.0.0", port: 502 },
+      }),
+    ).toEqual({
+      driver: "modbus-server",
+      endpoint: "listen 0.0.0.0:502",
+      unitId: 3,
+    });
+  });
 });
 
 describe("SimulatedRawIo", () => {

@@ -19,7 +19,7 @@ import {
 } from "@loker/core";
 import type { LockerDriver } from "@loker/drivers";
 import { describeError, type Logger } from "./logger.js";
-import type { GatewayConfig } from "./config.js";
+import type { GatewayConfig, ModbusServerConfig } from "./config.js";
 import type { RawIo } from "./raw-io.js";
 import { realScheduler, type Scheduler } from "./scheduler.js";
 
@@ -31,12 +31,19 @@ export type GatewayIdentity = Pick<
 
 /** Human-readable connection summary from the gateway config. */
 export function describeIdentity(
-  config: Pick<GatewayConfig, "driver" | "modbus">,
+  config: Pick<GatewayConfig, "driver" | "modbus"> & {
+    readonly modbusServer?: Pick<ModbusServerConfig, "host" | "port">;
+  },
 ): GatewayIdentity {
   if (config.driver === "simulated") {
     return { driver: "simulated", endpoint: "simulator", unitId: null };
   }
   const m = config.modbus;
+  if (config.driver === "modbus-server") {
+    const s = config.modbusServer;
+    const endpoint = `listen ${s?.host ?? "?"}:${s?.port ?? "?"}`;
+    return { driver: "modbus-server", endpoint, unitId: m.unitId };
+  }
   const endpoint =
     m.transport === "tcp"
       ? `tcp ${m.host ?? "?"}:${m.port}`
@@ -59,6 +66,8 @@ export type GatewayOptions = {
   readonly getRawIo?: () => Promise<RawIo>;
   readonly identity?: GatewayIdentity;
   readonly lockersLoaded?: () => number;
+  /** Modbus server mode: the PLC client's address, stored with the info. */
+  readonly lastClient?: () => string | null;
   /** Told the PLC link state after every read, e.g. to send alert emails. */
   readonly onPlcState?: (
     online: boolean,
@@ -71,6 +80,11 @@ export type Gateway = {
   tick(): Promise<void>;
   start(): Promise<void>;
   stop(): Promise<void>;
+  /**
+   * Waits for unlocks still waiting on a PLC ack (waitsForAck drivers). Call
+   * after stop() and after the driver was closed, before closing the db.
+   */
+  drain(): Promise<void>;
 };
 
 /** Implements the loop in the runtime contract (2026-12-05), section Gateway. */
@@ -87,6 +101,8 @@ export function createGateway(options: GatewayOptions): Gateway {
   let lastError: { message: string; at: string } | null = null;
   let prunedAt = Number.NEGATIVE_INFINITY;
   let reportedLockers: number | null = null;
+  /** Unlocks of a waitsForAck driver, running beside the loop. */
+  let waiting: ReadonlySet<Promise<void>> = new Set();
 
   const writeInfo = (): void => {
     if (!options.identity) return;
@@ -100,6 +116,7 @@ export function createGateway(options: GatewayOptions): Gateway {
         lockersLoaded: reportedLockers,
         lastError: lastError?.message ?? null,
         lastErrorAt: lastError?.at ?? null,
+        ...(options.lastClient ? { lastClient: options.lastClient() } : {}),
       },
       now(),
     );
@@ -130,7 +147,9 @@ export function createGateway(options: GatewayOptions): Gateway {
     driver: LockerDriver,
     command: StoredCommand,
   ): Promise<CommandOutcome> => {
-    const result = await driver.unlock(command.lockerId);
+    const result = driver.waitsForAck
+      ? await driver.unlock(command.lockerId, new Date(command.expiresAt))
+      : await driver.unlock(command.lockerId);
     if (result.ok) return { ok: true };
     if (result.code !== "io_error") return { ok: false, error: result.code };
     // The write may have reached the PLC; the door tells us whether it did.
@@ -168,16 +187,34 @@ export function createGateway(options: GatewayOptions): Gateway {
     });
   };
 
+  const runSafely = async (
+    driver: LockerDriver,
+    command: StoredCommand,
+  ): Promise<void> => {
+    try {
+      await runCommand(driver, command);
+    } catch (error) {
+      log.error("command failed", {
+        command: command.id,
+        error: describeError(error),
+      });
+    }
+  };
+
+  /** Sent and left running: the ack may take seconds, the loop must not. */
+  const runBeside = (driver: LockerDriver, command: StoredCommand): void => {
+    const job: Promise<void> = runSafely(driver, command).finally(() => {
+      const next = new Set(waiting);
+      next.delete(job);
+      waiting = next;
+    });
+    waiting = new Set(waiting).add(job);
+  };
+
   const runCommands = async (driver: LockerDriver): Promise<void> => {
     for (const command of takePendingCommands(db, now())) {
-      try {
-        await runCommand(driver, command);
-      } catch (error) {
-        log.error("command failed", {
-          command: command.id,
-          error: describeError(error),
-        });
-      }
+      if (driver.waitsForAck) runBeside(driver, command);
+      else await runSafely(driver, command);
     }
   };
 
@@ -283,6 +320,9 @@ export function createGateway(options: GatewayOptions): Gateway {
       cancelTimer = null;
       await inFlight;
       log.info("gateway loop stopped");
+    },
+    async drain() {
+      await Promise.all([...waiting]);
     },
   };
 }

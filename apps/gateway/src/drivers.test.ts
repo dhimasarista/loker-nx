@@ -1,5 +1,9 @@
 import { createLocker, openDatabase } from "@loker/core";
-import { ModbusDriver, type LockerDriver } from "@loker/drivers";
+import {
+  ModbusDriver,
+  ModbusServerDriver,
+  type LockerDriver,
+} from "@loker/drivers";
 import { describe, expect, it } from "vitest";
 import {
   LOCKER_MAP_RELOAD_MS,
@@ -246,5 +250,52 @@ describe("DriverManager raw io", () => {
     });
     expect(await manager.getRawIo()).toBe(client);
     expect(await manager.getDriver()).toBeNull();
+  });
+});
+
+describe("DriverManager in Modbus server mode", () => {
+  it("feeds the locker map into the one shared server driver", async () => {
+    const clock = fakeClock();
+    const { db } = fixture(clock.now(), 2);
+    const server = new ModbusServerDriver();
+    const manager = createDriverManager({
+      db,
+      config: { driver: "modbus-server", simAutoCloseMs: 0 },
+      now: clock.now,
+      log: captureLog(),
+      modbusServer: server,
+    });
+    expect(await manager.getDriver()).toBe(server);
+    expect(manager.lockersLoaded()).toBe(2);
+    server.vector.getCoil(0, 1);
+    const state = await server.readState();
+    expect(state.ok && state.states.map((s) => s.lockerId)).toEqual([
+      "A01",
+      "A02",
+    ]);
+    addLocker(db, "Z99", 50, clock.now());
+    clock.advance(LOCKER_MAP_RELOAD_MS);
+    expect(await manager.getDriver()).toBe(server);
+    expect(manager.lockersLoaded()).toBe(3);
+    expect(await manager.getRawIo()).toBe(server);
+  });
+
+  it("needs the server driver and closes it", async () => {
+    const clock = fakeClock();
+    const { db } = fixture(clock.now(), 1);
+    const base = {
+      db,
+      config: { driver: "modbus-server" as const, simAutoCloseMs: 0 },
+      now: clock.now,
+      log: captureLog(),
+    };
+    expect(() => createDriverManager(base)).toThrow(/modbus-server/);
+    const server = new ModbusServerDriver();
+    const manager = createDriverManager({ ...base, modbusServer: server });
+    await manager.getDriver();
+    server.vector.getCoil(0, 1);
+    const pending = server.unlock("A01");
+    manager.close();
+    expect(await pending).toMatchObject({ ok: false, code: "offline" });
   });
 });

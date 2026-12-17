@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import path from "node:path";
 import {
   MailConfigError,
@@ -5,7 +6,7 @@ import {
   type MailConfig,
 } from "@loker/mailer";
 
-export type DriverKind = "simulated" | "modbus";
+export type DriverKind = "simulated" | "modbus" | "modbus-server";
 export type ModbusTransport = "tcp" | "rtu";
 
 export type ModbusConfig = {
@@ -18,12 +19,24 @@ export type ModbusConfig = {
   readonly timeoutMs: number;
 };
 
+/** DRIVER=modbus-server: we listen, the PLC connects as Modbus client. */
+export type ModbusServerConfig = {
+  readonly host: string;
+  readonly port: number;
+  /** Door state of door input N is written by the PLC at coil offset + N. */
+  readonly doorOffset: number;
+  readonly onlineMs: number;
+  /** Client IPs allowed to connect; empty = everyone. */
+  readonly allow: readonly string[];
+};
+
 export type GatewayConfig = {
   readonly dbPath: string;
   readonly driver: DriverKind;
   readonly pollMs: number;
   readonly simAutoCloseMs: number;
   readonly modbus: ModbusConfig;
+  readonly modbusServer: ModbusServerConfig;
   readonly backupDir: string;
   readonly backupKeep: number;
   /** null when SMTP_HOST is unset: no alert emails. */
@@ -57,7 +70,11 @@ export function loadConfig(
     cwd,
     read.text("LOKER_DB_PATH") ?? "../../data/loker.db",
   );
-  const driver = read.oneOf("DRIVER", ["simulated", "modbus"], "simulated");
+  const driver = read.oneOf(
+    "DRIVER",
+    ["simulated", "modbus", "modbus-server"],
+    "simulated",
+  );
   const pollMs = read.int("POLL_MS", 200, MIN_POLL_MS, 60_000);
   const simAutoCloseMs = read.int("SIM_AUTO_CLOSE_MS", 5000, 0, 3_600_000);
   const modbus: ModbusConfig = {
@@ -77,6 +94,7 @@ export function loadConfig(
       issues.push("MODBUS_SERIAL_PATH is required when MODBUS_TRANSPORT=rtu");
     }
   }
+  const modbusServer = readModbusServer(read, issues);
   const backupText = read.text("BACKUP_DIR");
   const backupDir = backupText
     ? path.resolve(cwd, backupText)
@@ -98,10 +116,35 @@ export function loadConfig(
     pollMs,
     simAutoCloseMs,
     modbus,
+    modbusServer,
     backupDir,
     backupKeep,
     mail,
     alertAfterMs,
+  };
+}
+
+function readModbusServer(
+  read: EnvReader,
+  issues: string[],
+): ModbusServerConfig {
+  const allow = (read.text("MODBUS_SERVER_ALLOW") ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+  for (const entry of allow) {
+    if (isIP(entry) === 0) {
+      issues.push(
+        `MODBUS_SERVER_ALLOW entries must be IP addresses, got "${entry}"`,
+      );
+    }
+  }
+  return {
+    host: read.text("MODBUS_SERVER_HOST") ?? "0.0.0.0",
+    port: read.int("MODBUS_SERVER_PORT", 502, 1, 65_535),
+    doorOffset: read.int("MODBUS_SERVER_DOOR_OFFSET", 1000, 0, 65_535),
+    onlineMs: read.int("MODBUS_SERVER_ONLINE_MS", 10_000, 100, 3_600_000),
+    allow,
   };
 }
 

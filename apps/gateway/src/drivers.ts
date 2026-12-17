@@ -2,6 +2,7 @@ import { listLockers, type Database } from "@loker/core";
 import {
   ModbusDriver,
   type LockerDriver,
+  type ModbusServerDriver,
   type ModbusClient,
   type ModbusLocker,
 } from "@loker/drivers";
@@ -23,6 +24,8 @@ export type DriverManagerOptions = {
   readonly log: Logger;
   /** Required for DRIVER=modbus; created once and shared across rebuilds. */
   readonly modbusClient?: ClosableModbusClient;
+  /** Required for DRIVER=modbus-server; one instance fed every new map. */
+  readonly modbusServer?: ModbusServerDriver;
   readonly schedule?: Scheduler;
 };
 
@@ -54,6 +57,9 @@ export function createDriverManager(
   if (config.driver === "modbus" && !options.modbusClient) {
     throw new Error("DRIVER=modbus needs a Modbus client");
   }
+  if (config.driver === "modbus-server" && !options.modbusServer) {
+    throw new Error("DRIVER=modbus-server needs a Modbus server driver");
+  }
   let driver: LockerDriver | null = null;
   let lockersInMap: readonly ModbusLocker[] = [];
   let key: string | null = null;
@@ -62,6 +68,11 @@ export function createDriverManager(
   const build = async (
     lockers: readonly ModbusLocker[],
   ): Promise<LockerDriver | null> => {
+    if (config.driver === "modbus-server") {
+      // Same instance: waiting unlocks and reported doors survive a reload.
+      options.modbusServer!.setLockers(lockers);
+      return lockers.length === 0 ? null : options.modbusServer!;
+    }
     if (lockers.length === 0) return null;
     if (config.driver === "modbus") {
       return new ModbusDriver({ client: options.modbusClient!, lockers });
@@ -109,12 +120,14 @@ export function createDriverManager(
     getDriver: current,
     async getRawIo() {
       if (options.modbusClient) return options.modbusClient;
+      if (options.modbusServer) return options.modbusServer;
       return new SimulatedRawIo(await current(), lockersInMap);
     },
     lockersLoaded: () => lockersInMap.length,
     close() {
       if (driver instanceof AutoCloseSimulator) driver.dispose();
       options.modbusClient?.close();
+      options.modbusServer?.close();
     },
   };
 }

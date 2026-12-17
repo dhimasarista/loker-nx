@@ -1,3 +1,4 @@
+import { ModbusServerDriver } from "@loker/drivers";
 import { createMailer } from "@loker/mailer";
 import { createPlcAlerter } from "./alerts.js";
 import { startBackupScheduler } from "./backup.js";
@@ -5,6 +6,7 @@ import { createDriverManager } from "./drivers.js";
 import { createGateway, describeIdentity } from "./gateway.js";
 import { describeError } from "./logger.js";
 import { ModbusSerialClient } from "./modbus-client.js";
+import { startModbusServer } from "./modbus-server.js";
 import { openRuntime } from "./runtime.js";
 
 const { config, db, log } = openRuntime();
@@ -16,6 +18,23 @@ log.info("gateway starting", {
   pollMs: config.pollMs,
 });
 
+const modbusServer =
+  config.driver === "modbus-server"
+    ? new ModbusServerDriver({
+        doorOffset: config.modbusServer.doorOffset,
+        onlineMs: config.modbusServer.onlineMs,
+      })
+    : null;
+// Before the loop starts, so a bind error is the first "last error" shown.
+const serverHost = modbusServer
+  ? await startModbusServer({
+      config: config.modbusServer,
+      unitId: config.modbus.unitId,
+      driver: modbusServer,
+      log,
+    })
+  : null;
+
 const drivers = createDriverManager({
   db,
   config,
@@ -24,6 +43,7 @@ const drivers = createDriverManager({
   ...(config.driver === "modbus"
     ? { modbusClient: new ModbusSerialClient({ config: config.modbus, log }) }
     : {}),
+  ...(modbusServer ? { modbusServer } : {}),
 });
 const identity = describeIdentity(config);
 const mailer = config.mail ? createMailer(config.mail) : null;
@@ -45,6 +65,7 @@ const gateway = createGateway({
   getRawIo: drivers.getRawIo,
   lockersLoaded: drivers.lockersLoaded,
   identity,
+  ...(modbusServer ? { lastClient: () => modbusServer.lastClient() } : {}),
   ...(alerter ? { onPlcState: alerter.observe } : {}),
   now,
   log,
@@ -67,6 +88,8 @@ async function shutdown(signal: string): Promise<void> {
     backups.stop();
     await gateway.stop();
     drivers.close();
+    await gateway.drain();
+    await serverHost?.close();
     mailer?.close();
     db.close();
   } catch (error) {
