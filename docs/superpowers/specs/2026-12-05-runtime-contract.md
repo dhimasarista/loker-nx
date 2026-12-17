@@ -19,13 +19,17 @@ Tanggal: 2026-12-05. Pelengkap `2026-11-23-loker-nx-design.md`. Dokumen ini meng
 | `WIFI_NAME` | web | Nama Wi-Fi lokasi yang ditampilkan kiosk |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | web | Admin awal, dibuat saat start bila belum ada |
 | `SEED_LOCKERS` | web | Jumlah loker contoh untuk database kosong (default 12) |
-| `DRIVER` | gateway | `simulated` (default) atau `modbus` |
+| `DRIVER` | gateway | `simulated` (default), `modbus` (gateway = master), atau `modbus-server` (gateway = server TCP, PLC = client) |
 | `POLL_MS` | gateway | Interval polling, default 200 |
 | `SIM_AUTO_CLOSE_MS` | gateway | Simulator menutup pintu otomatis setelah N ms (default 5000, 0 = tidak) |
 | `MODBUS_TRANSPORT` | gateway | `tcp` atau `rtu` |
 | `MODBUS_HOST`, `MODBUS_PORT` | gateway | Modbus TCP |
 | `MODBUS_SERIAL_PATH`, `MODBUS_BAUD` | gateway | Modbus RTU (RS485) |
-| `MODBUS_UNIT_ID`, `MODBUS_TIMEOUT_MS` | gateway | Slave id (default 1), timeout per request (default 1000) |
+| `MODBUS_UNIT_ID`, `MODBUS_TIMEOUT_MS` | gateway | Slave id (default 1), timeout per request (default 1000). Di mode server: unit id yang dijawab gateway |
+| `MODBUS_SERVER_HOST`, `MODBUS_SERVER_PORT` | gateway | Mode server: alamat listen (default `0.0.0.0`, `502`) |
+| `MODBUS_SERVER_DOOR_OFFSET` | gateway | Mode server: PLC menulis status pintu input N ke coil offset + N (default 1000) |
+| `MODBUS_SERVER_ONLINE_MS` | gateway | Mode server: PLC online selama ada request valid dalam N ms (default 10000) |
+| `MODBUS_SERVER_ALLOW` | gateway | Mode server: daftar IP client dipisah koma, kosong = semua |
 | `BACKUP_DIR`, `BACKUP_KEEP` | gateway | Backup malam (02:00 waktu lokal), default `data/backups`, simpan 14 |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | web, gateway | SMTP (`@loker/mailer`). `SMTP_HOST` kosong = email mati. Default port 25, tanpa TLS implisit, pengirim `Loker <loker@localhost>` |
 | `ALERT_AFTER_MS` | web, gateway | Email ke semua admin bila PLC offline (gateway) atau heartbeat gateway berhenti (web) selama N ms (default 60000), lalu sekali lagi saat pulih |
@@ -94,4 +98,5 @@ Loop tiap `POLL_MS`:
 2. `driver.readState()` → `applyDoorStates`. Gagal: sekali `markPlcOffline` per transisi ke offline.
 3. `takePendingCommands` → untuk tiap perintah: `markCommandSent`, `driver.unlock`. Berhasil: `finishCommand ok`. `io_error`: baca ulang state; pintu terbuka berarti `ok`, selain itu `failed`. Kegagalan lain: `failed` dengan kode driver.
 4. `takePendingIoRequests` → jalankan langsung ke alamat Modbus (FC05 tulis ON, FC02 baca), tanpa lewat peta loker, lalu `finishIoRequest`. Dijalankan paling akhir supaya tidak menunda pintu pengguna. Permintaan yang sudah selesai dihapus setelah 10 menit.
+Mode `modbus-server`: driver `ModbusServerDriver` memakai alur yang sama, tetapi `unlock` baru selesai saat PLC menulis coil kembali ke 0 (ack) atau saat `expires_at` perintah lewat (coil dihapus gateway, hasil `io_error`, lalu dicek lewat status pintu seperti di atas). Karena itu driver ini menandai `waitsForAck` dan gateway menjalankan tiap unlock di samping loop, tidak menunggunya. `readState` gagal (`offline`) bila tidak ada request valid dalam `MODBUS_SERVER_ONLINE_MS` atau port gagal di-listen. Register map ada di `docs/operasional.md`, bagian Mode server Modbus.
 Saat start: `failInterruptedCommands`, lalu baca state (rekonsiliasi), lalu `recordGatewayInfo` (driver, alamat koneksi, unit ID, interval, jumlah loker dimuat). Info ditulis ulang saat PLC berganti online/offline (dengan error terakhir) dan saat jumlah loker berubah. Peta loker (coil, input pintu) dibaca dari tabel `lockers` dan dimuat ulang tiap 5 detik.

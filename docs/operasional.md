@@ -21,7 +21,7 @@ Cek status service: `Get-Service loker-*`. Log ada di `data\logs\`.
    - `QR_SECRET` dan `KIOSK_TOKEN`: string acak minimal 32 karakter. Buat dengan `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
    - `PUBLIC_BASE_URL`: alamat PC di Wi-Fi lokasi, misalnya `http://192.168.1.10:3000`. Beri PC IP statis atau reservasi DHCP.
    - `ADMIN_EMAIL`, `ADMIN_PASSWORD`: admin pertama.
-   - Gateway: `DRIVER=modbus` dan `MODBUS_*` sesuai PLC.
+   - Gateway: `DRIVER=modbus` dan `MODBUS_*` sesuai PLC (gateway membaca PLC), atau `DRIVER=modbus-server` bila PLC yang menyambung ke PC (lihat Mode server Modbus).
 4. PowerShell sebagai Administrator: `.\deploy\windows\harden.ps1`, lalu `.\deploy\windows\install.ps1`.
 5. Kiosk: salin hasil `flutter build windows --release` (`apps\kiosk\build\windows\x64\runner\Release\`) ke `C:\loker-kiosk`, isi `kiosk.json` di sebelah exe (`LOKER_API_BASE`, `KIOSK_TOKEN`), buat shortcut di `shell:startup`.
 6. Auto-login akun kiosk (`netplwiz`). BIOS: nyala otomatis setelah listrik kembali.
@@ -45,6 +45,7 @@ Cek status service: `Get-Service loker-*`. Log ada di `data\logs\`.
 - Web menolak start di production bila `QR_SECRET`, `KIOSK_TOKEN`, atau `ADMIN_PASSWORD` masih berisi contoh.
 - Kedua service berjalan sebagai LocalSystem (bawaan WinSW). Untuk lokasi yang menuntut lebih, buat akun lokal tanpa hak admin, beri hak tulis hanya ke `data\`, lalu isi `<serviceaccount>` di `deploy\windows\loker-*.xml`.
 - `install.ps1` memeriksa SHA256 WinSW sebelum memakainya.
+- Mode `DRIVER=modbus-server` membuka port Modbus TCP (default 502) di PC. Modbus tidak punya autentikasi: siapa pun yang bisa menjangkau port itu bisa membuka loker. Port harus tetap di LAN/VLAN PLC, tidak terjangkau dari Wi-Fi pengguna, dibatasi firewall, dan `MODBUS_SERVER_ALLOW` diisi IP PLC.
 
 ## Pekerjaan rutin
 
@@ -120,6 +121,72 @@ Tab Audit menampilkan 100 kejadian terakhir: siapa, aksi, loker, hasil. Aksi pen
 | `login` denied, detail `disabled` | Akun nonaktif mencoba masuk dengan password benar |
 
 Audit lengkap ada di tabel `audit_log` pada `data\loker.db`.
+
+## Mode server Modbus (PLC/UWP sebagai client)
+
+Dipakai bila PLC (misalnya Carlo Gavazzi UWP 4.0) yang menyambung ke PC sebagai Modbus client, bukan gateway yang membaca PLC. Gateway menjadi Modbus TCP server dan PLC membaca serta menulis register di gateway. Mode master (`DRIVER=modbus`) tetap ada dan tidak berubah.
+
+### Pengaturan
+
+Di `appsgateway.env`, lalu `Restart-Service loker-gateway`:
+
+| Variabel | Default | Arti |
+|---|---|---|
+| `DRIVER` | | Isi `modbus-server` |
+| `MODBUS_SERVER_HOST` | `0.0.0.0` | Alamat listen. Lebih aman diisi IP NIC yang menghadap PLC |
+| `MODBUS_SERVER_PORT` | `502` | Port TCP |
+| `MODBUS_UNIT_ID` | `1` | Unit id yang dijawab gateway. Request dengan unit id lain tidak dijawab. `0` = jawab semua unit id |
+| `MODBUS_SERVER_DOOR_OFFSET` | `1000` | PLC menulis status pintu input N ke coil offset + N |
+| `MODBUS_SERVER_ONLINE_MS` | `10000` | PLC dianggap online selama ada request valid dalam N ms |
+| `MODBUS_SERVER_ALLOW` | kosong | IP client yang boleh menyambung, dipisah koma. Kosong = semua. Koneksi dari IP lain langsung diputus |
+
+### Peta register
+
+Alamat adalah alamat protokol Modbus, mulai dari 0. N = nomor coil loker, D = nomor input pintu loker (keduanya dari tab Loker atau halaman Sistem).
+
+| Alamat | Tipe | Siapa menulis | Function code | Arti |
+|---|---|---|---|---|
+| N | Coil | Gateway | PLC membaca dengan FC01 | 1 = permintaan buka loker dengan coil N |
+| N | Coil | PLC | FC05 (atau FC15), nilai 0 | Ack: PLC sudah memproses permintaan, perintah ditandai selesai |
+| 1000 + D | Coil | PLC | FC05 (atau FC15) | Status pintu: ON = terbuka, OFF = tertutup |
+| 1000 + D | Discrete input, input register | Tidak bisa ditulis | FC02, FC04 | Nilai yang sama dengan coil 1000 + D, hanya untuk dibaca balik |
+| Alamat lain | | | | Dibaca 0. Tulis diterima dan diabaikan, tanpa exception |
+
+Perilaku:
+- Saat ada perintah Buka, gateway menaikkan coil N ke 1. PLC membaca coil itu, memicu solenoid (timer tetap di PLC), lalu menulis 0 ke coil N. Pada perubahan 1 ke 0 itu perintah ditandai selesai.
+- Bila PLC tidak menulis 0 sebelum perintah kedaluwarsa (15 detik sejak dibuat), gateway menghapus coil sendiri dan perintah gagal dengan `io_error`, sama seperti mode master. Pengecualian yang sama berlaku: bila PLC sudah melaporkan pintu terbuka, perintah dianggap berhasil.
+- Saat PLC offline, Buka langsung gagal dengan kode `offline` dan coil tidak dinaikkan.
+- PLC menulis 1 ke coil N diabaikan; hanya gateway yang menaikkan permintaan buka.
+- Saat gateway start atau restart, semua coil permintaan buka mulai dari 0. Tidak ada coil yang tertinggal di 1.
+- Status pintu tampil "?" sampai PLC menulisnya, dan kembali "?" bila PLC hilang lebih lama dari `MODBUS_SERVER_ONLINE_MS`. Karena itu PLC sebaiknya menulis status pintu saat berubah dan juga berkala (misalnya tiap 5 detik), supaya status terisi lagi setelah gateway restart.
+- PLC online selama ada request valid (unit id cocok) dalam `MODBUS_SERVER_ONLINE_MS`. Kalau tidak, event `plc_offline`, alert email, dan halaman Sistem bekerja seperti mode master.
+- Halaman Sistem, Koneksi PLC: driver `Modbus server (PLC sebagai client)`, alamat `listen host:port`, unit id, Client PLC (IP client saat status terakhir ditulis), dan Error terakhir. Port yang sudah dipakai program lain (`EADDRINUSE`) atau ditolak (`EACCES`) muncul di Error terakhir dan di log gateway; gateway mencoba listen lagi tiap 10 detik tanpa restart.
+- Alat uji I/O di mode ini: Pulse coil hanya menerima coil loker yang dipetakan dan menaikkan permintaan buka seperti tombol Buka (PLC tetap harus membaca dan ack). Baca input N menampilkan status pintu yang ditulis PLC di coil 1000 + N.
+
+### Contoh konfigurasi UWP 4.0 IDE
+
+Di UWP 4.0 IDE, buat koneksi Modbus TCP client (master) ke PC loker-nx:
+- IP: IP statis PC loker-nx di jaringan PLC, misalnya `192.168.20.10`.
+- Port: `502`.
+- Unit id: `1`.
+
+Lalu variabel per loker. Contoh untuk loker dengan coil 3 dan input pintu 3:
+
+| Variabel | Function code | Alamat | Isi |
+|---|---|---|---|
+| `Unlock_L03` | Read coils (0x01) | 3 | Dibaca berkala. 1 = buka loker |
+| `Ack_L03` | Write single coil (0x05) | 3 | Tulis 0 setelah solenoid dipicu |
+| `Door_L03` | Write single coil (0x05) | 1003 | Tulis status sensor pintu, 1 = terbuka |
+
+Logika di PLC: bila `Unlock_L03` = 1, picu solenoid dengan timer PLC, lalu tulis `Ack_L03` = 0. Tulis `Door_L03` saat sensor berubah dan berkala. Baca beberapa loker sekaligus boleh dengan satu Read coils dari alamat 0 sepanjang jumlah coil.
+
+Alamat di atas alamat protokol mulai dari 0. Bila UWP IDE menampilkan alamat gaya 00001, coil 3 menjadi 00004. Cara UWP mengatur interval polling dan penulisan saat nilai berubah ("write on change") berbeda per versi firmware dan IDE; cocokkan dengan manual UWP 4.0. Nama menu di sini sengaja generik. Konfigurasi ini belum diuji pada UWP sungguhan.
+
+### Keamanan
+
+- Modbus tidak punya autentikasi. Jangan tambahkan port ini ke jaringan yang dijangkau pengguna.
+- Taruh PLC dan PC di LAN/VLAN terpisah dari Wi-Fi pengguna. Isi `MODBUS_SERVER_HOST` dengan IP NIC ke PLC dan `MODBUS_SERVER_ALLOW` dengan IP PLC.
+- Firewall Windows: `.deploywindowsharden.ps1 -ModbusServerPort 502 -PlcAddress 192.168.20.5` membuat aturan inbound TCP 502 hanya dari IP PLC, profil Private. Tanpa `-PlcAddress` aturan dibatasi ke subnet lokal.
 
 ## Skenario kegagalan
 

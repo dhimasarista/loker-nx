@@ -4,11 +4,18 @@
   Setiap langkah bisa diulang tanpa efek samping.
 
     .\deploy\windows\harden.ps1 -WebPort 3000 -ActiveStart 6 -ActiveEnd 23
+
+  Bila gateway memakai DRIVER=modbus-server (PLC menyambung ke PC), tambahkan
+  port server Modbus dan IP PLC supaya hanya PLC yang bisa masuk:
+
+    .\deploy\windows\harden.ps1 -ModbusServerPort 502 -PlcAddress 192.168.20.5
 #>
 param(
   [int]$WebPort = 3000,
   [int]$ActiveStart = 6,
-  [int]$ActiveEnd = 23
+  [int]$ActiveEnd = 23,
+  [int]$ModbusServerPort = 0,
+  [string]$PlcAddress = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -38,6 +45,16 @@ $rule = "Loker Web $WebPort"
 if (-not (Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue)) {
   New-NetFirewallRule -DisplayName $rule -Direction Inbound -Protocol TCP `
     -LocalPort $WebPort -Action Allow -Profile Private | Out-Null
+}
+
+if ($ModbusServerPort -gt 0) {
+  Write-Host "4b. Firewall: port server Modbus $ModbusServerPort (DRIVER=modbus-server), hanya Private"
+  $mbRule = "Loker Modbus Server $ModbusServerPort"
+  if (-not (Get-NetFirewallRule -DisplayName $mbRule -ErrorAction SilentlyContinue)) {
+    $remote = if ($PlcAddress) { $PlcAddress } else { "LocalSubnet" }
+    New-NetFirewallRule -DisplayName $mbRule -Direction Inbound -Protocol TCP `
+      -LocalPort $ModbusServerPort -RemoteAddress $remote -Action Allow -Profile Private | Out-Null
+  }
 }
 
 Write-Host "5. Pastikan profil jaringan Wi-Fi lokasi = Private"
