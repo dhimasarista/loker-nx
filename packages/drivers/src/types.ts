@@ -27,7 +27,13 @@ export type ReadStateResult =
  * bookings; it moves doors and reports what the doors are doing.
  */
 export interface LockerDriver {
-  unlock(lockerId: LockerId): Promise<UnlockResult>;
+  /**
+   * True when unlock() settles only after the PLC acknowledges (Modbus server
+   * mode), which can take seconds. The gateway then runs each unlock beside
+   * the poll loop instead of waiting for it, and passes the command deadline.
+   */
+  readonly waitsForAck?: boolean;
+  unlock(lockerId: LockerId, deadline?: Date): Promise<UnlockResult>;
   readState(): Promise<ReadStateResult>;
 }
 
