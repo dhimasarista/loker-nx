@@ -1,6 +1,7 @@
 import { bookLockerRequestSchema, MAX_BOOKING_DAYS } from "@loker/contracts";
 import {
   assignLocker,
+  extendOwnAssignment,
   releaseOwnLocker,
   type Database,
   type User,
@@ -39,5 +40,17 @@ export function releaseOwn(
   const result = releaseOwnLocker(db, user.id, now);
   return result.ok
     ? okState(`Loker ${result.value.lockerId} sudah dilepas`)
+    : errorState(result.message);
+}
+
+export function extendOwn(
+  db: Database,
+  user: Pick<User, "id">,
+  days: number,
+  now: Date,
+): ActionState {
+  const result = extendOwnAssignment(db, user.id, days, now);
+  return result.ok
+    ? okState(`${result.value.lockerLabel} diperpanjang ${days} hari`)
     : errorState(result.message);
 }

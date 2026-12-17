@@ -11,6 +11,7 @@ import {
 import { releaseLockerAction } from "@/lib/actions/locker-actions";
 import { DOOR_LABEL, formatDateTime } from "@/lib/labels";
 import { ActionButton } from "./action-button";
+import { ExtendDialog } from "./extend-dialog";
 import { UnlockButton } from "./unlock-button";
 
 export function MyLockerCard({ assignment }: { assignment: ActiveAssignment }) {
@@ -36,6 +37,7 @@ export function MyLockerCard({ assignment }: { assignment: ActiveAssignment }) {
       </CardContent>
       <CardFooter className="flex flex-wrap items-start gap-3">
         <UnlockButton lockerId={assignment.lockerId} size="lg" />
+        <ExtendDialog lockerLabel={assignment.lockerLabel} />
         <ActionButton
           action={releaseLockerAction}
           label="Lepas"

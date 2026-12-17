@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDateTime } from "@/lib/labels";
+import { auditActionLabel, formatDateTime } from "@/lib/labels";
 
 export function AuditTable({ entries }: { entries: readonly AuditEntry[] }) {
   if (entries.length === 0) {
@@ -34,7 +34,7 @@ export function AuditTable({ entries }: { entries: readonly AuditEntry[] }) {
           <TableRow key={entry.id}>
             <TableCell>{formatDateTime(entry.createdAt)}</TableCell>
             <TableCell>{entry.actor}</TableCell>
-            <TableCell>{entry.action}</TableCell>
+            <TableCell>{auditActionLabel(entry.action)}</TableCell>
             <TableCell>{entry.lockerId ?? "-"}</TableCell>
             <TableCell>{entry.result}</TableCell>
             <TableCell className="max-w-xs truncate">

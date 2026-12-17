@@ -139,6 +139,65 @@ export function assignLocker(
   });
 }
 
+/**
+ * Pushes the end of the user's own active assignment back by `days`. The time
+ * left from `now` may never exceed MAX_BOOKING_DAYS, so a rental cannot be
+ * stretched indefinitely. An assignment that already expired is gone and
+ * cannot be extended.
+ */
+export function extendOwnAssignment(
+  db: Database,
+  userId: string,
+  days: number,
+  now: Date,
+): Result<ActiveAssignment> {
+  if (!Number.isInteger(days) || days < 1 || days > MAX_BOOKING_DAYS) {
+    return fail(
+      "validation_failed",
+      `Perpanjangan 1 sampai ${MAX_BOOKING_DAYS} hari`,
+    );
+  }
+  return transaction(db, () => {
+    const active = getActiveAssignment(db, userId, now);
+    if (!active) return fail("not_found", "Kamu belum memakai loker");
+    const newEnd = Date.parse(active.endsAt) + days * DAY_MS;
+    if (newEnd - now.getTime() > MAX_BOOKING_DAYS * DAY_MS) {
+      appendAudit(
+        db,
+        {
+          actor: userId,
+          action: "extend",
+          lockerId: active.lockerId,
+          result: "denied",
+          detail: `+${days} hari melewati batas`,
+        },
+        now,
+      );
+      return fail(
+        "validation_failed",
+        `Sisa waktu pakai tidak boleh lebih dari ${MAX_BOOKING_DAYS} hari`,
+      );
+    }
+    const endsAt = iso(new Date(newEnd));
+    db.prepare("UPDATE assignments SET ends_at = ? WHERE id = ?").run(
+      endsAt,
+      active.id,
+    );
+    appendAudit(
+      db,
+      {
+        actor: userId,
+        action: "extend",
+        lockerId: active.lockerId,
+        result: "ok",
+        detail: `+${days} hari`,
+      },
+      now,
+    );
+    return ok({ ...active, endsAt });
+  });
+}
+
 /** Ends the user's own active assignment. */
 export function releaseOwnLocker(
   db: Database,

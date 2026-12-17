@@ -16,7 +16,7 @@ import {
 } from "./admin-service";
 import { loadDashboard } from "./dashboard-data";
 import { setDb } from "./db";
-import { bookLocker, releaseOwn } from "./locker-service";
+import { bookLocker, extendOwn, releaseOwn } from "./locker-service";
 
 const now = () => new Date();
 
@@ -58,6 +58,19 @@ describe("locker-service", () => {
       bookLocker(db, user.user, { lockerId: "A01", days: Number.NaN }, now())
         .status,
     ).toBe("error");
+  });
+
+  it("extends the own rental and reports errors", () => {
+    expect(extendOwn(db, user.user, 1, now())).toEqual({
+      status: "error",
+      message: "Kamu belum memakai loker",
+    });
+    bookLocker(db, user.user, { lockerId: "A01", days: 1 }, now());
+    expect(extendOwn(db, user.user, 2, now())).toEqual({
+      status: "ok",
+      message: "Loker A01 diperpanjang 2 hari",
+    });
+    expect(extendOwn(db, user.user, 30, now()).status).toBe("error");
   });
 });
 

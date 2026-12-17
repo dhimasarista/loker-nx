@@ -37,3 +37,12 @@ export function formatTime(iso: string): string {
 export function formatDateTime(iso: string | null): string {
   return iso ? DATE_TIME_FORMAT.format(new Date(iso)) : "-";
 }
+
+/** Audit actions with a friendlier name; others show the raw action. */
+const AUDIT_ACTION_LABEL: Readonly<Record<string, string>> = {
+  extend: "Perpanjang",
+};
+
+export function auditActionLabel(action: string): string {
+  return AUDIT_ACTION_LABEL[action] ?? action;
+}
