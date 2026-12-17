@@ -19,6 +19,12 @@ function Row({ term, value }: { term: string; value: React.ReactNode }) {
   );
 }
 
+const DRIVER_LABELS: Record<GatewayInfo["driver"], string> = {
+  modbus: "Modbus",
+  "modbus-server": "Modbus server (PLC sebagai client)",
+  simulated: "Simulator (tanpa PLC)",
+};
+
 function LastError({ info }: { info: GatewayInfo }) {
   if (!info.lastError) return "-";
   return (
@@ -52,12 +58,13 @@ export function ConnectionCard({
         <dl className="grid gap-3">
           <Row
             term="Driver"
-            value={
-              info.driver === "modbus" ? "Modbus" : "Simulator (tanpa PLC)"
-            }
+            value={DRIVER_LABELS[info.driver] ?? info.driver}
           />
           <Row term="Alamat" value={<code>{info.endpoint}</code>} />
           <Row term="Unit ID" value={info.unitId ?? "-"} />
+          {info.driver === "modbus-server" ? (
+            <Row term="Client PLC" value={info.lastClient ?? "-"} />
+          ) : null}
           <Row term="Interval baca" value={`${info.pollMs} ms`} />
           <Row term="Loker dimuat" value={info.lockersLoaded} />
           <Row
@@ -77,8 +84,9 @@ export function ConnectionCard({
         Parameter koneksi (<code>DRIVER</code>, <code>MODBUS_TRANSPORT</code>,{" "}
         <code>MODBUS_HOST</code>, <code>MODBUS_PORT</code>,{" "}
         <code>MODBUS_SERIAL_PATH</code>, <code>MODBUS_BAUD</code>,{" "}
-        <code>MODBUS_UNIT_ID</code>) diatur di <code>apps/gateway/.env</code>.
-        Setelah diubah, jalankan <code>Restart-Service loker-gateway</code>.
+        <code>MODBUS_UNIT_ID</code>, <code>MODBUS_SERVER_*</code>) diatur di{" "}
+        <code>apps/gateway/.env</code>. Setelah diubah, jalankan{" "}
+        <code>Restart-Service loker-gateway</code>.
       </p>
     </section>
   );
