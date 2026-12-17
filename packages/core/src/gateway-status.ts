@@ -28,8 +28,11 @@ export function recordHeartbeat(
  * start and whenever the PLC link changes, never on every beat.
  */
 export type GatewayInfo = {
-  readonly driver: "simulated" | "modbus";
-  /** "tcp 192.168.10.5:502", "rtu COM3 9600" or "simulator". */
+  readonly driver: "simulated" | "modbus" | "modbus-server";
+  /**
+   * "tcp 192.168.10.5:502", "rtu COM3 9600", "simulator", or for the Modbus
+   * server mode the listen address, "listen 0.0.0.0:502".
+   */
   readonly endpoint: string;
   readonly unitId: number | null;
   readonly pollMs: number;
@@ -37,6 +40,8 @@ export type GatewayInfo = {
   readonly lockersLoaded: number;
   readonly lastError: string | null;
   readonly lastErrorAt: string | null;
+  /** Modbus server mode: address of the PLC client when the info was written. */
+  readonly lastClient?: string | null;
 };
 
 export function recordGatewayInfo(
