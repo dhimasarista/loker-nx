@@ -8,7 +8,8 @@ import { z } from "zod";
 export const DEV_QR_SECRET = "dev-only-qr-secret-not-for-production-0001";
 export const DEV_KIOSK_TOKEN = "dev-only-kiosk-token-not-for-production-01";
 
-const DEFAULT_SEED_LOCKERS = 12;
+/** The site has 6 lockers: A01..A06 on coils and door inputs 0..5. */
+const DEFAULT_SEED_LOCKERS = 6;
 
 /**
  * Values copied from .env.example or the dev fallbacks pass the length

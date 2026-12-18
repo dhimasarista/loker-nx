@@ -18,7 +18,7 @@ Tanggal: 2026-12-05. Pelengkap `2026-11-23-loker-nx-design.md`. Dokumen ini meng
 | `PUBLIC_BASE_URL` | web | URL yang dibuka HP, mis. `http://192.168.1.10:3000` |
 | `WIFI_NAME` | web | Nama Wi-Fi lokasi yang ditampilkan kiosk |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | web | Admin awal, dibuat saat start bila belum ada |
-| `SEED_LOCKERS` | web | Jumlah loker contoh untuk database kosong (default 12) |
+| `SEED_LOCKERS` | web | Jumlah loker A01..An (coil dan door input 0..n-1) untuk database yang belum punya loker (default 6). Database yang sudah berisi tidak disentuh |
 | `DRIVER` | gateway | `simulated` (default), `modbus` (gateway = master), atau `modbus-server` (gateway = server TCP, PLC = client) |
 | `POLL_MS` | gateway | Interval polling, default 200 |
 | `SIM_AUTO_CLOSE_MS` | gateway | Simulator menutup pintu otomatis setelah N ms (default 5000, 0 = tidak) |

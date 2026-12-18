@@ -21,7 +21,7 @@ describe("getEnv", () => {
     const env = getEnv({ NODE_ENV: "development" });
     expect(env.QR_SECRET).toBe(DEV_QR_SECRET);
     expect(env.KIOSK_TOKEN).toBe(DEV_KIOSK_TOKEN);
-    expect(env.SEED_LOCKERS).toBe(12);
+    expect(env.SEED_LOCKERS).toBe(6);
     expect(env.WIFI_NAME).toBe("");
   });
 
