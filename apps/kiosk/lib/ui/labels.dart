@@ -27,7 +27,7 @@ abstract final class Labels {
   static String door(DoorState door) => switch (door) {
     DoorState.open => 'Terbuka',
     DoorState.closed => 'Tertutup',
-    DoorState.unknown => '?',
+    DoorState.unknown => 'Belum terbaca',
   };
 }
 

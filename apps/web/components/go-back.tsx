@@ -10,7 +10,7 @@ export function BackButton() {
   return (
     <Button variant="outline" onClick={() => router.back()}>
       <ArrowLeft aria-hidden />
-      Previous page
+      Halaman sebelumnya
     </Button>
   );
 }

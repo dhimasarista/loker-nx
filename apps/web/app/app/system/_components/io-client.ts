@@ -57,7 +57,7 @@ async function poll(id: string): Promise<IoResult> {
       return { ok: true, values: view.data.values ?? [] };
     }
     if (view.data.status === "failed") {
-      return { ok: false, message: view.data.error ?? "Gagal" };
+      return { ok: false, message: view.data.error ?? "Gateway menolak perintah tanpa keterangan" };
     }
     if (view.data.status === "expired") {
       return { ok: false, message: "Gateway tidak mengambil permintaan" };

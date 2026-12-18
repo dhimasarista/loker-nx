@@ -10,15 +10,15 @@ export default function NotFound() {
           404
         </p>
         <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-          That page is not in the repo.
+          Halaman tidak ditemukan.
         </h1>
         <p className="mt-3 max-w-md leading-relaxed text-muted-foreground">
-          The address may be mistyped, or the page was removed. The home page
-          links every route that exists.
+          Alamatnya mungkin salah ketik, atau halamannya sudah dihapus. Masuk
+          lagi untuk membuka dashboard.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Button asChild>
-            <Link href="/">Back to the home page</Link>
+            <Link href="/login">Ke halaman masuk</Link>
           </Button>
           <BackButton />
         </div>

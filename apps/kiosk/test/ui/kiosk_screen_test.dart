@@ -50,7 +50,7 @@ void main() {
     expect(find.text('Dipakai'), findsOneWidget);
     expect(find.text('Nonaktif'), findsOneWidget);
     expect(find.text('Pintu: Terbuka'), findsOneWidget);
-    expect(find.text('Pintu: ?'), findsOneWidget);
+    expect(find.text('Pintu: Belum terbaca'), findsOneWidget);
     expect(find.text(Labels.linkLive), findsOneWidget);
   });
 

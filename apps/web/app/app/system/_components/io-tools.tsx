@@ -185,7 +185,7 @@ function ReadInputsPanel({
         </p>
       ) : null}
       {error ? (
-        <p role="status" className="text-xs text-destructive">
+        <p role="alert" className="text-xs text-destructive">
           {error}
         </p>
       ) : null}

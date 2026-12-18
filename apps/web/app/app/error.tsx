@@ -13,28 +13,28 @@ export default function AppError({
   return (
     <div className="rounded-xl border bg-card p-8">
       <h2 className="text-2xl font-bold tracking-tight">
-        This screen failed to load.
+        Layar ini gagal dimuat.
       </h2>
       <p className="mt-3 max-w-md leading-relaxed text-muted-foreground">
-        Try again. If the error returns, look for
+        Server mengembalikan error. Muat ulang dulu. Kalau berulang, cari
         {error.digest ? (
           <>
             {" "}
-            digest{" "}
+            kode{" "}
             <code className="font-mono text-sm text-foreground">
               {error.digest}
             </code>{" "}
-            in
+            di
           </>
         ) : (
-          " it in"
+          " errornya di"
         )}{" "}
-        the server log.
+        log server.
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
-        <Button onClick={reset}>Try again</Button>
+        <Button onClick={reset}>Muat ulang</Button>
         <Button variant="outline" asChild>
-          <Link href="/app/dashboard">Go to the dashboard</Link>
+          <Link href="/app/dashboard">Ke dashboard</Link>
         </Button>
       </div>
     </div>

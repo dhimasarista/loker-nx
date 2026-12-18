@@ -28,12 +28,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   return (
     <AuthShell
-      title="Loker"
-      description="Masuk atau daftar untuk memakai loker"
+      title="Masuk atau daftar"
+      description="Akun dipakai untuk memilih dan membuka loker."
     >
       {qrExpired ? (
         <Alert variant="destructive" className="mb-4">
-          <AlertDescription>QR kedaluwarsa, pindai ulang</AlertDescription>
+          <AlertDescription>QR sudah kedaluwarsa. Pindai ulang QR di kiosk.</AlertDescription>
         </Alert>
       ) : null}
       <Tabs defaultValue="login" className="gap-4">
