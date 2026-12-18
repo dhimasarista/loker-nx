@@ -125,7 +125,9 @@ Audit lengkap ada di tabel `audit_log` pada `data\loker.db`.
 
 ## Mode server Modbus (PLC/UWP sebagai client)
 
-Dipakai bila PLC (misalnya Carlo Gavazzi UWP 4.0) yang menyambung ke PC sebagai Modbus client, bukan gateway yang membaca PLC. Gateway menjadi Modbus TCP server dan PLC membaca serta menulis register di gateway. Mode master (`DRIVER=modbus`) tetap ada dan tidak berubah.
+Dipakai bila PLC (misalnya Carlo Gavazzi UWP 4.0 atau Siemens S7-1200/1500) yang menyambung ke PC sebagai Modbus client, bukan gateway yang membaca PLC. Gateway menjadi Modbus TCP server dan PLC membaca serta menulis register di gateway. Mode master (`DRIVER=modbus`) tetap ada dan tidak berubah.
+
+Spesifikasi untuk programmer PLC Siemens (6 loker, MB_CLIENT, uji bench) ada di [spesifikasi-plc-siemens.md](spesifikasi-plc-siemens.md).
 
 ### Pengaturan
 
@@ -136,8 +138,10 @@ Di `appsgateway.env`, lalu `Restart-Service loker-gateway`:
 | `DRIVER` | | Isi `modbus-server` |
 | `MODBUS_SERVER_HOST` | `0.0.0.0` | Alamat listen. Lebih aman diisi IP NIC yang menghadap PLC |
 | `MODBUS_SERVER_PORT` | `502` | Port TCP |
-| `MODBUS_UNIT_ID` | `1` | Unit id yang dijawab gateway. Request dengan unit id lain tidak dijawab. `0` = jawab semua unit id |
+| `MODBUS_UNIT_ID` | `1` | Unit id yang dijawab gateway, ditambah 255 (konvensi Modbus TCP untuk "tanpa unit id"). Request dengan unit id lain tidak dijawab. `0` atau `255` = jawab semua unit id |
+| `MODBUS_SERVER_UNIT_ANY` | `false` | `true` = jawab semua unit id, misalnya bila PLC mengirim 0 |
 | `MODBUS_SERVER_DOOR_OFFSET` | `1000` | PLC menulis status pintu input N ke coil offset + N |
+| `MODBUS_SERVER_LED_OFFSET` | `2000` | Gateway menyediakan LED "terpakai" loker dengan coil N di coil offset + N. `0` = tanpa coil LED. Tidak boleh sama dengan offset pintu |
 | `MODBUS_SERVER_ONLINE_MS` | `10000` | PLC dianggap online selama ada request valid dalam N ms |
 | `MODBUS_SERVER_ALLOW` | kosong | Override statis: IP client yang boleh menyambung, dipisah koma. Kalau diisi, hanya IP ini yang dijawab, koneksi lain langsung diputus, dan persetujuan di halaman Sistem tidak dipakai. Kosong = pakai persetujuan admin (lihat Persetujuan client PLC) |
 
@@ -151,7 +155,7 @@ Modbus TCP tidak punya login, jadi satu-satunya kontrol adalah IP client. Dengan
 4. Gateway membaca ulang daftar tiap 3 detik, jadi tanpa restart. Setelah disetujui, client yang masih mencoba langsung dilayani pada request berikutnya.
 5. **Cabut** (dengan konfirmasi) memutus client itu pada request berikutnya dan memindahkannya ke Ditolak. Semua keputusan masuk audit log (`plc_client_approve`, `plc_client_reject`, `plc_client_revoke`).
 
-Aturan lain: request dengan unit id selain `MODBUS_UNIT_ID` tetap diabaikan walau IP-nya disetujui. Status PLC online dan Client PLC di halaman Sistem hanya menghitung client yang disetujui.
+Aturan lain: request dengan unit id selain `MODBUS_UNIT_ID` dan 255 tetap diabaikan walau IP-nya disetujui (kecuali `MODBUS_SERVER_UNIT_ANY=true`). Unit id yang dikirim client yang menunggu persetujuan tetap dicatat, apa pun nilainya. Status PLC online dan Client PLC di halaman Sistem hanya menghitung client yang disetujui.
 
 Batas yang jujur: ini kontrol berdasarkan IP, bukan identitas. Perangkat lain di segmen jaringan yang sama bisa memalsukan IP PLC yang sudah disetujui. Karena itu PLC tetap harus di switch atau VLAN sendiri, dan aturan firewall `harden.ps1 -PlcAddress` tetap dipasang. Persetujuan mencegah perangkat asing yang tidak sengaja atau iseng terhubung, bukan penyerang yang ada di dalam segmen PLC.
 
@@ -165,6 +169,7 @@ Alamat adalah alamat protokol Modbus, mulai dari 0. N = nomor coil loker, D = no
 | N | Coil | PLC | FC05 (atau FC15), nilai 0 | Ack: PLC sudah memproses permintaan, perintah ditandai selesai |
 | 1000 + D | Coil | PLC | FC05 (atau FC15) | Status pintu: ON = terbuka, OFF = tertutup |
 | 1000 + D | Discrete input, input register | Tidak bisa ditulis | FC02, FC04 | Nilai yang sama dengan coil 1000 + D, hanya untuk dibaca balik |
+| 2000 + N | Coil | Gateway | PLC membaca dengan FC01 | LED terpakai: 1 = loker sedang disewa, 0 = kosong atau nonaktif. Tulisan PLC ke sini diabaikan |
 | Alamat lain | | | | Dibaca 0. Tulis diterima dan diabaikan, tanpa exception |
 
 Perilaku:
@@ -172,6 +177,7 @@ Perilaku:
 - Bila PLC tidak menulis 0 sebelum perintah kedaluwarsa (15 detik sejak dibuat), gateway menghapus coil sendiri dan perintah gagal dengan `io_error`, sama seperti mode master. Pengecualian yang sama berlaku: bila PLC sudah melaporkan pintu terbuka, perintah dianggap berhasil.
 - Saat PLC offline, Buka langsung gagal dengan kode `offline` dan coil tidak dinaikkan.
 - PLC menulis 1 ke coil N diabaikan; hanya gateway yang menaikkan permintaan buka.
+- Coil LED 2000 + N dibaca ulang dari database tiap tick gateway (`POLL_MS`), jadi sewa baru, sewa dilepas, sewa kedaluwarsa, dan loker dinonaktifkan terlihat di LED dalam satu tick. PLC menyalin bit ini ke output LED loker.
 - Saat gateway start atau restart, semua coil permintaan buka mulai dari 0. Tidak ada coil yang tertinggal di 1.
 - Status pintu tampil "?" sampai PLC menulisnya, dan kembali "?" bila PLC hilang lebih lama dari `MODBUS_SERVER_ONLINE_MS`. Karena itu PLC sebaiknya menulis status pintu saat berubah dan juga berkala (misalnya tiap 5 detik), supaya status terisi lagi setelah gateway restart.
 - PLC online selama ada request valid (unit id cocok) dalam `MODBUS_SERVER_ONLINE_MS`. Kalau tidak, event `plc_offline`, alert email, dan halaman Sistem bekerja seperti mode master.
