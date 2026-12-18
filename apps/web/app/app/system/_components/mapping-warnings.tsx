@@ -4,7 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 export function MappingWarnings({ warnings }: { warnings: readonly string[] }) {
   if (warnings.length === 0) return null;
   return (
-    <Alert>
+    <Alert variant="warn">
       <TriangleAlert />
       <AlertTitle>Perlu dicek</AlertTitle>
       <AlertDescription>

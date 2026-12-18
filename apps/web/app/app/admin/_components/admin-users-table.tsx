@@ -6,7 +6,7 @@ import {
   type DataTableColumn,
   type DataTablePage,
 } from "@/components/data-table/data-table";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/app/status-chip";
 import {
   setUserDisabledAction,
   setUserRoleAction,
@@ -16,11 +16,11 @@ import { ActionButton } from "@/app/app/dashboard/_components/action-button";
 import { ResetPasswordDialog } from "./reset-password-dialog";
 
 function UserStatus({ user }: { user: User }) {
-  if (user.disabledAt) return <Badge variant="destructive">Nonaktif</Badge>;
+  if (user.disabledAt) return <StatusChip tone="off">Nonaktif</StatusChip>;
   if (user.mustChangePassword) {
-    return <Badge variant="outline">Wajib ganti password</Badge>;
+    return <StatusChip tone="warn">Wajib ganti password</StatusChip>;
   }
-  return <Badge variant="secondary">Aktif</Badge>;
+  return <StatusChip tone="ok">Aktif</StatusChip>;
 }
 
 function RoleAction({ user }: { user: User }) {

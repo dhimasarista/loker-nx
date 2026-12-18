@@ -1,5 +1,6 @@
 import type { LockerView } from "@loker/core";
-import { Badge } from "@/components/ui/badge";
+import { DoorOpen } from "lucide-react";
+import { StatusChip } from "@/components/app/status-chip";
 import {
   Table,
   TableBody,
@@ -21,7 +22,7 @@ export function MappingTable({ lockers }: { lockers: readonly LockerView[] }) {
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Loker</TableHead>
+          <TableHead className="px-4 sm:px-5">Loker</TableHead>
           <TableHead>Coil (FC05)</TableHead>
           <TableHead>Input pintu (FC02)</TableHead>
           <TableHead>Pintu</TableHead>
@@ -32,7 +33,7 @@ export function MappingTable({ lockers }: { lockers: readonly LockerView[] }) {
       <TableBody>
         {lockers.map((locker) => (
           <TableRow key={locker.id}>
-            <TableCell>
+            <TableCell className="px-4 sm:px-5">
               <div className="font-medium">{locker.id}</div>
               <div className="text-xs text-muted-foreground">
                 {locker.label}
@@ -45,11 +46,35 @@ export function MappingTable({ lockers }: { lockers: readonly LockerView[] }) {
               {locker.plcAddress.doorInput}
             </TableCell>
             <TableCell>
-              <Badge variant={locker.door === "open" ? "default" : "outline"}>
-                {DOOR_LABEL[locker.door]}
-              </Badge>
+              {locker.door === "open" ? (
+                <StatusChip tone="alert" icon={DoorOpen}>
+                  {DOOR_LABEL.open}
+                </StatusChip>
+              ) : (
+                <span
+                  className={
+                    locker.door === "unknown"
+                      ? "text-muted-foreground"
+                      : undefined
+                  }
+                >
+                  {DOOR_LABEL[locker.door]}
+                </span>
+              )}
             </TableCell>
-            <TableCell>{LOCKER_STATUS_LABEL[locker.status]}</TableCell>
+            <TableCell>
+              <StatusChip
+                tone={
+                  locker.status === "available"
+                    ? "ok"
+                    : locker.status === "assigned"
+                      ? "use"
+                      : "off"
+                }
+              >
+                {LOCKER_STATUS_LABEL[locker.status]}
+              </StatusChip>
+            </TableCell>
             <TableCell className="text-right">
               <RewireDialog
                 lockerId={locker.id}

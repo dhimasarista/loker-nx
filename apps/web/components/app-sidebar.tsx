@@ -115,32 +115,34 @@ export function AppSidebar({ user }: { user: Identity }) {
   if (wall) return null;
 
   return (
-    <nav
-      aria-label="Menu utama"
-      className="sticky top-0 hidden h-svh w-[5.5rem] shrink-0 flex-col items-center gap-6 border-r border-hero-border bg-hero py-4 text-hero-foreground md:flex"
-    >
-      <Link
-        href="/app/dashboard"
-        aria-label="Loker, ke dashboard"
-        className={cn("rounded-lg", RAIL_FOCUS)}
+    <div className="hidden w-[5.5rem] shrink-0 border-r border-hero-border bg-hero md:block">
+      <nav
+        aria-label="Menu utama"
+        className="sticky top-0 flex h-svh flex-col items-center gap-6 py-4 text-hero-foreground"
       >
-        <Logo size={40} className="size-10 rounded-md" />
-      </Link>
-      <ul className="flex flex-col gap-1.5">
-        {itemsFor(user.role).map((item) => (
-          <li key={item.url}>
-            <NavLink
-              item={item}
-              active={isActive(pathname, item.url)}
-              className="w-[4.5rem] py-2.5"
-            />
-          </li>
-        ))}
-      </ul>
-      <div className="mt-auto">
-        <ThemeButton />
-      </div>
-    </nav>
+        <Link
+          href="/app/dashboard"
+          aria-label="Loker, ke dashboard"
+          className={cn("rounded-lg", RAIL_FOCUS)}
+        >
+          <Logo size={40} className="size-10 rounded-md" />
+        </Link>
+        <ul className="flex flex-col gap-1.5">
+          {itemsFor(user.role).map((item) => (
+            <li key={item.url}>
+              <NavLink
+                item={item}
+                active={isActive(pathname, item.url)}
+                className="w-[4.5rem] py-2.5"
+              />
+            </li>
+          ))}
+        </ul>
+        <div className="mt-auto">
+          <ThemeButton />
+        </div>
+      </nav>
+    </div>
   );
 }
 

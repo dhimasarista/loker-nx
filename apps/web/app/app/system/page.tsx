@@ -31,17 +31,33 @@ export default async function SystemPage() {
       {data.info?.driver === "modbus-server" || data.plcClients.length > 0 ? (
         <PlcClientsCard clients={data.plcClients} />
       ) : null}
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Peta register</h2>
-        <MappingWarnings warnings={data.warnings} />
-        <div className="rounded-xl border bg-card shadow-xs">
-          <MappingTable lockers={data.lockers} />
-        </div>
-      </section>
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Alat uji I/O</h2>
-        <IoTools mapped={mapped} gatewayOnline={data.gateway.online} />
-      </section>
+      <div className="grid items-start gap-6 2xl:grid-cols-2">
+        <section aria-labelledby="system-map" className="min-w-0 space-y-3">
+          <div>
+            <h2 id="system-map" className="font-display text-xl font-semibold">
+              Peta register
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Alamat Modbus tiap loker. Ubah di sini kalau kabel dipindah.
+            </p>
+          </div>
+          <MappingWarnings warnings={data.warnings} />
+          <div className="overflow-hidden rounded-xl border bg-card">
+            <MappingTable lockers={data.lockers} />
+          </div>
+        </section>
+        <section aria-labelledby="system-io" className="min-w-0 space-y-3">
+          <div>
+            <h2 id="system-io" className="font-display text-xl font-semibold">
+              Alat uji I/O
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Untuk commissioning: baca input pintu dan kirim pulse ke coil.
+            </p>
+          </div>
+          <IoTools mapped={mapped} gatewayOnline={data.gateway.online} />
+        </section>
+      </div>
     </div>
   );
 }

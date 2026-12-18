@@ -1,6 +1,8 @@
 import { KeyRound } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
+import { StatusChip } from "@/components/app/status-chip";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { initials } from "@/lib/identity";
 import { ROLE_LABEL, formatDateTime } from "@/lib/labels";
 import { requireUser } from "@/lib/server/session";
 import { ChangePasswordForm } from "./change-password-form";
@@ -11,7 +13,7 @@ export default async function AccountPage() {
   const user = await requireUser();
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 lg:space-y-8">
       <PageHeader title="Akun" description="Data akun dan password." />
       {user.mustChangePassword ? (
         <Alert variant="destructive">
@@ -23,25 +25,38 @@ export default async function AccountPage() {
           </AlertDescription>
         </Alert>
       ) : null}
-      <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
-        <dl className="grid gap-3 rounded-xl border bg-card p-4 shadow-xs">
-          <div className="grid gap-1 sm:grid-cols-[8rem_1fr]">
-            <dt className="text-sm text-muted-foreground">Nama</dt>
-            <dd className="text-sm">{user.name}</dd>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,36rem)] lg:items-start">
+        <section
+          aria-label="Profil"
+          className="overflow-hidden rounded-xl border bg-card"
+        >
+          <div className="flex items-center gap-4 border-b bg-inset px-4 py-5 sm:px-5">
+            <span
+              aria-hidden
+              className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary font-display text-xl font-semibold text-primary-foreground"
+            >
+              {initials(user.name)}
+            </span>
+            <div className="min-w-0">
+              <p className="font-display text-xl font-semibold break-words">
+                {user.name}
+              </p>
+              <StatusChip tone="neutral" className="mt-1">
+                {ROLE_LABEL[user.role]}
+              </StatusChip>
+            </div>
           </div>
-          <div className="grid gap-1 sm:grid-cols-[8rem_1fr]">
-            <dt className="text-sm text-muted-foreground">Email</dt>
-            <dd className="text-sm break-all">{user.email}</dd>
-          </div>
-          <div className="grid gap-1 sm:grid-cols-[8rem_1fr]">
-            <dt className="text-sm text-muted-foreground">Peran</dt>
-            <dd className="text-sm">{ROLE_LABEL[user.role]}</dd>
-          </div>
-          <div className="grid gap-1 sm:grid-cols-[8rem_1fr]">
-            <dt className="text-sm text-muted-foreground">Terdaftar</dt>
-            <dd className="text-sm">{formatDateTime(user.createdAt)}</dd>
-          </div>
-        </dl>
+          <dl className="divide-y">
+            <div className="grid gap-1 px-4 py-3 sm:px-5">
+              <dt className="text-sm text-muted-foreground">Email</dt>
+              <dd className="break-all">{user.email}</dd>
+            </div>
+            <div className="grid gap-1 px-4 py-3 sm:px-5">
+              <dt className="text-sm text-muted-foreground">Terdaftar</dt>
+              <dd className="tabular-nums">{formatDateTime(user.createdAt)}</dd>
+            </div>
+          </dl>
+        </section>
         <ChangePasswordForm />
       </div>
     </div>

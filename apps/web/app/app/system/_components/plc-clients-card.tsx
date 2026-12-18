@@ -88,10 +88,12 @@ export function PlcClientsCard({ clients }: { clients: readonly PlcClient[] }) {
   const rejected = clients.filter((c) => c.status === "rejected");
 
   return (
-    <section className="space-y-4 rounded-xl border bg-card p-4 shadow-xs">
+    <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
       <PlcClientsLive />
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">Permintaan koneksi PLC</h2>
+        <h2 className="font-display text-lg font-semibold">
+          Permintaan koneksi PLC
+        </h2>
         <p className="text-sm text-muted-foreground">
           Modbus TCP tidak punya login, jadi satu-satunya kontrol adalah alamat
           IP client. Gateway tidak menjawab IP yang belum disetujui.

@@ -5,7 +5,7 @@ import { AdminUsersTable } from "./admin-users-table";
 import { AuditTable } from "./audit-table";
 import { CreateLockerForm } from "./create-locker-form";
 
-const CARD = "rounded-xl border bg-card shadow-xs";
+const CARD = "min-w-0 overflow-hidden rounded-xl border bg-card";
 
 function ActiveTable({
   data,

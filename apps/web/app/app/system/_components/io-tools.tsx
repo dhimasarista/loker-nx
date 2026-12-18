@@ -132,9 +132,11 @@ function ReadInputsPanel({
   }, [watching, read]);
 
   return (
-    <div className="space-y-4 rounded-xl border bg-card p-4 shadow-xs">
+    <div className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
       <div>
-        <h3 className="font-semibold">Baca input pintu (FC02)</h3>
+        <h3 className="font-display text-lg font-semibold">
+          Baca input pintu (FC02)
+        </h3>
         <p className="text-sm text-muted-foreground">
           Nyalakan Pantau, lalu buka pintu satu per satu dengan tangan. Alamat
           yang berubah jadi ON adalah input pintu itu.
@@ -230,9 +232,11 @@ function PulseCoilPanel({
   };
 
   return (
-    <div className="space-y-4 rounded-xl border bg-card p-4 shadow-xs">
+    <div className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
       <div>
-        <h3 className="font-semibold">Pulse coil (FC05)</h3>
+        <h3 className="font-display text-lg font-semibold">
+          Pulse coil (FC05)
+        </h3>
         <p className="text-sm text-muted-foreground">
           Menulis ON ke satu coil, sama seperti tombol Buka. Program PLC yang
           mengatur lama solenoid aktif dan mengembalikan coil ke OFF.
@@ -302,7 +306,7 @@ export function IoTools({
   return (
     <div className="space-y-4">
       {!gatewayOnline ? (
-        <p className="text-sm text-destructive">
+        <p className="rounded-xl border border-alert-ink/25 bg-alert px-4 py-3 text-sm text-alert-ink">
           Gateway offline. Alat uji butuh service loker-gateway berjalan.
         </p>
       ) : null}

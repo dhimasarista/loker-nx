@@ -2,6 +2,7 @@
 
 import { MIN_PASSWORD_LENGTH } from "@loker/contracts";
 import { useActionState, useEffect, useRef } from "react";
+import { PanelHeader } from "@/components/app/panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,42 +25,49 @@ export function ChangePasswordForm() {
     <form
       ref={form}
       action={formAction}
-      className="grid gap-4 rounded-xl border bg-card p-4 shadow-xs"
+      aria-labelledby="password-title"
+      className="overflow-hidden rounded-xl border bg-card"
     >
-      <h2 className="font-semibold">Ganti password</h2>
-      <div className="grid gap-2">
-        <Label htmlFor="current-password">Password saat ini</Label>
-        <Input
-          id="current-password"
-          name="currentPassword"
-          type="password"
-          autoComplete="current-password"
-          required
-        />
+      <PanelHeader
+        titleId="password-title"
+        title="Ganti password"
+        description={`Minimal ${MIN_PASSWORD_LENGTH} karakter. Setelah disimpan, perangkat lain yang masuk dengan akun ini dikeluarkan.`}
+      />
+      <div className="grid gap-4 px-4 py-4 sm:px-5">
+        <div className="grid gap-2">
+          <Label htmlFor="current-password">Password saat ini</Label>
+          <Input
+            id="current-password"
+            name="currentPassword"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="new-password">Password baru</Label>
+          <Input
+            id="new-password"
+            name="newPassword"
+            type="password"
+            autoComplete="new-password"
+            minLength={MIN_PASSWORD_LENGTH}
+            required
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="confirm-password">Ulangi password baru</Label>
+          <Input
+            id="confirm-password"
+            name="confirm"
+            type="password"
+            autoComplete="new-password"
+            minLength={MIN_PASSWORD_LENGTH}
+            required
+          />
+        </div>
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor="new-password">Password baru</Label>
-        <Input
-          id="new-password"
-          name="newPassword"
-          type="password"
-          autoComplete="new-password"
-          minLength={MIN_PASSWORD_LENGTH}
-          required
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="confirm-password">Ulangi password baru</Label>
-        <Input
-          id="confirm-password"
-          name="confirm"
-          type="password"
-          autoComplete="new-password"
-          minLength={MIN_PASSWORD_LENGTH}
-          required
-        />
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 border-t bg-inset px-4 py-3 sm:px-5">
         <Button type="submit" disabled={pending}>
           {pending ? "Menyimpan..." : "Simpan password"}
         </Button>

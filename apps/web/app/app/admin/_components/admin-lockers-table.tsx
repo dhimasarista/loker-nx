@@ -1,7 +1,8 @@
 "use client";
 
 import type { LockerView } from "@loker/core";
-import { Badge } from "@/components/ui/badge";
+import { DoorOpen } from "lucide-react";
+import { StatusChip, type StatusTone } from "@/components/app/status-chip";
 import {
   DataTable,
   type DataTableColumn,
@@ -17,6 +18,27 @@ import { AssignDialog } from "./assign-dialog";
 import { UnlockButton } from "@/app/app/dashboard/_components/unlock-button";
 
 type UserOption = { readonly id: string; readonly label: string };
+
+const STATUS_TONE: Readonly<Record<LockerView["status"], StatusTone>> = {
+  available: "ok",
+  assigned: "use",
+  disabled: "off",
+};
+
+function DoorCell({ door }: { door: LockerView["door"] }) {
+  if (door === "open") {
+    return (
+      <StatusChip tone="alert" icon={DoorOpen}>
+        {DOOR_LABEL.open}
+      </StatusChip>
+    );
+  }
+  return (
+    <span className={door === "unknown" ? "text-muted-foreground" : undefined}>
+      {DOOR_LABEL[door]}
+    </span>
+  );
+}
 
 function LockerActions({
   locker,
@@ -86,19 +108,31 @@ export function AdminLockersTable({
       cell: (l) => l.id,
     },
     { id: "label", header: "Label", sortKey: "label", cell: (l) => l.label },
-    { id: "coil", header: "Coil", cell: (l) => l.plcAddress.coil },
-    { id: "input", header: "Input", cell: (l) => l.plcAddress.doorInput },
+    {
+      id: "coil",
+      header: "Coil",
+      cell: (l) => (
+        <span className="font-mono tabular-nums">{l.plcAddress.coil}</span>
+      ),
+    },
+    {
+      id: "input",
+      header: "Input",
+      cell: (l) => (
+        <span className="font-mono tabular-nums">{l.plcAddress.doorInput}</span>
+      ),
+    },
     {
       id: "status",
       header: "Status",
       sortKey: "status",
       cell: (l) => (
-        <Badge variant={l.status === "available" ? "secondary" : "outline"}>
+        <StatusChip tone={STATUS_TONE[l.status]}>
           {LOCKER_STATUS_LABEL[l.status]}
-        </Badge>
+        </StatusChip>
       ),
     },
-    { id: "door", header: "Pintu", cell: (l) => DOOR_LABEL[l.door] },
+    { id: "door", header: "Pintu", cell: (l) => <DoorCell door={l.door} /> },
     { id: "holder", header: "Pemegang", cell: (l) => l.holder ?? "-" },
     {
       id: "endsAt",

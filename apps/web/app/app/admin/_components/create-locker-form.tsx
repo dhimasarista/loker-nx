@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { PanelHeader } from "@/components/app/panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,10 +20,14 @@ export function CreateLockerForm() {
   return (
     <form
       action={formAction}
-      className="grid gap-4 rounded-xl border bg-card p-4 shadow-xs"
+      className="overflow-hidden rounded-xl border bg-card"
     >
-      <h3 className="font-semibold">Tambah loker</h3>
-      <div className="grid gap-4 sm:grid-cols-4">
+      <PanelHeader
+        level={3}
+        title="Tambah loker"
+        description="Coil dan input pintu harus belum dipakai loker lain. Cek alamatnya dulu di halaman Sistem."
+      />
+      <div className="grid gap-4 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
         <div className="grid gap-2">
           <Label htmlFor="new-locker-id">ID</Label>
           <Input
@@ -67,7 +72,7 @@ export function CreateLockerForm() {
           />
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 border-t bg-inset px-4 py-3 sm:px-5">
         <Button type="submit" disabled={pending}>
           {pending ? "Menyimpan..." : "Tambah"}
         </Button>

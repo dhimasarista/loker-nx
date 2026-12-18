@@ -1,18 +1,24 @@
 import type { GatewayInfo, GatewayStatus } from "@loker/core";
-import { Badge } from "@/components/ui/badge";
+import { CircleCheck, CircleX } from "lucide-react";
+import { PanelHeader } from "@/components/app/panel";
+import { StatusChip } from "@/components/app/status-chip";
 import { formatDateTime } from "@/lib/labels";
 
 function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
   return (
-    <Badge variant={ok ? "secondary" : "destructive"}>
+    <StatusChip
+      tone={ok ? "ok" : "alert"}
+      icon={ok ? CircleCheck : CircleX}
+      className="px-3 py-1 text-sm"
+    >
       {label}: {ok ? "online" : "offline"}
-    </Badge>
+    </StatusChip>
   );
 }
 
 function Row({ term, value }: { term: string; value: React.ReactNode }) {
   return (
-    <div className="grid gap-1 sm:grid-cols-[10rem_1fr]">
+    <div className="grid gap-1 px-4 py-2.5 sm:grid-cols-[10rem_1fr] sm:px-5">
       <dt className="text-sm text-muted-foreground">{term}</dt>
       <dd className="text-sm break-words">{value}</dd>
     </div>
@@ -46,16 +52,23 @@ export function ConnectionCard({
   info: GatewayInfo | null;
 }) {
   return (
-    <section className="space-y-4 rounded-xl border bg-card p-4 shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Koneksi PLC</h2>
-        <div className="flex flex-wrap gap-2">
-          <StatusBadge ok={gateway.online} label="Gateway" />
-          <StatusBadge ok={gateway.plcOnline} label="PLC" />
-        </div>
-      </div>
+    <section
+      aria-labelledby="system-connection"
+      className="overflow-hidden rounded-xl border bg-card"
+    >
+      <PanelHeader
+        titleId="system-connection"
+        title="Koneksi PLC"
+        description="Yang dilaporkan gateway terakhir kali."
+        actions={
+          <>
+            <StatusBadge ok={gateway.online} label="Gateway" />
+            <StatusBadge ok={gateway.plcOnline} label="PLC" />
+          </>
+        }
+      />
       {info ? (
-        <dl className="grid gap-3">
+        <dl className="grid divide-y lg:grid-cols-2 lg:divide-y-0 lg:[&>div]:border-b">
           <Row
             term="Driver"
             value={DRIVER_LABELS[info.driver] ?? info.driver}
@@ -78,12 +91,12 @@ export function ConnectionCard({
           <Row term="Error terakhir" value={<LastError info={info} />} />
         </dl>
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">
           Gateway belum melapor. Pastikan service <code>loker-gateway</code>{" "}
           berjalan.
         </p>
       )}
-      <p className="text-xs text-muted-foreground">
+      <p className="border-t bg-inset px-4 py-3 text-xs leading-relaxed text-muted-foreground sm:px-5">
         Parameter koneksi (<code>DRIVER</code>, <code>MODBUS_TRANSPORT</code>,{" "}
         <code>MODBUS_HOST</code>, <code>MODBUS_PORT</code>,{" "}
         <code>MODBUS_SERIAL_PATH</code>, <code>MODBUS_BAUD</code>,{" "}
@@ -92,7 +105,7 @@ export function ConnectionCard({
         <code>Restart-Service loker-gateway</code>.
       </p>
       {info?.driver === "modbus-server" ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="bg-inset px-4 pb-3 text-xs leading-relaxed text-muted-foreground sm:px-5">
           Gateway hanya menjawab client PLC yang sudah kamu setujui di bagian
           Permintaan koneksi PLC. Kalau <code>MODBUS_SERVER_ALLOW</code> diisi,
           daftar itu dipakai sendiri dan persetujuan di sini tidak berlaku.

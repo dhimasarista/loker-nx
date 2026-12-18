@@ -6,6 +6,7 @@ import {
   type DataTableColumn,
   type DataTablePage,
 } from "@/components/data-table/data-table";
+import { StatusChip } from "@/components/app/status-chip";
 import { auditActionLabel, formatDateTime } from "@/lib/labels";
 
 const COLUMNS: DataTableColumn<AuditEntry>[] = [
@@ -13,6 +14,7 @@ const COLUMNS: DataTableColumn<AuditEntry>[] = [
     id: "time",
     header: "Waktu",
     sortKey: "time",
+    className: "tabular-nums",
     cell: (e) => formatDateTime(e.createdAt),
   },
   { id: "actor", header: "Pelaku", sortKey: "actor", cell: (e) => e.actor },
@@ -28,7 +30,16 @@ const COLUMNS: DataTableColumn<AuditEntry>[] = [
     sortKey: "locker",
     cell: (e) => e.lockerId ?? "-",
   },
-  { id: "result", header: "Hasil", sortKey: "result", cell: (e) => e.result },
+  {
+    id: "result",
+    header: "Hasil",
+    sortKey: "result",
+    cell: (e) => (
+      <StatusChip tone={e.result === "ok" ? "ok" : "alert"}>
+        {e.result}
+      </StatusChip>
+    ),
+  },
   {
     id: "detail",
     header: "Detail",
