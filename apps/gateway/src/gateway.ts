@@ -66,6 +66,11 @@ export type GatewayOptions = {
   readonly getRawIo?: () => Promise<RawIo>;
   readonly identity?: GatewayIdentity;
   readonly lockersLoaded?: () => number;
+  /**
+   * Run at the start of every tick, e.g. to show which lockers are in use
+   * on the PLC's LED coils. A throw is logged, the tick goes on.
+   */
+  readonly refreshIndicators?: () => void;
   /** Modbus server mode: the PLC client's address, stored with the info. */
   readonly lastClient?: () => string | null;
   /** Told the PLC link state after every read, e.g. to send alert emails. */
@@ -103,6 +108,7 @@ export function createGateway(options: GatewayOptions): Gateway {
   let reportedLockers: number | null = null;
   /** Unlocks of a waitsForAck driver, running beside the loop. */
   let waiting: ReadonlySet<Promise<void>> = new Set();
+  let indicatorsFailing = false;
 
   const writeInfo = (): void => {
     if (!options.identity) return;
@@ -120,6 +126,22 @@ export function createGateway(options: GatewayOptions): Gateway {
       },
       now(),
     );
+  };
+
+  const refreshIndicators = (): void => {
+    if (!options.refreshIndicators) return;
+    try {
+      options.refreshIndicators();
+      indicatorsFailing = false;
+    } catch (error) {
+      // Once per failure streak: the tick runs every pollMs.
+      if (!indicatorsFailing) {
+        log.warn("cannot refresh locker indicators", {
+          error: describeError(error),
+        });
+      }
+      indicatorsFailing = true;
+    }
   };
 
   const syncDoors = async (driver: LockerDriver): Promise<void> => {
@@ -263,6 +285,7 @@ export function createGateway(options: GatewayOptions): Gateway {
   const runTick = async (): Promise<void> => {
     try {
       const driver = await getDriver();
+      refreshIndicators();
       recordHeartbeat(db, plcOnline === true, now());
       if ((options.lockersLoaded?.() ?? 0) !== reportedLockers) writeInfo();
       if (driver) {

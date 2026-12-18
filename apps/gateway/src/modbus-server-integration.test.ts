@@ -1,17 +1,20 @@
 import net from "node:net";
 import {
   approvePlcClient,
+  assignLocker,
   getGatewayStatus,
   listLockers,
   listPlcClients,
   recordAttempt,
+  releaseOwnLocker,
   revokePlcClient,
+  setLockerDisabled,
 } from "@loker/core";
 import { ModbusServerDriver } from "@loker/drivers";
 import ModbusSerial from "modbus-serial";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ModbusServerConfig } from "./config.js";
-import { readLockerMap } from "./drivers.js";
+import { createDriverManager, readLockerMap } from "./drivers.js";
 import { createGateway } from "./gateway.js";
 import { createPlcAccess, type PlcAccess } from "./plc-access.js";
 import { startModbusServer, type ModbusServerHost } from "./modbus-server.js";
@@ -80,7 +83,9 @@ async function serve(
     host: "127.0.0.1",
     port,
     doorOffset: 1000,
+    ledOffset: 2000,
     onlineMs: 300,
+    unitAny: false,
     allow: [],
     ...overrides,
   };
@@ -217,10 +222,39 @@ describe("Modbus server mode over real TCP", () => {
 
   it("ignores requests for another unit id", async () => {
     const t = gatewayFixture();
-    const { port } = await serve(t.driver);
+    const { port, log } = await serve(t.driver);
     const plc = await plcClient(port, 9);
     await expect(plc.readCoils(0, 1)).rejects.toThrow();
     expect((await t.driver.readState()).ok).toBe(false);
+    expect(
+      log.lines.some((l) => l.message.includes("another unit id ignored")),
+    ).toBe(true);
+  });
+
+  it("answers unit id 255 next to the configured one", async () => {
+    const t = gatewayFixture();
+    const { port } = await serve(t.driver);
+    const plc = await plcClient(port, 255);
+    expect((await plc.readCoils(0, 1)).data[0]).toBe(false);
+    await plc.writeCoil(1000, true);
+    await t.gateway.tick();
+    expect(doorOf(t.db, "A01")).toBe("open");
+  });
+
+  it("ignores unit id 0 unless MODBUS_SERVER_UNIT_ANY is on", async () => {
+    const strict = gatewayFixture();
+    const one = await serve(strict.driver);
+    const refused = await plcClient(one.port, 0);
+    await expect(refused.readCoils(0, 1)).rejects.toThrow();
+    expect((await strict.driver.readState()).ok).toBe(false);
+
+    const lenient = gatewayFixture();
+    const two = await serve(lenient.driver, { unitAny: true });
+    for (const unitId of [0, 9]) {
+      const plc = await plcClient(two.port, unitId);
+      expect((await plc.readCoils(0, 1)).data[0]).toBe(false);
+    }
+    expect((await lenient.driver.readState()).ok).toBe(true);
   });
 
   it("starts with every unlock coil cleared after a restart", async () => {
@@ -347,6 +381,18 @@ describe("Modbus server mode over real TCP", () => {
       expect(doorOf(t.db, "A02")).toBe("unknown");
     });
 
+    it("records unit id 255 of a waiting client and serves it once approved", async () => {
+      const t = approvalFixture();
+      const { port } = await serve(t.driver, {}, undefined, t.access);
+      const plc = await plcClient(port, 255);
+      await expect(plc.readCoils(0, 1)).rejects.toThrow();
+      expect(listPlcClients(t.db)).toMatchObject([
+        { ip: "127.0.0.1", status: "pending", unitId: 255 },
+      ]);
+      approvePlcClient(t.db, "127.0.0.1", "admin", t.now());
+      expect((await plc.readCoils(0, 1)).data[0]).toBe(false);
+    });
+
     it("ignores an approved client that uses another unit id", async () => {
       const t = approvalFixture();
       const { port } = await serve(t.driver, {}, undefined, t.access);
@@ -369,5 +415,102 @@ describe("Modbus server mode over real TCP", () => {
       expect((await plc.readCoils(0, 1)).data[0]).toBe(false);
       expect(listPlcClients(t.db)).toEqual([]);
     });
+  });
+});
+
+describe("Modbus server mode: in-use LED coils over real TCP", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+
+  /** Real driver manager + gateway; the db clock can jump ahead. */
+  function ledFixture() {
+    let shift = 0;
+    const now = () => new Date(Date.now() + shift);
+    const f = fixture(now());
+    const driver = new ModbusServerDriver({ onlineMs: 300 });
+    const log = captureLog();
+    const manager = createDriverManager({
+      db: f.db,
+      config: { driver: "modbus-server", simAutoCloseMs: 0 },
+      now,
+      log,
+      modbusServer: driver,
+    });
+    const gateway = createGateway({
+      db: f.db,
+      getDriver: manager.getDriver,
+      refreshIndicators: manager.refreshIndicators,
+      now,
+      log,
+    });
+    cleanups.push(() => manager.close());
+    const jump = (ms: number) => {
+      shift += ms;
+    };
+    return { ...f, driver, gateway, now, jump };
+  }
+
+  const leds = async (plc: Client) =>
+    (await plc.readCoils(2000, 3)).data.slice(0, 3);
+
+  it("shows the locker in use as 1 and the others as 0", async () => {
+    const t = ledFixture();
+    const { port } = await serve(t.driver);
+    const plc = await plcClient(port);
+    await t.gateway.tick();
+    expect(await leds(plc)).toEqual([true, false, false]);
+  });
+
+  it("drops to 0 on release and follows a new rental", async () => {
+    const t = ledFixture();
+    const { port } = await serve(t.driver);
+    const plc = await plcClient(port);
+    await t.gateway.tick();
+    expect(releaseOwnLocker(t.db, t.userId, t.now()).ok).toBe(true);
+    await t.gateway.tick();
+    expect(await leds(plc)).toEqual([false, false, false]);
+    const again = assignLocker(
+      t.db,
+      { userId: t.userId, lockerId: "A03", days: 1, actor: t.userId },
+      t.now(),
+    );
+    expect(again.ok).toBe(true);
+    await t.gateway.tick();
+    expect(await leds(plc)).toEqual([false, false, true]);
+  });
+
+  it("drops to 0 once the rental expired", async () => {
+    const t = ledFixture();
+    const { port } = await serve(t.driver);
+    const plc = await plcClient(port);
+    await t.gateway.tick();
+    expect((await leds(plc))[0]).toBe(true);
+    t.jump(2 * DAY);
+    await t.gateway.tick();
+    expect(await leds(plc)).toEqual([false, false, false]);
+  });
+
+  it("keeps a disabled locker at 0", async () => {
+    const t = ledFixture();
+    const { port } = await serve(t.driver);
+    const plc = await plcClient(port);
+    releaseOwnLocker(t.db, t.userId, t.now());
+    expect(setLockerDisabled(t.db, "A01", true, "admin", t.now()).ok).toBe(
+      true,
+    );
+    expect(setLockerDisabled(t.db, "A02", true, "admin", t.now()).ok).toBe(
+      true,
+    );
+    await t.gateway.tick();
+    expect(await leds(plc)).toEqual([false, false, false]);
+  });
+
+  it("ignores the PLC writing to an LED coil", async () => {
+    const t = ledFixture();
+    const { port } = await serve(t.driver);
+    const plc = await plcClient(port);
+    await t.gateway.tick();
+    await plc.writeCoil(2000, false);
+    await plc.writeCoils(2001, [true, true]);
+    expect(await leds(plc)).toEqual([true, false, false]);
   });
 });

@@ -299,3 +299,36 @@ describe("gateway start/stop", () => {
     expect(listEventsAfter(t.db, 0)).toEqual([]);
   });
 });
+
+describe("gateway indicators", () => {
+  it("refreshes indicators every tick and logs one warning per failure streak", async () => {
+    const clock = fakeClock();
+    const f = fixture(clock.now());
+    const log = captureLog();
+    const driver = sim();
+    let calls = 0;
+    let failing = true;
+    const gateway = createGateway({
+      db: f.db,
+      getDriver: async () => driver,
+      now: clock.now,
+      log,
+      refreshIndicators: () => {
+        calls++;
+        if (failing) throw new Error("db busy");
+      },
+    });
+    const warnings = () =>
+      log.lines.filter((l) => l.message.includes("indicators")).length;
+    await gateway.tick();
+    await gateway.tick();
+    expect(calls).toBe(2);
+    expect(warnings()).toBe(1);
+    expect(getGatewayStatus(f.db, clock.now()).plcOnline).toBe(true);
+    failing = false;
+    await gateway.tick();
+    failing = true;
+    await gateway.tick();
+    expect(warnings()).toBe(2);
+  });
+});

@@ -8,10 +8,19 @@ import { realScheduler, type Scheduler } from "./scheduler.js";
 
 /** Wait between attempts to listen after the port was busy or forbidden. */
 export const LISTEN_RETRY_MS = 10_000;
+/** Modbus TCP "no unit addressing" id, sent by clients that do not route. */
+export const UNIT_ID_ANY = 255;
+/** MBAP length field: unit id + PDU, at most 253 PDU bytes. */
+const MAX_MBAP_LENGTH = 254;
+const MIN_MBAP_LENGTH = 2;
+const MBAP_HEADER = 6;
 
 export type StartModbusServerOptions = {
   readonly config: ModbusServerConfig;
-  /** The unit id we answer to; the server ignores other ids. 0 = any. */
+  /**
+   * The unit id we answer to, and 255 as well. Requests for other ids get
+   * no reply. 0 or 255 here, or config.unitAny, answers every id.
+   */
   readonly unitId: number;
   readonly driver: ModbusServerDriver;
   readonly log: Logger;
@@ -48,6 +57,8 @@ export async function startModbusServer(
 class Host implements ModbusServerHost {
   private readonly options: StartModbusServerOptions;
   private readonly allow: ReadonlySet<string>;
+  /** null = every unit id is answered. */
+  private readonly units: ReadonlySet<number> | null;
   private readonly schedule: Scheduler;
   private server: ServerTCP | null = null;
   private up = false;
@@ -58,6 +69,7 @@ class Host implements ModbusServerHost {
   constructor(options: StartModbusServerOptions) {
     this.options = options;
     this.allow = new Set(options.config.allow.map(normalizeAddress));
+    this.units = acceptedUnits(options.unitId, options.config.unitAny);
     this.schedule = options.schedule ?? realScheduler;
   }
 
@@ -66,12 +78,13 @@ class Host implements ModbusServerHost {
   }
 
   listen(): Promise<void> {
-    const { config, unitId, driver } = this.options;
+    const { config, driver } = this.options;
     return new Promise((resolve) => {
+      // The server answers every id; filterUnits() drops the others first.
       const server = new ServerTCP(driver.vector as IServiceVector, {
         host: config.host,
         port: config.port,
-        unitID: unitId,
+        unitID: UNIT_ID_ANY,
       });
       this.server = server;
       this.guard(server);
@@ -109,6 +122,7 @@ class Host implements ModbusServerHost {
     log.info("modbus server listening", {
       address: `${config.host}:${config.port}`,
       unitId,
+      units: this.units ? [...this.units] : "any",
       allow: config.allow.length > 0 ? config.allow : "all",
     });
   }
@@ -149,6 +163,8 @@ class Host implements ModbusServerHost {
         return;
       }
       log.info("modbus client connected", { client });
+      // Installed first so it runs after the approval gate below.
+      if (this.units) this.filterUnits(sock, client, this.units);
       if (this.allow.size === 0 && this.options.access) {
         this.gateData(sock, client, this.options.access);
       }
@@ -157,6 +173,47 @@ class Host implements ModbusServerHost {
         log.info("modbus client disconnected", { client }),
       );
     });
+  }
+
+  /**
+   * Drops frames for a unit id we do not answer before the Modbus parser
+   * sees them, so they get no reply, as on a serial line. Logged once per
+   * connection and unit id.
+   */
+  private filterUnits(
+    sock: net.Socket,
+    client: string,
+    units: ReadonlySet<number>,
+  ): void {
+    const { log } = this.options;
+    const emit = sock.emit.bind(sock) as (...args: unknown[]) => boolean;
+    let buffered: Buffer = Buffer.alloc(0);
+    const reported = new Set<number>();
+    sock.emit = ((event: string | symbol, ...args: unknown[]) => {
+      const chunk = args[0];
+      if (event !== "data" || !Buffer.isBuffer(chunk)) {
+        return emit(event, ...args);
+      }
+      const split = splitFrames(Buffer.concat([buffered, chunk]), units);
+      if (split.broken) {
+        log.warn("modbus client sent a malformed frame, disconnected", {
+          client,
+        });
+        sock.destroy();
+        return false;
+      }
+      buffered = split.rest;
+      for (const unitId of split.ignored) {
+        if (reported.has(unitId)) continue;
+        reported.add(unitId);
+        log.warn("modbus request for another unit id ignored", {
+          client,
+          unitId,
+          accepted: [...units],
+        });
+      }
+      return split.kept.length > 0 ? emit("data", split.kept) : false;
+    }) as typeof sock.emit;
   }
 
   /**
@@ -186,6 +243,57 @@ class Host implements ModbusServerHost {
       return false;
     }) as typeof sock.emit;
   }
+}
+
+/**
+ * Splits buffered socket data into whole Modbus TCP frames and keeps those
+ * for an accepted unit id. `rest` is an incomplete frame to wait on;
+ * `broken` means the length field is impossible and the stream is lost.
+ */
+export function splitFrames(
+  data: Buffer,
+  units: ReadonlySet<number>,
+): {
+  readonly kept: Buffer;
+  readonly rest: Buffer;
+  readonly ignored: readonly number[];
+  readonly broken: boolean;
+} {
+  const kept: Buffer[] = [];
+  const ignored: number[] = [];
+  let at = 0;
+  while (data.length - at >= MBAP_HEADER) {
+    const length = data.readUInt16BE(at + 4);
+    if (length < MIN_MBAP_LENGTH || length > MAX_MBAP_LENGTH) {
+      return {
+        kept: Buffer.alloc(0),
+        rest: Buffer.alloc(0),
+        ignored,
+        broken: true,
+      };
+    }
+    const end = at + MBAP_HEADER + length;
+    if (end > data.length) break;
+    const unitId = data[at + MBAP_HEADER]!;
+    if (units.has(unitId)) kept.push(data.subarray(at, end));
+    else ignored.push(unitId);
+    at = end;
+  }
+  return {
+    kept: Buffer.concat(kept),
+    rest: Buffer.from(data.subarray(at)),
+    ignored,
+    broken: false,
+  };
+}
+
+/** Unit ids answered for a configured id; null = every id. */
+export function acceptedUnits(
+  unitId: number,
+  any: boolean,
+): ReadonlySet<number> | null {
+  if (any || unitId === 0 || unitId === UNIT_ID_ANY) return null;
+  return new Set([unitId, UNIT_ID_ANY]);
 }
 
 /** Unit id is byte 6 of a Modbus TCP frame (after the 7-byte MBAP header start). */

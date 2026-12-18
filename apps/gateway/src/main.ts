@@ -23,6 +23,7 @@ const modbusServer =
   config.driver === "modbus-server"
     ? new ModbusServerDriver({
         doorOffset: config.modbusServer.doorOffset,
+        ledOffset: config.modbusServer.ledOffset,
         onlineMs: config.modbusServer.onlineMs,
       })
     : null;
@@ -66,6 +67,7 @@ const gateway = createGateway({
   getDriver: drivers.getDriver,
   getRawIo: drivers.getRawIo,
   lockersLoaded: drivers.lockersLoaded,
+  refreshIndicators: drivers.refreshIndicators,
   identity,
   ...(modbusServer ? { lastClient: () => modbusServer.lastClient() } : {}),
   ...(alerter ? { onPlcState: alerter.observe } : {}),

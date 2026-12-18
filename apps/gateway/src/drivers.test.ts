@@ -298,4 +298,36 @@ describe("DriverManager in Modbus server mode", () => {
     manager.close();
     expect(await pending).toMatchObject({ ok: false, code: "offline" });
   });
+
+  it("feeds the lockers in use into the LED coils", async () => {
+    const clock = fakeClock();
+    const { db } = fixture(clock.now(), 2);
+    const server = new ModbusServerDriver();
+    const manager = createDriverManager({
+      db,
+      config: { driver: "modbus-server", simAutoCloseMs: 0 },
+      now: clock.now,
+      log: captureLog(),
+      modbusServer: server,
+    });
+    await manager.getDriver();
+    manager.refreshIndicators();
+    expect(server.vector.getCoil(2000, 1)).toBe(true);
+    expect(server.vector.getCoil(2001, 1)).toBe(false);
+    clock.advance(2 * 24 * 60 * 60 * 1000);
+    manager.refreshIndicators();
+    expect(server.vector.getCoil(2000, 1)).toBe(false);
+  });
+
+  it("refreshes no indicators for the other drivers", () => {
+    const clock = fakeClock();
+    const { db } = fixture(clock.now(), 1);
+    const manager = createDriverManager({
+      db,
+      config: { driver: "simulated", simAutoCloseMs: 0 },
+      now: clock.now,
+      log: captureLog(),
+    });
+    expect(() => manager.refreshIndicators()).not.toThrow();
+  });
 });

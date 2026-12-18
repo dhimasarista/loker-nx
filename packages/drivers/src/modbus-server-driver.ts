@@ -128,11 +128,7 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
     );
     this.clock = options.clock ?? Date.now;
     this.schedule = options.schedule ?? realSchedule;
-    this.map = buildMap(
-      options.lockers ?? [],
-      this.doorOffset,
-      this.ledOffset,
-    );
+    this.map = buildMap(options.lockers ?? [], this.doorOffset, this.ledOffset);
     this.vector = this.createVector();
   }
 

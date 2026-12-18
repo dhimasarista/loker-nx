@@ -25,7 +25,14 @@ export type ModbusServerConfig = {
   readonly port: number;
   /** Door state of door input N is written by the PLC at coil offset + N. */
   readonly doorOffset: number;
+  /** "In use" LED of the locker on coil N is at offset + N; null = off. */
+  readonly ledOffset: number | null;
   readonly onlineMs: number;
+  /**
+   * Answer every unit id. Otherwise only MODBUS_UNIT_ID and 255 (the
+   * Modbus TCP "no unit addressing" id) are answered.
+   */
+  readonly unitAny: boolean;
   /** Static override: only these IPs are served; empty = admin approval decides. */
   readonly allow: readonly string[];
 };
@@ -139,11 +146,20 @@ function readModbusServer(
       );
     }
   }
+  const doorOffset = read.int("MODBUS_SERVER_DOOR_OFFSET", 1000, 0, 65_535);
+  const led = read.int("MODBUS_SERVER_LED_OFFSET", 2000, 0, 65_535);
+  if (led !== 0 && led === doorOffset) {
+    issues.push(
+      "MODBUS_SERVER_LED_OFFSET must differ from MODBUS_SERVER_DOOR_OFFSET",
+    );
+  }
   return {
     host: read.text("MODBUS_SERVER_HOST") ?? "0.0.0.0",
     port: read.int("MODBUS_SERVER_PORT", 502, 1, 65_535),
-    doorOffset: read.int("MODBUS_SERVER_DOOR_OFFSET", 1000, 0, 65_535),
+    doorOffset,
+    ledOffset: led === 0 ? null : led,
     onlineMs: read.int("MODBUS_SERVER_ONLINE_MS", 10_000, 100, 3_600_000),
+    unitAny: read.bool("MODBUS_SERVER_UNIT_ANY", false),
     allow,
   };
 }
@@ -171,6 +187,16 @@ class EnvReader {
       return fallback;
     }
     return value;
+  }
+
+  bool(name: string, fallback: boolean): boolean {
+    const raw = this.text(name);
+    if (raw === null) return fallback;
+    const value = raw.toLowerCase();
+    if (["true", "1", "yes"].includes(value)) return true;
+    if (["false", "0", "no"].includes(value)) return false;
+    this.issues.push(`${name} must be true or false, got "${raw}"`);
+    return fallback;
   }
 
   oneOf<T extends string>(name: string, allowed: readonly T[], fallback: T): T {

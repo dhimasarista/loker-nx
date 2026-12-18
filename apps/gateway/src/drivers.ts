@@ -36,6 +36,11 @@ export type DriverManager = {
   getRawIo(): Promise<RawIo>;
   /** Lockers in the map the current driver was built from. */
   lockersLoaded(): number;
+  /**
+   * Modbus server mode: re-reads which lockers are in use and feeds the
+   * LED coils. A no-op for the other drivers. Cheap enough for every tick.
+   */
+  refreshIndicators(): void;
   close(): void;
 };
 
@@ -124,6 +129,15 @@ export function createDriverManager(
       return new SimulatedRawIo(await current(), lockersInMap);
     },
     lockersLoaded: () => lockersInMap.length,
+    refreshIndicators() {
+      const server = options.modbusServer;
+      if (!server) return;
+      server.setInUse(
+        listLockers(db, now())
+          .filter((l) => l.status === "assigned")
+          .map((l) => l.id),
+      );
+    },
     close() {
       if (driver instanceof AutoCloseSimulator) driver.dispose();
       options.modbusClient?.close();
