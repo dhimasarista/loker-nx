@@ -16,6 +16,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Logo } from "@/components/logo";
+import { PlcStatus } from "@/components/plc-status";
 import { useWallMode } from "@/components/use-wall-mode";
 import type { Identity } from "@/lib/identity";
 import { RAIL_COOKIE } from "@/lib/rail";
@@ -208,7 +209,8 @@ export function AppSidebar({
             </li>
           ))}
         </ul>
-        <div className={cn("mt-auto", open && "w-full")}>
+        <div className={cn("mt-auto flex flex-col gap-1.5", open && "w-full")}>
+          <PlcStatus layout={open ? "row" : "stack"} />
           <ThemeButton row={open} />
         </div>
       </nav>
