@@ -127,7 +127,7 @@ Audit lengkap ada di tabel `audit_log` pada `data\loker.db`.
 
 Dipakai bila PLC (misalnya Carlo Gavazzi UWP 4.0 atau Siemens S7-1200/1500) yang menyambung ke PC sebagai Modbus client, bukan gateway yang membaca PLC. Gateway menjadi Modbus TCP server dan PLC membaca serta menulis register di gateway. Mode master (`DRIVER=modbus`) tetap ada dan tidak berubah.
 
-Spesifikasi untuk programmer PLC Siemens (6 loker, MB_CLIENT, uji bench) ada di [spesifikasi-plc-siemens.md](spesifikasi-plc-siemens.md).
+Spesifikasi untuk programmer PLC Siemens (6 loker, MB_CLIENT, uji bangku) ada di [spesifikasi-plc-siemens.md](spesifikasi-plc-siemens.md). Ketentuannya ditetapkan dari sisi loker-nx: unit id 1, pulse solenoid 2 detik milik PLC, ack per loker dengan FC05, coil pintu 1 = terbuka, dan LED mati bila PLC tidak berhasil membaca selama 10 detik.
 
 ### Pengaturan
 
@@ -166,7 +166,7 @@ Alamat adalah alamat protokol Modbus, mulai dari 0. N = nomor coil loker, D = no
 | Alamat | Tipe | Siapa menulis | Function code | Arti |
 |---|---|---|---|---|
 | N | Coil | Gateway | PLC membaca dengan FC01 | 1 = permintaan buka loker dengan coil N |
-| N | Coil | PLC | FC05 (atau FC15), nilai 0 | Ack: PLC sudah memproses permintaan, perintah ditandai selesai |
+| N | Coil | PLC | FC05 per loker, nilai 0 (FC15 diterima, tetapi blok FC15 ikut meng-ack loker lain, jadi jangan dipakai untuk ack) | Ack: PLC sudah memproses permintaan, perintah ditandai selesai |
 | 1000 + D | Coil | PLC | FC05 (atau FC15) | Status pintu: ON = terbuka, OFF = tertutup |
 | 1000 + D | Discrete input, input register | Tidak bisa ditulis | FC02, FC04 | Nilai yang sama dengan coil 1000 + D, hanya untuk dibaca balik |
 | 2000 + N | Coil | Gateway | PLC membaca dengan FC01 | LED terpakai: 1 = loker sedang disewa, 0 = kosong atau nonaktif. Tulisan PLC ke sini diabaikan |

@@ -1,6 +1,6 @@
 # Spesifikasi program PLC Siemens untuk loker-nx
 
-Dokumen ini untuk programmer PLC. Isinya alamat Modbus, perilaku program PLC, dan langkah uji di meja (bench) untuk lokasi dengan 6 loker dan PLC Siemens S7-1200 atau S7-1500 (TIA Portal).
+Dokumen ini untuk programmer PLC. Isinya alamat Modbus, ketentuan yang wajib diikuti program PLC, dan langkah uji di bangku (bench) untuk lokasi dengan 6 loker dan PLC Siemens S7-1200 atau S7-1500 (TIA Portal). Spesifikasi ini ditetapkan dari sisi loker-nx; program PLC menyesuaikan.
 
 ## Tujuan
 
@@ -17,11 +17,11 @@ PC loker-nx menyimpan data penyewaan dan perintah buka. PLC menggerakkan solenoi
 | Peran | loker-nx = Modbus TCP server. PLC = client, memakai instruksi `MB_CLIENT` |
 | Alamat server | IP statis PC loker-nx di jaringan PLC (contoh `192.168.20.10`, nilai sebenarnya dari tim IT lokasi) |
 | Port | TCP 502 |
-| Unit id | loker-nx menjawab unit id 1 dan 255. Unit id lain tidak dijawab sama sekali (PLC akan melihat timeout) |
+| Unit id | PLC wajib mengirim unit id 1. Unit id 255 masih diterima sebagai cadangan. Unit id lain tidak dijawab sama sekali (PLC akan melihat timeout) |
 | Persetujuan | Koneksi pertama dari IP PLC harus disetujui admin di halaman **Sistem**, kartu **Permintaan koneksi PLC**. Sebelum disetujui, loker-nx tidak menjawab request apa pun dan PLC melihat timeout |
 | Watchdog | PLC dianggap online selama ada request valid dalam 10 detik terakhir. Polling tiap 200 sampai 500 ms sudah cukup menjaga status online |
 
-Kalau PLC ternyata mengirim unit id selain 1 dan 255 (misalnya 0), admin loker-nx bisa mengisi `MODBUS_SERVER_UNIT_ANY=true` atau `MODBUS_UNIT_ID` sesuai nilai PLC. Unit id yang terlihat dari PLC tercatat di halaman Sistem saat menunggu persetujuan.
+Unit id yang terlihat dari PLC tercatat di halaman Sistem saat menunggu persetujuan, sehingga nilai yang benar-benar dikirim bisa langsung dicek.
 
 ## Peta I/O PLC
 
@@ -36,11 +36,11 @@ Dari daftar I/O programmer PLC:
 | A05 | I0.4 | Q0.4 | Q8.0 |
 | A06 | I0.5 | Q0.5 | Q8.1 |
 
-I0.6 ("ls non7") belum dipakai loker-nx.
+I0.6 ("ls non7") tidak dipakai loker-nx dan diabaikan. Q8.0 dan Q8.1 sepenuhnya urusan PLC (termasuk bila itu modul ekspansi); bagi loker-nx, LED loker 5 dan 6 tetap coil LED 2004 dan 2005.
 
 ## Tabel alamat Modbus
 
-Semua alamat di tabel ini adalah alamat protokol Modbus, yaitu angka yang benar-benar terkirim di frame, mulai dari 0. Semua data bertipe coil (bit).
+Semua alamat di tabel ini adalah alamat protokol Modbus, yaitu angka yang benar-benar terkirim di frame, mulai dari 0. Alamat ini tetap dan tidak berubah mengikuti PLC. Semua data bertipe coil (bit).
 
 | Loker | Coil unlock | Coil pintu | Coil LED |
 |---|---|---|---|
@@ -53,7 +53,7 @@ Semua alamat di tabel ini adalah alamat protokol Modbus, yaitu angka yang benar-
 
 | Kelompok | Siapa menulis | PLC memakai | Arti nilai |
 |---|---|---|---|
-| Coil unlock 0 sampai 5 | loker-nx menulis 1, PLC menulis 0 (ack) | Baca FC01, ack dengan FC05 atau FC15 | 1 = ada permintaan buka. PLC menulis 0 setelah solenoid dipicu |
+| Coil unlock 0 sampai 5 | loker-nx menulis 1, PLC menulis 0 (ack) | Baca FC01, ack dengan FC05 per loker | 1 = ada permintaan buka. PLC menulis 0 setelah pulse solenoid selesai |
 | Coil pintu 1000 sampai 1005 | PLC | Tulis FC05 atau FC15 | 1 = pintu TERBUKA, 0 = pintu tertutup |
 | Coil LED 2000 sampai 2005 | loker-nx | Baca FC01 | 1 = loker sedang dipakai (disewa), 0 = kosong atau nonaktif |
 
@@ -62,35 +62,34 @@ Catatan:
 - PLC menulis ke coil LED diabaikan. Nilainya selalu milik loker-nx.
 - Alamat di luar tabel dibaca 0. Tulisan ke sana diterima tanpa exception dan tidak berpengaruh.
 - Status pintu juga bisa dibaca balik dengan FC02 atau FC04 di alamat 1000 sampai 1005, hanya untuk diagnosa.
-- Coil 0..5 dan 1000..1005 sudah dipakai sejak awal. Coil LED 2000..2005 baru, offsetnya bisa diubah dengan `MODBUS_SERVER_LED_OFFSET` di loker-nx (0 = LED tidak dipakai).
+
+## Ketentuan yang ditetapkan
+
+Program PLC wajib mengikuti ketentuan berikut.
+
+1. **Polaritas pintu: coil pintu 1 = pintu TERBUKA.** Bila kontak limit switch tertutup saat pintu tertutup (input bernilai 1 saat pintu tertutup), PLC membalik nilai input di program sebelum menulisnya. Alasan: loker-nx dan semua driver lain memakai arti yang sama, jadi peta tidak bergantung pada jenis kontak yang dipasang.
+2. **I0.6 dan Q8.x.** I0.6 tidak dipakai dan diabaikan. Q8.0 dan Q8.1 urusan PLC; coil LED 2004 dan 2005 tetap untuk loker A05 dan A06. Alasan: loker-nx hanya mengenal alamat Modbus, bukan alamat I/O fisik PLC.
+3. **Pulse solenoid tetap 2 detik, dimiliki PLC.** Saat coil unlock berubah dari 0 ke 1, PLC menyalakan solenoid loker itu selama 2 detik (misalnya timer TP), lalu menulis 0 ke coil unlock loker itu sebagai ack. Coil yang naik ke 1 lagi setelah ack adalah permintaan baru dan memicu pulse baru. Selama bit masih 1 dari permintaan yang sama, solenoid tidak dipicu ulang; bila tulisan ack gagal, yang diulang hanya tulisan ack. Alasan: loker-nx tidak mengirim waktu pulse, dan perintah kedaluwarsa 15 detik setelah dibuat, jadi 2 detik memberi ruang yang cukup untuk ack.
+4. **Unit id 1.** Isi unit id di instance DB `MB_CLIENT` (variabel statis `MB_UNIT_ID` atau namanya di versi yang dipakai) dengan 1. Unit id 255 masih diterima sebagai cadangan, unit id lain diabaikan. Alasan: loker-nx menjawab `MODBUS_UNIT_ID=1`, dan 255 adalah konvensi Modbus TCP untuk "tanpa unit id".
+5. **Alamat protokol tetap.** A01 unlock = 0, pintu = 1000, LED = 2000, dan seterusnya sesuai tabel. Programmer menyesuaikan `MB_DATA_ADDR` dengan konvensi offset `MB_MODE` yang dipakai, lalu membuktikannya dengan Wireshark saat uji bangku. Alasan: konvensi offset berbeda antar mode dan versi `MB_CLIENT`, sedangkan alamat di frame adalah satu-satunya yang dibaca loker-nx.
+6. **Function code.** Ack unlock wajib FC05 (write single coil) per loker, tidak pernah blok FC15. Status pintu boleh FC05 atau FC15. Alasan: FC15 yang menulis 0 ke blok coil unlock ikut meng-ack loker lain yang baru diminta dan belum diproses, sehingga perintahnya tercatat selesai padahal solenoid tidak menyala.
+7. **LED.** PLC menyalin coil LED ke output pada setiap pembacaan yang berhasil: 2000 ke Q0.6, 2001 ke Q0.7, 2002 ke Q1.0, 2003 ke Q1.1, 2004 ke Q8.0, 2005 ke Q8.1. Bila tidak ada pembacaan berhasil selama 10 detik, PLC mematikan keenam LED. Alasan: 10 detik sama dengan batas online di loker-nx, jadi LED tidak menampilkan status lama saat koneksi putus.
 
 ## Perilaku program PLC
 
-### Permintaan buka (solenoid)
+### Siklus polling
 
-1. Baca coil unlock 0 sampai 5 dengan FC01 setiap 200 sampai 500 ms (satu request, panjang 6).
-2. Untuk tiap loker, deteksi perubahan 0 ke 1 (rising edge) pada bit yang dibaca. Satu edge = satu pulse.
-3. Saat edge terdeteksi, nyalakan solenoid loker itu dengan pulse tetap 1 sampai 3 detik (misalnya timer TP). Lama pulse sepenuhnya diatur PLC, loker-nx tidak mengirim waktu.
-4. Lalu tulis 0 ke coil unlock loker itu saja sebagai ack (FC05, atau FC15 dengan panjang 1). Ack boleh dikirim begitu pulse dimulai. Jangan menunggu lebih dari beberapa detik: perintah di loker-nx kedaluwarsa 15 detik setelah dibuat, dan coil dihapus loker-nx sendiri bila ack tidak datang.
-5. Jangan menulis 0 ke blok coil unlock sekaligus (misalnya FC15 panjang 6). Tulisan seperti itu ikut meng-ack loker lain yang baru diminta dan belum diproses, sehingga perintahnya tercatat selesai padahal solenoid tidak menyala.
-6. Bila tulisan ack gagal, ulangi tulisan ack. Jangan memicu solenoid lagi selama bit masih 1 dari permintaan yang sama.
+Setiap 200 sampai 500 ms, berurutan:
+1. Baca coil unlock 0 sampai 5 dengan FC01 (satu request, panjang 6). Proses edge sesuai Ketentuan 3.
+2. Baca coil LED 2000 sampai 2005 dengan FC01 (satu request, panjang 6). Salin ke output sesuai Ketentuan 7.
+3. Tulis status keenam limit switch ke coil 1000 sampai 1005 (FC15 panjang 6, atau FC05 per loker), dengan polaritas sesuai Ketentuan 1.
+4. Bila ada ack yang menunggu, tulis 0 ke coil unlock loker itu dengan FC05.
 
-### Status pintu (limit switch)
-
-1. Tulis status keenam limit switch ke coil 1000 sampai 1005, nilai 1 = pintu terbuka. Satu FC15 dengan panjang 6 sudah cukup.
-2. Tulis setiap siklus polling, atau saat berubah ditambah berkala (misalnya tiap 5 detik). loker-nx melupakan status pintu bila PLC hilang lebih dari 10 detik, dan setelah loker-nx restart. Tulisan berkala mengisinya lagi.
-3. Bila kontak limit switch tertutup saat pintu tertutup (bernilai 1 saat pintu tertutup), balik nilainya di PLC sebelum ditulis. Lihat Pertanyaan terbuka.
-
-### LED terpakai
-
-1. Baca coil LED 2000 sampai 2005 dengan FC01 (satu request, panjang 6) di siklus yang sama dengan pembacaan coil unlock.
-2. Salin bit ke output: coil 2000 ke Q0.6, 2001 ke Q0.7, 2002 ke Q1.0, 2003 ke Q1.1, 2004 ke Q8.0, 2005 ke Q8.1.
-3. loker-nx memperbarui nilai LED paling lambat sekitar 200 ms setelah penyewaan berubah (sewa baru, dilepas, kedaluwarsa, loker dinonaktifkan).
-4. Perilaku LED saat koneksi ke loker-nx putus (tahan nilai terakhir atau matikan semua) diputuskan bersama pemilik lokasi. Usulan: matikan LED bila `MB_CLIENT` terus error lebih dari 10 detik.
+Status pintu ditulis setiap siklus. loker-nx melupakan status pintu bila PLC hilang lebih dari 10 detik dan setelah loker-nx restart; tulisan tiap siklus mengisinya lagi.
 
 ### Watchdog
 
-Setiap request valid (baca atau tulis) dari IP yang sudah disetujui menjaga PLC tetap online di loker-nx. Tanpa request selama 10 detik, loker-nx menandai PLC offline, tombol Buka ditolak, dan admin mendapat email bila SMTP aktif. Dengan siklus di atas (baca unlock, baca LED, tulis pintu, tiap 200 sampai 500 ms) syarat ini selalu terpenuhi.
+Setiap request valid (baca atau tulis) dari IP yang sudah disetujui menjaga PLC tetap online di loker-nx. Tanpa request selama 10 detik, loker-nx menandai PLC offline, tombol Buka ditolak, dan admin mendapat email bila SMTP aktif. Siklus di atas selalu memenuhi syarat ini.
 
 ## Daftar periksa MB_CLIENT di TIA Portal
 
@@ -104,19 +103,19 @@ Setiap request valid (baca atau tulis) dari IP yang sudah disetujui menjaga PLC 
    - `RemotePort`: 502.
    - `LocalPort`: 0.
 3. **Panggil setiap siklus**: `MB_CLIENT` harus dipanggil di setiap siklus OB (misalnya OB1 atau cyclic interrupt), termasuk saat tidak ada request. Tanpa itu koneksi dan status tidak diproses.
-4. **Satu job pada satu waktu**: satu instance `MB_CLIENT` hanya menjalankan satu request. Urutkan job dengan state machine (baca unlock, baca LED, tulis pintu, tulis ack bila ada). Bila memakai beberapa instance dengan ID koneksi yang sama, pastikan hanya satu yang REQ aktif pada satu waktu.
+4. **Satu job pada satu waktu**: satu instance `MB_CLIENT` hanya menjalankan satu request. Urutkan job dengan state machine sesuai Siklus polling. Bila memakai beberapa instance dengan ID koneksi yang sama, pastikan hanya satu yang REQ aktif pada satu waktu.
 5. **Parameter per job**:
-   - `MB_MODE`: 0 = baca, 1 = tulis (mode klasik). Versi `MB_CLIENT` yang lebih baru juga punya mode 101 sampai 116 yang memilih function code langsung dan memakai alamat protokol apa adanya. Pilih satu cara dan verifikasi dengan Wireshark.
-   - `MB_DATA_ADDR`: alamat awal. Lihat Peringatan di bawah.
+   - `MB_MODE`: pilih mode yang menghasilkan FC01 untuk baca, FC05 untuk ack, dan FC05 atau FC15 untuk pintu. Versi `MB_CLIENT` yang lebih baru punya mode 101 sampai 116 yang memilih function code langsung; mode klasik (0 = baca, 1 = tulis) belum tentu menghasilkan FC05.
+   - `MB_DATA_ADDR`: disesuaikan agar alamat protokol di frame sama dengan tabel (Ketentuan 5).
    - `MB_DATA_LEN`: 6 untuk blok unlock, pintu, dan LED. 1 untuk ack per loker.
    - `MB_DATA_PTR`: array Bool yang sesuai di DB non-optimised.
 6. **REQ**: naikkan REQ untuk memulai job dan tahan sampai `DONE` atau `ERROR`, lalu turunkan. Jangan ubah `MB_MODE`, `MB_DATA_ADDR`, `MB_DATA_LEN`, atau `MB_DATA_PTR` selama `BUSY` = TRUE.
-7. **DONE, BUSY, ERROR, STATUS**: `DONE` hanya TRUE satu siklus, jadi tangkap saat itu juga. Saat `ERROR` = TRUE, simpan `STATUS` (16#7xxx = proses berjalan, 16#8xxx = error, arti tiap kode ada di help TIA Portal) dan lanjut ke job berikutnya. Timeout terus menerus biasanya berarti IP belum disetujui di halaman Sistem, unit id tidak dijawab, atau IP dan port salah.
-8. **Unit id**: pada banyak versi, unit id diambil dari variabel statis `MB_UNIT_ID` di instance DB `MB_CLIENT` (default sering 255). loker-nx menerima 1 dan 255. Pastikan nilainya terlihat benar di Wireshark.
+7. **DONE, BUSY, ERROR, STATUS**: `DONE` hanya TRUE satu siklus, jadi tangkap saat itu juga (dipakai juga sebagai tanda "pembacaan LED berhasil" untuk Ketentuan 7). Saat `ERROR` = TRUE, simpan `STATUS` (16#7xxx = proses berjalan, 16#8xxx = error, arti tiap kode ada di help TIA Portal) dan lanjut ke job berikutnya. Timeout terus menerus biasanya berarti IP belum disetujui di halaman Sistem, unit id bukan 1 atau 255, atau IP dan port salah.
+8. **Unit id**: isi 1 di instance DB `MB_CLIENT` (Ketentuan 4).
 
-### Peringatan: konvensi offset MB_DATA_ADDR
+### Konvensi offset MB_DATA_ADDR
 
-Sumber dokumentasi dan contoh tidak seragam soal `MB_DATA_ADDR`. Pada mode klasik, tabel Siemens memetakan coil ke `MB_DATA_ADDR` 1 sampai 9999, sehingga alamat protokol = `MB_DATA_ADDR` dikurangi 1. Pada mode 101 sampai 116, `MB_DATA_ADDR` dikirim apa adanya (mulai dari 0). Contoh di internet ada yang memakai salah satu, dan versi firmware ikut berpengaruh.
+Pada mode klasik, tabel Siemens memetakan coil ke `MB_DATA_ADDR` 1 sampai 9999, sehingga alamat protokol = `MB_DATA_ADDR` dikurangi 1. Pada mode 101 sampai 116, `MB_DATA_ADDR` dikirim apa adanya (mulai dari 0). Sumber lain dan versi firmware bisa berbeda, jadi kolom kanan hanya perkiraan.
 
 | Data | Alamat protokol yang harus terkirim | `MB_DATA_ADDR` bila mode klasik (perkiraan) |
 |---|---|---|
@@ -124,31 +123,25 @@ Sumber dokumentasi dan contoh tidak seragam soal `MB_DATA_ADDR`. Pada mode klasi
 | Pintu A01..A06 | 1000..1005 | 1001..1006 |
 | LED A01..A06 | 2000..2005 | 2001..2006 |
 
-Kolom kanan belum diverifikasi pada PLC sungguhan. Wajib dicek di bench dengan Wireshark (filter `mbtcp`) pada PC loker-nx atau port mirror switch:
-- Frame baca unlock untuk loker A01 harus membawa alamat protokol **0**.
-- Frame tulis pintu untuk loker A01 harus membawa alamat protokol **1000**.
-- Frame baca LED untuk loker A01 harus membawa alamat protokol **2000**.
+Bila alamat di frame bergeser satu, yang diperbaiki adalah `MB_DATA_ADDR` di PLC, bukan peta di loker-nx.
 
-Bila alamatnya bergeser satu, perbaiki `MB_DATA_ADDR` di PLC, bukan peta di loker-nx.
+## Perlu dicek di bangku
 
-## Pertanyaan terbuka untuk programmer PLC
+Tiga hal ini tidak bisa dipastikan dari sisi loker-nx dan dibuktikan dengan Wireshark (filter `mbtcp`) di PC loker-nx atau port mirror switch:
 
-1. **Polaritas limit switch**: saat pintu tertutup, apakah kontak tertutup (I0.x = 1) atau terbuka (I0.x = 0)? loker-nx mengharapkan coil pintu bernilai 1 = pintu terbuka. Bila input bernilai 1 saat pintu tertutup, PLC membalik nilainya.
-2. **I0.6 "ls non7"**: input ini untuk apa? Sekarang tidak dipakai loker-nx.
-3. **Q8.0 dan Q8.1**: apakah ini modul ekspansi (signal module) terpisah? Bila ya, pastikan modul terpasang dan alamatnya sesuai di konfigurasi hardware.
-4. **Lama pulse solenoid**: berapa detik yang aman untuk solenoid yang dipakai (1 sampai 3 detik)? Nilai ini tinggal di program PLC.
-5. **Unit id**: berapa unit id yang benar-benar dikirim `MB_CLIENT` (lihat Wireshark atau halaman Sistem)?
-6. **LED saat koneksi putus**: tahan nilai terakhir atau matikan?
+1. **Unit id yang benar-benar dikirim `MB_CLIENT`**: harus 1 (255 masih diterima).
+2. **Offset alamat**: frame baca unlock A01 membawa alamat protokol **0**, frame tulis pintu A01 membawa **1000**, frame baca LED A01 membawa **2000**.
+3. **Function code**: ack unlock terkirim sebagai FC05 dengan panjang satu coil, bukan FC15.
 
-## Daftar periksa uji di bench
+## Daftar periksa uji di bangku
 
 1. Pastikan PC loker-nx menjalankan gateway dengan `DRIVER=modbus-server` dan IP statisnya sesuai `RemoteAddress` di PLC. Port 502 terbuka di firewall untuk IP PLC.
-2. Nyalakan PLC. Di halaman **Sistem**, kartu **Permintaan koneksi PLC**, IP PLC muncul di Menunggu persetujuan beserta unit id. Tekan **Setujui**.
+2. Nyalakan PLC. Di halaman **Sistem**, kartu **Permintaan koneksi PLC**, IP PLC muncul di Menunggu persetujuan beserta unit id (harus 1). Tekan **Setujui**.
 3. Kartu **Koneksi PLC** harus menampilkan PLC online dan Client PLC berisi IP PLC dalam beberapa detik.
-4. Jalankan Wireshark dan cek alamat protokol sesuai Peringatan di atas (0, 1000, 2000 untuk A01).
-5. Di **Alat uji I/O**, Pulse coil 0. Solenoid Q0.0 harus menyala sesuai pulse PLC, dan coil kembali 0 karena ack PLC. Ulangi untuk coil 1 sampai 5 dan cocokkan dengan Q0.1 sampai Q0.5.
-6. Tekan dan lepas limit switch I0.0. Status pintu A01 di dashboard atau di Baca input (alamat 0, mode server) harus berubah antara terbuka dan tertutup. Pastikan terbuka benar-benar berarti pintu terbuka (cek polaritas). Ulangi untuk I0.1 sampai I0.5.
+4. Jalankan Wireshark dan cek ketiga hal di Perlu dicek di bangku.
+5. Di **Alat uji I/O**, Pulse coil 0. Solenoid Q0.0 harus menyala 2 detik, lalu coil kembali 0 karena ack PLC. Ulangi untuk coil 1 sampai 5 dan cocokkan dengan Q0.1 sampai Q0.5.
+6. Tekan dan lepas limit switch I0.0. Status pintu A01 di dashboard atau di Baca input (alamat 0, mode server) harus berubah antara terbuka dan tertutup, dengan terbuka benar-benar berarti pintu terbuka. Ulangi untuk I0.1 sampai I0.5.
 7. Sewakan loker A01 ke akun uji. LED Q0.6 harus menyala dalam sekitar 1 detik. Lepas sewa, LED harus mati. Ulangi untuk loker lain dan cocokkan dengan Q0.7, Q1.0, Q1.1, Q8.0, Q8.1.
 8. Nonaktifkan loker kosong dari dashboard. LED-nya tetap mati.
-9. Cabut kabel jaringan PLC lebih dari 10 detik. loker-nx harus menampilkan PLC offline, lalu online lagi setelah kabel dipasang tanpa restart apa pun.
+9. Cabut kabel jaringan PLC lebih dari 10 detik. Keenam LED harus mati, loker-nx menampilkan PLC offline, lalu keduanya pulih setelah kabel dipasang tanpa restart apa pun.
 10. Uji tombol Buka dari HP untuk tiap loker.
