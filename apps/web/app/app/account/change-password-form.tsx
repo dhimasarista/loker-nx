@@ -33,7 +33,7 @@ export function ChangePasswordForm() {
         title="Ganti password"
         description={`Minimal ${MIN_PASSWORD_LENGTH} karakter. Setelah disimpan, perangkat lain yang masuk dengan akun ini dikeluarkan.`}
       />
-      <div className="grid gap-4 px-4 py-4 sm:px-5">
+      <div className="grid gap-4 px-4 py-4 sm:px-5 xl:grid-cols-3">
         <div className="grid gap-2">
           <Label htmlFor="current-password">Password saat ini</Label>
           <Input

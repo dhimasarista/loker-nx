@@ -25,7 +25,7 @@ export default async function AccountPage() {
           </AlertDescription>
         </Alert>
       ) : null}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,36rem)] lg:items-start">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-stretch">
         <section
           aria-label="Profil"
           className="overflow-hidden rounded-xl border bg-card"

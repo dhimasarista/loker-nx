@@ -14,7 +14,7 @@ export default function DashboardError({
   return (
     <div
       role="alert"
-      className="max-w-xl overflow-hidden rounded-xl border bg-card"
+      className="w-full overflow-hidden rounded-xl border bg-card"
     >
       <div className="flex items-start gap-3 border-b border-alert-ink/20 bg-alert px-5 py-4 text-alert-ink sm:px-6">
         <TriangleAlert aria-hidden className="mt-0.5 size-6 shrink-0" />

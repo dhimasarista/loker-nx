@@ -36,7 +36,7 @@ export function MyLockerCard({
     <section
       data-slot="card"
       aria-labelledby="my-locker-title"
-      className="w-full max-w-xl overflow-hidden rounded-xl border bg-card"
+      className="w-full overflow-hidden rounded-xl border bg-card"
     >
       <div
         className={cn(

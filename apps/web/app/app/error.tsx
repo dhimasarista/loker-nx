@@ -12,7 +12,7 @@ export default function AppError({
   reset: () => void;
 }) {
   return (
-    <div className="max-w-2xl overflow-hidden rounded-xl border bg-card">
+    <div className="w-full overflow-hidden rounded-xl border bg-card">
       <div className="flex items-start gap-3 border-b border-alert-ink/20 bg-alert px-5 py-4 text-alert-ink sm:px-6">
         <TriangleAlert aria-hidden className="mt-0.5 size-6 shrink-0" />
         <h2 className="font-display text-2xl font-semibold tracking-tight">
