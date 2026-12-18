@@ -46,7 +46,7 @@ async function PersonalView({
   );
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="space-y-6">
       <LiveUpdates />
       <PageHeader
         title={data.assignment ? "Loker kamu" : "Pilih loker"}

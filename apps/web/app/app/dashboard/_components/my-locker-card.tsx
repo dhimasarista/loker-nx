@@ -30,7 +30,7 @@ export function MyLockerCard({
 }) {
   const DoorIcon = DOOR_ICON[assignment.door];
   return (
-    <Card className="w-full sm:max-w-md">
+    <Card className="w-full">
       <CardHeader>
         <CardDescription>Loker kamu</CardDescription>
         <CardTitle className="font-display text-4xl leading-none">

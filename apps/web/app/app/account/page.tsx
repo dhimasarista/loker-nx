@@ -11,7 +11,7 @@ export default async function AccountPage() {
   const user = await requireUser();
 
   return (
-    <div className="max-w-xl space-y-8">
+    <div className="space-y-8">
       <PageHeader title="Akun" description="Data akun dan password." />
       {user.mustChangePassword ? (
         <Alert variant="destructive">
@@ -23,25 +23,27 @@ export default async function AccountPage() {
           </AlertDescription>
         </Alert>
       ) : null}
-      <dl className="grid gap-3 rounded-xl border bg-card p-4 shadow-xs">
-        <div className="grid gap-1 sm:grid-cols-[8rem_1fr]">
-          <dt className="text-sm text-muted-foreground">Nama</dt>
-          <dd className="text-sm">{user.name}</dd>
-        </div>
-        <div className="grid gap-1 sm:grid-cols-[8rem_1fr]">
-          <dt className="text-sm text-muted-foreground">Email</dt>
-          <dd className="text-sm break-all">{user.email}</dd>
-        </div>
-        <div className="grid gap-1 sm:grid-cols-[8rem_1fr]">
-          <dt className="text-sm text-muted-foreground">Peran</dt>
-          <dd className="text-sm">{ROLE_LABEL[user.role]}</dd>
-        </div>
-        <div className="grid gap-1 sm:grid-cols-[8rem_1fr]">
-          <dt className="text-sm text-muted-foreground">Terdaftar</dt>
-          <dd className="text-sm">{formatDateTime(user.createdAt)}</dd>
-        </div>
-      </dl>
-      <ChangePasswordForm />
+      <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
+        <dl className="grid gap-3 rounded-xl border bg-card p-4 shadow-xs">
+          <div className="grid gap-1 sm:grid-cols-[8rem_1fr]">
+            <dt className="text-sm text-muted-foreground">Nama</dt>
+            <dd className="text-sm">{user.name}</dd>
+          </div>
+          <div className="grid gap-1 sm:grid-cols-[8rem_1fr]">
+            <dt className="text-sm text-muted-foreground">Email</dt>
+            <dd className="text-sm break-all">{user.email}</dd>
+          </div>
+          <div className="grid gap-1 sm:grid-cols-[8rem_1fr]">
+            <dt className="text-sm text-muted-foreground">Peran</dt>
+            <dd className="text-sm">{ROLE_LABEL[user.role]}</dd>
+          </div>
+          <div className="grid gap-1 sm:grid-cols-[8rem_1fr]">
+            <dt className="text-sm text-muted-foreground">Terdaftar</dt>
+            <dd className="text-sm">{formatDateTime(user.createdAt)}</dd>
+          </div>
+        </dl>
+        <ChangePasswordForm />
+      </div>
     </div>
   );
 }
