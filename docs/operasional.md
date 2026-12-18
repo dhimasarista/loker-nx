@@ -45,7 +45,7 @@ Cek status service: `Get-Service loker-*`. Log ada di `data\logs\`.
 - Web menolak start di production bila `QR_SECRET`, `KIOSK_TOKEN`, atau `ADMIN_PASSWORD` masih berisi contoh.
 - Kedua service berjalan sebagai LocalSystem (bawaan WinSW). Untuk lokasi yang menuntut lebih, buat akun lokal tanpa hak admin, beri hak tulis hanya ke `data\`, lalu isi `<serviceaccount>` di `deploy\windows\loker-*.xml`.
 - `install.ps1` memeriksa SHA256 WinSW sebelum memakainya.
-- Mode `DRIVER=modbus-server` membuka port Modbus TCP (default 502) di PC. Modbus tidak punya autentikasi: siapa pun yang bisa menjangkau port itu bisa membuka loker. Port harus tetap di LAN/VLAN PLC, tidak terjangkau dari Wi-Fi pengguna, dibatasi firewall, dan `MODBUS_SERVER_ALLOW` diisi IP PLC.
+- Mode `DRIVER=modbus-server` membuka port Modbus TCP (default 502) di PC. Modbus tidak punya autentikasi: siapa pun yang bisa menjangkau port itu bisa membuka loker. Port harus tetap di LAN/VLAN PLC, tidak terjangkau dari Wi-Fi pengguna, dan dibatasi firewall. Gateway hanya menjawab IP yang disetujui admin di halaman Sistem (atau `MODBUS_SERVER_ALLOW` bila diisi), tetapi IP bisa dipalsukan di segmen yang sama; lihat Persetujuan client PLC.
 
 ## Pekerjaan rutin
 
@@ -66,6 +66,7 @@ Cek status service: `Get-Service loker-*`. Log ada di `data\logs\`.
 
 Menu **Sistem** (khusus admin, `/app/system`) berisi:
 - **Koneksi PLC**: status gateway dan PLC, driver, alamat koneksi (`tcp host:port` atau `rtu COMx baud`), unit ID, error Modbus terakhir. Parameter koneksi tetap diatur di `apps\gateway\.env`, lalu `Restart-Service loker-gateway`.
+- **Permintaan koneksi PLC** (mode `modbus-server`): setujui, tolak, atau cabut IP client PLC. Lihat Persetujuan client PLC.
 - **Peta register**: coil dan input pintu tiap loker, dengan tombol Ubah alamat. Gateway memuat peta baru dalam 5 detik.
 - **Alat uji I/O**: baca input (FC02) dan pulse coil (FC05) di alamat mana pun, termasuk yang belum dipetakan.
 
@@ -138,7 +139,21 @@ Di `appsgateway.env`, lalu `Restart-Service loker-gateway`:
 | `MODBUS_UNIT_ID` | `1` | Unit id yang dijawab gateway. Request dengan unit id lain tidak dijawab. `0` = jawab semua unit id |
 | `MODBUS_SERVER_DOOR_OFFSET` | `1000` | PLC menulis status pintu input N ke coil offset + N |
 | `MODBUS_SERVER_ONLINE_MS` | `10000` | PLC dianggap online selama ada request valid dalam N ms |
-| `MODBUS_SERVER_ALLOW` | kosong | IP client yang boleh menyambung, dipisah koma. Kosong = semua. Koneksi dari IP lain langsung diputus |
+| `MODBUS_SERVER_ALLOW` | kosong | Override statis: IP client yang boleh menyambung, dipisah koma. Kalau diisi, hanya IP ini yang dijawab, koneksi lain langsung diputus, dan persetujuan di halaman Sistem tidak dipakai. Kosong = pakai persetujuan admin (lihat Persetujuan client PLC) |
+
+### Persetujuan client PLC
+
+Modbus TCP tidak punya login, jadi satu-satunya kontrol adalah IP client. Dengan `MODBUS_SERVER_ALLOW` kosong, gateway hanya menjawab IP yang disetujui admin:
+
+1. PLC (atau perangkat lain) menyambung dan mengirim request. Gateway tidak menjawab dan tidak menyentuh register apa pun. Alamat IP dan unit id yang terlihat dicatat satu baris per IP di tabel `plc_clients` (paling banyak satu tulisan per IP tiap 10 detik, paling banyak 200 baris; baris pending atau ditolak yang paling lama dibuang).
+2. Halaman Sistem, kartu **Permintaan koneksi PLC**, menampilkan IP itu di **Menunggu persetujuan** dengan unit id, waktu pertama dan terakhir terlihat, dan jumlah percobaan. Admin juga dapat email saat ada IP baru (kalau SMTP aktif).
+3. Admin menekan **Setujui** (ada dialog konfirmasi) atau **Tolak**. IP yang disetujui pindah ke **Diizinkan**; IP yang ditolak masuk daftar Ditolak yang bisa dibuka lagi dan disetujui belakangan.
+4. Gateway membaca ulang daftar tiap 3 detik, jadi tanpa restart. Setelah disetujui, client yang masih mencoba langsung dilayani pada request berikutnya.
+5. **Cabut** (dengan konfirmasi) memutus client itu pada request berikutnya dan memindahkannya ke Ditolak. Semua keputusan masuk audit log (`plc_client_approve`, `plc_client_reject`, `plc_client_revoke`).
+
+Aturan lain: request dengan unit id selain `MODBUS_UNIT_ID` tetap diabaikan walau IP-nya disetujui. Status PLC online dan Client PLC di halaman Sistem hanya menghitung client yang disetujui.
+
+Batas yang jujur: ini kontrol berdasarkan IP, bukan identitas. Perangkat lain di segmen jaringan yang sama bisa memalsukan IP PLC yang sudah disetujui. Karena itu PLC tetap harus di switch atau VLAN sendiri, dan aturan firewall `harden.ps1 -PlcAddress` tetap dipasang. Persetujuan mencegah perangkat asing yang tidak sengaja atau iseng terhubung, bukan penyerang yang ada di dalam segmen PLC.
 
 ### Peta register
 
@@ -185,7 +200,7 @@ Alamat di atas alamat protokol mulai dari 0. Bila UWP IDE menampilkan alamat gay
 ### Keamanan
 
 - Modbus tidak punya autentikasi. Jangan tambahkan port ini ke jaringan yang dijangkau pengguna.
-- Taruh PLC dan PC di LAN/VLAN terpisah dari Wi-Fi pengguna. Isi `MODBUS_SERVER_HOST` dengan IP NIC ke PLC dan `MODBUS_SERVER_ALLOW` dengan IP PLC.
+- Taruh PLC dan PC di LAN/VLAN terpisah dari Wi-Fi pengguna. Isi `MODBUS_SERVER_HOST` dengan IP NIC ke PLC, lalu setujui IP PLC di halaman Sistem (atau isi `MODBUS_SERVER_ALLOW` dengan IP PLC sebagai override).
 - Firewall Windows: `.deploywindowsharden.ps1 -ModbusServerPort 502 -PlcAddress 192.168.20.5` membuat aturan inbound TCP 502 hanya dari IP PLC, profil Private. Tanpa `-PlcAddress` aturan dibatasi ke subnet lokal.
 
 ## Skenario kegagalan

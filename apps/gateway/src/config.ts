@@ -26,7 +26,7 @@ export type ModbusServerConfig = {
   /** Door state of door input N is written by the PLC at coil offset + N. */
   readonly doorOffset: number;
   readonly onlineMs: number;
-  /** Client IPs allowed to connect; empty = everyone. */
+  /** Static override: only these IPs are served; empty = admin approval decides. */
   readonly allow: readonly string[];
 };
 
