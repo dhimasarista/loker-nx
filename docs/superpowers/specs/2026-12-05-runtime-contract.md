@@ -60,7 +60,7 @@ Akun (Server Actions):
 - Halaman selain `/app/account` mengalihkan pengguna dengan `must_change_password = 1` ke `/app/account?wajib=1`.
 
 Scan:
-- `GET /scan?t={token}`: verifikasi token `kiosk_qr`, pasang cookie `loker_presence` (token `presence`, subject = kioskId, 10 menit, httpOnly, SameSite=Lax), alihkan ke `/app/dashboard`. Belum login: alihkan ke `/login?next=/app/dashboard`, cookie tetap dipasang. Token salah atau kedaluwarsa: halaman `/login` dengan pesan "QR kedaluwarsa, pindai ulang".
+- `GET /scan?t={token}`: verifikasi token `kiosk_qr`, pasang cookie `loker_presence` (token `presence`, subject = kioskId, 10 menit, httpOnly, SameSite=Lax), alihkan ke `/app/dashboard`. Belum login: alihkan ke `/login?next=/app/dashboard`, cookie tetap dipasang. Token salah atau kedaluwarsa: halaman `/login` dengan pesan "QR sudah kedaluwarsa. Pindai ulang QR di kiosk.".
 
 Kiosk (header `Authorization: Bearer {KIOSK_TOKEN}`, dibandingkan timing-safe; salah = 401):
 - `GET /api/kiosk/qr` → `{ "url": "http://.../scan?t=...", "expiresAt": "ISO", "refreshSeconds": 20 }`. TTL token 45 detik.

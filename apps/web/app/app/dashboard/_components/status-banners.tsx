@@ -46,7 +46,7 @@ export function QrExpiredNotice() {
   return (
     <Alert variant="destructive">
       <TriangleAlert />
-      <AlertTitle>QR kedaluwarsa, pindai ulang</AlertTitle>
+      <AlertTitle>QR sudah kedaluwarsa. Pindai ulang QR di kiosk.</AlertTitle>
     </Alert>
   );
 }
