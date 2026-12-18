@@ -17,11 +17,18 @@ async function changePassword(page: Page, current: string, next: string) {
   await expect(page.getByText(/^Password diganti/)).toBeVisible();
 }
 
-/** User management lives on Kelola (/app/admin) since the dashboard became the monitor. */
-async function openUsersTab(page: Page) {
+/**
+ * User management lives on Kelola (/app/admin) since the dashboard became the
+ * monitor. The table is paged and the e2e database keeps growing, so the user
+ * is found through the search box, never by scanning the first page.
+ */
+async function openUsersTab(page: Page, email: string) {
   await page.getByRole("link", { name: "Kelola" }).click();
   await expect(page).toHaveURL(/\/app\/admin/);
   await page.getByRole("tab", { name: "Pengguna" }).click();
+  await page.getByRole("searchbox", { name: "Cari pengguna" }).fill(email);
+  await expect(page).toHaveURL(/q=/);
+  await expect(page.getByRole("row")).toHaveCount(2);
 }
 
 test("user changes their own password", async ({ page }) => {
@@ -78,7 +85,7 @@ test("admin issues a temporary password that must be replaced", async ({
   const { email } = await seedUser("Sementara", "lama-12345");
 
   await loginAsAdmin(page);
-  await openUsersTab(page);
+  await openUsersTab(page, email);
   const row = page.getByRole("row").filter({ hasText: email });
   await row.getByRole("button", { name: "Reset password" }).click();
   const dialog = page.getByRole("dialog");
@@ -107,7 +114,7 @@ test("a disabled account cannot sign in until enabled again", async ({
   const { email } = await seedUser("Nonaktif", "lama-12345");
 
   await loginAsAdmin(page);
-  await openUsersTab(page);
+  await openUsersTab(page, email);
   const row = page.getByRole("row").filter({ hasText: email });
   await row.getByRole("button", { name: "Nonaktifkan" }).click();
   await page
@@ -123,7 +130,7 @@ test("a disabled account cannot sign in until enabled again", async ({
   ).toBeVisible();
 
   await loginAsAdmin(page);
-  await openUsersTab(page);
+  await openUsersTab(page, email);
   await page
     .getByRole("row")
     .filter({ hasText: email })
