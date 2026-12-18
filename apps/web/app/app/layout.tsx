@@ -1,5 +1,7 @@
+import { cookies } from "next/headers";
 import { AppSidebar, BottomNav } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
+import { RAIL_COOKIE } from "@/lib/rail";
 import { requireUser } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
@@ -10,11 +12,13 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const user = await requireUser();
+  const store = await cookies();
+  const railOpen = store.get(RAIL_COOKIE)?.value !== "closed";
   const identity = { name: user.name, email: user.email, role: user.role };
 
   return (
     <div className="flex min-h-svh bg-background">
-      <AppSidebar user={identity} />
+      <AppSidebar user={identity} initialOpen={railOpen} />
       <div className="flex min-w-0 flex-1 flex-col">
         <DashboardHeader user={identity} />
         <main className="w-full flex-1 px-4 pt-5 pb-28 sm:px-6 md:pb-10 lg:px-10 lg:pt-8">

@@ -4,6 +4,8 @@ import {
   Cpu,
   LayoutGrid,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   SlidersHorizontal,
   Sun,
   UserRound,
@@ -12,9 +14,11 @@ import {
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { Logo } from "@/components/logo";
 import { useWallMode } from "@/components/use-wall-mode";
 import type { Identity } from "@/lib/identity";
+import { RAIL_COOKIE } from "@/lib/rail";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
@@ -53,14 +57,21 @@ function isActive(pathname: string, url: string): boolean {
   return pathname === url || pathname.startsWith(`${url}/`);
 }
 
-/** Icon over label; the active item is a filled light block on the dark rail. */
+const YEAR_SECONDS = 60 * 60 * 24 * 365;
+
+/**
+ * Icon over label (collapsed rail, bottom bar) or icon beside label
+ * (expanded rail); the active item is a filled light block on the dark rail.
+ */
 function NavLink({
   item,
   active,
+  row = false,
   className,
 }: {
   item: NavItem;
   active: boolean;
+  row?: boolean;
   className?: string;
 }) {
   return (
@@ -68,7 +79,8 @@ function NavLink({
       href={item.url}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium transition-colors",
+        "flex items-center justify-center rounded-lg font-medium transition-colors",
+        row ? "gap-3 px-3 text-sm" : "flex-col gap-1 text-xs",
         RAIL_FOCUS,
         active
           ? "bg-hero-foreground text-hero"
@@ -82,7 +94,7 @@ function NavLink({
   );
 }
 
-function ThemeButton() {
+function ThemeButton({ row }: { row: boolean }) {
   const { theme, resolvedTheme, setTheme } = useTheme();
   const current = theme === "system" ? resolvedTheme : theme;
   const dark = current === "dark";
@@ -91,7 +103,10 @@ function ThemeButton() {
       type="button"
       onClick={() => setTheme(dark ? "light" : "dark")}
       className={cn(
-        "flex w-[4.5rem] flex-col items-center gap-1 rounded-lg py-2.5 text-xs font-medium text-hero-muted transition-colors hover:bg-hero-raised hover:text-hero-foreground",
+        "flex items-center rounded-lg font-medium text-hero-muted transition-colors hover:bg-hero-raised hover:text-hero-foreground",
+        row
+          ? "h-11 w-full gap-3 px-3 text-sm"
+          : "w-[4.5rem] flex-col gap-1 py-2.5 text-xs",
         RAIL_FOCUS,
       )}
     >
@@ -108,41 +123,93 @@ function ThemeButton() {
   );
 }
 
-/** Desktop navigation: a narrow dark rail on md and up. */
-export function AppSidebar({ user }: { user: Identity }) {
+/**
+ * Desktop navigation on md and up: a dark rail the user can collapse to icons
+ * (5.5rem) or expand to icons with labels (15rem). The choice is kept in a
+ * cookie so a reload does not flip it.
+ */
+export function AppSidebar({
+  user,
+  initialOpen,
+}: {
+  user: Identity;
+  initialOpen: boolean;
+}) {
   const pathname = usePathname();
   const wall = useWallMode(user.role);
+  const [open, setOpen] = useState(initialOpen);
   if (wall) return null;
 
+  function toggle() {
+    const next = !open;
+    setOpen(next);
+    document.cookie = `${RAIL_COOKIE}=${next ? "open" : "closed"}; path=/; max-age=${YEAR_SECONDS}; samesite=lax`;
+  }
+
+  const ToggleIcon = open ? PanelLeftClose : PanelLeftOpen;
   return (
-    <div className="hidden w-[5.5rem] shrink-0 border-r border-hero-border bg-hero md:block">
+    <div
+      className={cn(
+        "hidden shrink-0 border-r border-hero-border bg-hero transition-[width] duration-200 motion-reduce:transition-none md:block",
+        open ? "w-60" : "w-[5.5rem]",
+      )}
+    >
       <nav
         aria-label="Menu utama"
-        className="sticky top-0 flex h-svh flex-col items-center gap-6 py-4 text-hero-foreground"
+        className={cn(
+          "sticky top-0 flex h-svh flex-col gap-6 py-4 text-hero-foreground",
+          open ? "px-3" : "items-center",
+        )}
       >
-        <Link
-          href="/app/dashboard"
-          aria-label="Loker, ke dashboard"
+        <div
           className={cn(
-            "flex size-11 items-center justify-center rounded-lg",
-            RAIL_FOCUS,
+            "flex items-center",
+            open ? "justify-between pl-2" : "flex-col gap-3",
           )}
         >
-          <Logo variant="mark" className="text-4xl" />
-        </Link>
-        <ul className="flex flex-col gap-1.5">
+          <Link
+            href="/app/dashboard"
+            aria-label="Loker, ke dashboard"
+            className={cn(
+              "flex h-11 items-center justify-center rounded-lg",
+              open ? "px-1" : "size-11",
+              RAIL_FOCUS,
+            )}
+          >
+            <Logo
+              variant={open ? "word" : "mark"}
+              className={open ? "text-2xl" : "text-4xl"}
+            />
+          </Link>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={open}
+            aria-label={open ? "Ciutkan menu" : "Lebarkan menu"}
+            className={cn(
+              "flex size-11 items-center justify-center rounded-lg text-hero-muted transition-colors hover:bg-hero-raised hover:text-hero-foreground",
+              RAIL_FOCUS,
+            )}
+          >
+            <ToggleIcon aria-hidden className="size-5" strokeWidth={2.25} />
+          </button>
+        </div>
+        <ul className={cn("flex flex-col gap-1.5", open && "w-full")}>
           {itemsFor(user.role).map((item) => (
             <li key={item.url}>
               <NavLink
                 item={item}
                 active={isActive(pathname, item.url)}
-                className="w-[4.5rem] py-2.5"
+                row={open}
+                className={
+                  open ? "h-11 w-full justify-start" : "w-[4.5rem] py-2.5"
+                }
               />
             </li>
           ))}
         </ul>
-        <div className="mt-auto">
-          <ThemeButton />
+        <div className={cn("mt-auto", open && "w-full")}>
+          <ThemeButton row={open} />
         </div>
       </nav>
     </div>
