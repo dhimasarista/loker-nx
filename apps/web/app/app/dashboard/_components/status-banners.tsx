@@ -1,5 +1,5 @@
-import { MapPin, QrCode, TriangleAlert, WifiOff } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { MapPin, QrCode, TriangleAlert } from "lucide-react";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { formatTime } from "@/lib/labels";
 
 export function PresenceBanner({ expiresAt }: { expiresAt: string | null }) {
@@ -17,19 +17,6 @@ export function PresenceBanner({ expiresAt }: { expiresAt: string | null }) {
     <Alert>
       <QrCode />
       <AlertTitle>Pindai QR di layar kiosk untuk bisa membuka loker</AlertTitle>
-    </Alert>
-  );
-}
-
-export function PlcWarning({ online }: { online: boolean }) {
-  if (online) return null;
-  return (
-    <Alert variant="destructive">
-      <WifiOff />
-      <AlertTitle>Perangkat offline</AlertTitle>
-      <AlertDescription>
-        PLC loker tidak menjawab. Pintu belum bisa dibuka.
-      </AlertDescription>
     </Alert>
   );
 }

@@ -10,11 +10,7 @@ import { AvailableLockers } from "./_components/available-lockers";
 import { LiveUpdates } from "./_components/live-updates";
 import { MonitorView } from "./_components/monitor/monitor-view";
 import { MyLockerCard } from "./_components/my-locker-card";
-import {
-  PlcWarning,
-  PresenceBanner,
-  QrExpiredNotice,
-} from "./_components/status-banners";
+import { PresenceBanner, QrExpiredNotice } from "./_components/status-banners";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +50,6 @@ async function PersonalView({
       />
       <div className="space-y-3">
         {params.qr === "expired" ? <QrExpiredNotice /> : null}
-        <PlcWarning online={data.snapshot.plc.online} />
         <PresenceBanner expiresAt={data.presence?.expiresAt ?? null} />
       </div>
       {data.assignment ? (

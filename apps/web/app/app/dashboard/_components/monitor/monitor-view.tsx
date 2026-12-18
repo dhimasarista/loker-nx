@@ -5,7 +5,7 @@ import { KeyFigures } from "./key-figures";
 import { LockerBoard } from "./locker-board";
 import { MonitorShell } from "./monitor-shell";
 import { AttentionList, RecentActivity } from "./side-lists";
-import { SystemAlert, SystemStatus } from "./system-status";
+import { SystemStatus } from "./system-status";
 import { UsageChart } from "./usage-chart";
 
 function NoLockers() {
@@ -68,10 +68,7 @@ function WallLayout({ data }: { data: MonitorData }) {
       />
       <div className="flex min-h-0 flex-col gap-3">
         <AttentionList data={data} wall />
-        {/* The banner above already explains a down system on the wall. */}
-        {data.attention === "system" ? null : (
-          <SystemStatus system={data.system} compact />
-        )}
+        <SystemStatus system={data.system} compact />
         <RecentActivity items={data.activity} wall className="flex-1" />
       </div>
     </div>
@@ -87,7 +84,6 @@ export function MonitorView({
 }) {
   return (
     <MonitorShell wall={wall} updated={data.updated}>
-      <SystemAlert system={data.system} />
       {data.tiles.length === 0 ? (
         <NoLockers />
       ) : wall ? (
