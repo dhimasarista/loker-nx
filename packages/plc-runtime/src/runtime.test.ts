@@ -121,10 +121,18 @@ describe("startPlcRuntime", () => {
     });
     expect(t.runtime.listenAddress).toBe(`127.0.0.1:${port}`);
     expect(await accepts(port)).toBe(true);
+    await vi.waitFor(() =>
+      expect(t.log.lines.map((l) => l.message)).toContain(
+        "modbus client connected",
+      ),
+    );
     await t.runtime.stop();
     await t.runtime.stop();
     expect(await accepts(port)).toBe(false);
-    expect(t.log.lines.at(-1)?.message).toBe("PLC runtime stopped");
+    // The probe's disconnect is logged before stop() resolves, never after.
+    const messages = t.log.lines.map((l) => l.message);
+    expect(messages).toContain("modbus client disconnected");
+    expect(messages.at(-1)).toBe("PLC runtime stopped");
   });
 
   it("turns the PLC alert on only with a mailer", async () => {

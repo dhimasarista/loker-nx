@@ -65,6 +65,8 @@ class Host implements ModbusServerHost {
   private stopped = false;
   private cancelRetry: (() => void) | null = null;
   private lastFailure: string | null = null;
+  /** Settles when an accepted client's socket has closed and been logged. */
+  private readonly openClients = new Set<Promise<void>>();
 
   constructor(options: StartModbusServerOptions) {
     this.options = options;
@@ -112,6 +114,9 @@ class Host implements ModbusServerHost {
     this.server = null;
     this.up = false;
     if (server) await closeServer(server);
+    // The server's close callback runs before its destroyed sockets emit
+    // "close", so wait for them: nothing is logged after the host is closed.
+    await Promise.all([...this.openClients]);
   }
 
   private onListening(): void {
@@ -174,9 +179,14 @@ class Host implements ModbusServerHost {
         this.gateData(sock, client, this.options.access);
       }
       sock.on("data", () => driver.noteClient(client));
-      sock.once("close", () =>
-        log.info("modbus client disconnected", { client }),
-      );
+      const closed = new Promise<void>((resolve) => {
+        sock.once("close", () => {
+          log.info("modbus client disconnected", { client });
+          resolve();
+        });
+      });
+      this.openClients.add(closed);
+      void closed.then(() => this.openClients.delete(closed));
     });
   }
 
