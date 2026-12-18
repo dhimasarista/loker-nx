@@ -56,9 +56,7 @@ test("admin dashboard is the monitor, Kelola holds the tables", async ({
   await expect(page.getByRole("region", { name: "Sistem" })).toBeVisible();
   // The wall shows no holder identity. The header names the signed-in admin,
   // so only the monitor itself is checked.
-  await expect(page.getByRole("main").getByText(/@e2e\.local/)).toHaveCount(
-    0,
-  );
+  await expect(page.getByRole("main").getByText(/@e2e\.local/)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Layar penuh" }).click();
   await expect(page).toHaveURL(/\/app\/dashboard\?wall=1/);
