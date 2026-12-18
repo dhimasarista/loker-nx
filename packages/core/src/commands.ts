@@ -224,12 +224,7 @@ export function failInterruptedCommands(db: Database, now: Date): number {
     .prepare("SELECT id FROM commands WHERE status = 'sent'")
     .all() as { id: string }[];
   for (const r of rows) {
-    finishCommand(
-      db,
-      r.id,
-      { ok: false, error: "gateway restarted mid-command" },
-      now,
-    );
+    finishCommand(db, r.id, { ok: false, error: "restarted mid-command" }, now);
   }
   return rows.length;
 }

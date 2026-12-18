@@ -7,11 +7,7 @@ import {
 } from "@loker/core";
 import { SimulatedDriver, failure, type LockerDriver } from "@loker/drivers";
 import { describe, expect, it } from "vitest";
-import {
-  createGateway,
-  describeIdentity,
-  IO_REQUEST_KEEP_MS,
-} from "./gateway.js";
+import { createPlcLoop, describeIdentity, IO_REQUEST_KEEP_MS } from "./loop.js";
 import type { RawIo } from "./raw-io.js";
 import { SimulatedRawIo } from "./raw-io.js";
 import { captureLog, fakeClock, fixture } from "./test-support.js";
@@ -40,7 +36,7 @@ function setup(options: { io?: RawIo; driver?: LockerDriver | null } = {}) {
       ? new SimulatedDriver({ lockerIds: ["A01", "A02", "A03"] })
       : options.driver;
   let lockers = 3;
-  const gateway = createGateway({
+  const loop = createPlcLoop({
     db: f.db,
     getDriver: async () => driver,
     ...(options.io ? { getRawIo: async () => options.io! } : {}),
@@ -53,7 +49,7 @@ function setup(options: { io?: RawIo; driver?: LockerDriver | null } = {}) {
     ...f,
     clock,
     log,
-    gateway,
+    loop,
     setLockers: (n: number) => {
       lockers = n;
     },
@@ -78,13 +74,13 @@ function queue(
   return result.value.id;
 }
 
-describe("gateway io requests", () => {
+describe("loop io requests", () => {
   it("pulses a coil and reads an input range", async () => {
     const io = fakeIo([false, true, false, true]);
     const t = setup({ io });
     const pulse = queue(t.db, t.clock.now(), "write_coil", 9);
     const read = queue(t.db, t.clock.now(), "read_inputs", 1, 3);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(io.coils).toEqual([9]);
     expect(getIoRequest(t.db, pulse, t.clock.now())?.status).toBe("done");
     expect(getIoRequest(t.db, read, t.clock.now())).toMatchObject({
@@ -100,7 +96,7 @@ describe("gateway io requests", () => {
     const io = fakeIo([true]);
     const t = setup({ io, driver: null });
     const read = queue(t.db, t.clock.now(), "read_inputs", 0, 1);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(getIoRequest(t.db, read, t.clock.now())?.values).toEqual([true]);
   });
 
@@ -113,7 +109,7 @@ describe("gateway io requests", () => {
     };
     const t = setup({ io });
     const pulse = queue(t.db, t.clock.now(), "write_coil", 999);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(getIoRequest(t.db, pulse, t.clock.now())).toMatchObject({
       status: "failed",
       error: "Modbus exception 2: illegal data address",
@@ -123,7 +119,7 @@ describe("gateway io requests", () => {
   it("leaves requests pending without a raw io source", async () => {
     const t = setup();
     const pulse = queue(t.db, t.clock.now(), "write_coil", 1);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(getIoRequest(t.db, pulse, t.clock.now())?.status).toBe("pending");
   });
 
@@ -131,14 +127,14 @@ describe("gateway io requests", () => {
     const io = fakeIo();
     const t = setup({ io });
     const old = queue(t.db, t.clock.now(), "write_coil", 1);
-    await t.gateway.tick();
+    await t.loop.tick();
     t.clock.advance(IO_REQUEST_KEEP_MS + 1);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(getIoRequest(t.db, old, t.clock.now())).toBeNull();
   });
 });
 
-describe("gateway info", () => {
+describe("loop info", () => {
   it("writes identity on start and the last PLC error on a flip", async () => {
     let online = true;
     const driver: LockerDriver = {
@@ -149,8 +145,8 @@ describe("gateway info", () => {
           : failure("offline", "connect ETIMEDOUT"),
     };
     const t = setup({ driver });
-    await t.gateway.start();
-    await t.gateway.stop();
+    await t.loop.start();
+    await t.loop.stop();
     expect(getGatewayInfo(t.db)).toMatchObject({
       driver: "modbus",
       endpoint: "tcp 10.0.0.5:502",
@@ -161,22 +157,22 @@ describe("gateway info", () => {
     });
     online = false;
     t.clock.advance(1000);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(getGatewayInfo(t.db)).toMatchObject({
       lastError: "offline: connect ETIMEDOUT",
       lastErrorAt: t.clock.now().toISOString(),
     });
     online = true;
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(getGatewayInfo(t.db)?.lastError).toBe("offline: connect ETIMEDOUT");
   });
 
   it("rewrites info when the locker map size changes", async () => {
     const t = setup();
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(getGatewayInfo(t.db)?.lockersLoaded).toBe(3);
     t.setLockers(5);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(getGatewayInfo(t.db)?.lockersLoaded).toBe(5);
   });
 });
@@ -267,7 +263,7 @@ describe("onPlcState", () => {
     const f = fixture(clock.now());
     let online = true;
     const seen: [boolean, string | null][] = [];
-    const gateway = createGateway({
+    const loop = createPlcLoop({
       db: f.db,
       getDriver: async () => ({
         unlock: async () => ({ ok: true }),
@@ -280,9 +276,9 @@ describe("onPlcState", () => {
       now: clock.now,
       log: captureLog(),
     });
-    await gateway.tick();
+    await loop.tick();
     online = false;
-    await gateway.tick();
+    await loop.tick();
     expect(seen).toEqual([
       [true, null],
       [false, "offline: timeout"],

@@ -42,7 +42,7 @@ export type ModbusServerHost = {
 /**
  * Listens as a Modbus TCP server for the PLC client and answers from the
  * driver's register view. Resolves after the first attempt, listening or
- * not, so a bind error is already in the driver (and in the gateway's last
+ * not, so a bind error is already in the driver (and in the runtime's last
  * error) when the loop starts. A failed bind is logged and retried; it never
  * throws or exits.
  */

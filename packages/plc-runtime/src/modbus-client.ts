@@ -42,7 +42,7 @@ export type ModbusSerialClientOptions = {
  * first use, and after any failed request drops the connection and
  * reconnects on a later call, waiting 1 s, 2 s, ... up to 10 s between failed
  * attempts. Unplugging and replugging the PLC therefore recovers without a
- * gateway restart. Every call settles within the configured timeout.
+ * restart. Every call settles within the configured timeout.
  */
 export class ModbusSerialClient implements ModbusClient {
   private readonly config: ModbusConfig;

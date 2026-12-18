@@ -13,7 +13,7 @@ import {
   type UnlockResult,
 } from "@loker/drivers";
 import { describe, expect, it } from "vitest";
-import { createGateway } from "./gateway.js";
+import { createPlcLoop } from "./loop.js";
 import {
   T0,
   captureLog,
@@ -28,13 +28,13 @@ function setup(driver: LockerDriver | null = sim()) {
   const clock = fakeClock();
   const f = fixture(clock.now());
   const log = captureLog();
-  const gateway = createGateway({
+  const loop = createPlcLoop({
     db: f.db,
     getDriver: async () => driver,
     now: clock.now,
     log,
   });
-  return { ...f, clock, log, gateway, driver };
+  return { ...f, clock, log, loop, driver };
 }
 
 function sim(): SimulatedDriver {
@@ -67,21 +67,21 @@ function ioErrorDriver(doorAfter: "open" | "closed"): LockerDriver {
   };
 }
 
-describe("gateway tick", () => {
+describe("loop tick", () => {
   it("runs pending -> sent -> done and records door_open", async () => {
     const t = setup();
     const id = requestA01(t, t.clock.now());
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(command(t.db, id).status).toBe("done");
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(door(t.db, "A01")).toBe("open");
     expect(eventKinds(t.db)).toContain("door_open");
   });
 
   it("writes a heartbeat every tick", async () => {
     const t = setup();
-    await t.gateway.tick();
-    await t.gateway.tick();
+    await t.loop.tick();
+    await t.loop.tick();
     const status = getGatewayStatus(t.db, t.clock.now());
     expect(status).toMatchObject({ online: true, plcOnline: true });
   });
@@ -96,7 +96,7 @@ describe("gateway tick", () => {
     const t = setup(driver);
     const id = requestA01(t, t.clock.now());
     t.clock.advance(COMMAND_TTL_MS + 1);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(command(t.db, id).status).toBe("expired");
     expect(unlocked).toEqual([]);
   });
@@ -104,14 +104,14 @@ describe("gateway tick", () => {
   it("closes an io_error as done when the door turns out open", async () => {
     const t = setup(ioErrorDriver("open"));
     const id = requestA01(t, t.clock.now());
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(command(t.db, id).status).toBe("done");
   });
 
   it("closes an io_error as failed when the door stayed shut", async () => {
     const t = setup(ioErrorDriver("closed"));
     const id = requestA01(t, t.clock.now());
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(command(t.db, id)).toMatchObject({
       status: "failed",
       error: "io_error",
@@ -123,7 +123,7 @@ describe("gateway tick", () => {
     driver.setStuck("A01", true);
     const t = setup(driver);
     const id = requestA01(t, t.clock.now());
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(command(t.db, id)).toMatchObject({
       status: "failed",
       error: "door_stuck",
@@ -137,31 +137,31 @@ describe("gateway tick", () => {
     };
     const t = setup(driver);
     const id = requestA01(t, t.clock.now());
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(command(t.db, id)).toMatchObject({
       status: "failed",
-      error: "gateway_error",
+      error: "runtime_error",
     });
   });
 
   it("marks the PLC offline once and re-emits door states on recovery", async () => {
     const driver = sim();
     const t = setup(driver);
-    await t.gateway.tick();
+    await t.loop.tick();
     const before = eventKinds(t.db).length;
 
     driver.setOffline(true);
-    await t.gateway.tick();
-    await t.gateway.tick();
-    await t.gateway.tick();
+    await t.loop.tick();
+    await t.loop.tick();
+    await t.loop.tick();
     const offline = eventKinds(t.db).slice(before);
     expect(offline).toEqual(["plc_offline"]);
     expect(door(t.db, "A01")).toBe("unknown");
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(getGatewayStatus(t.db, t.clock.now()).plcOnline).toBe(false);
 
     driver.setOffline(false);
-    await t.gateway.tick();
+    await t.loop.tick();
     const recovered = eventKinds(t.db).slice(before + 1);
     expect(recovered).toEqual(["door_closed", "door_closed", "door_closed"]);
     expect(t.log.lines.map((l) => l.message)).toContain("PLC offline");
@@ -169,7 +169,7 @@ describe("gateway tick", () => {
 
   it("only heartbeats when there is no driver (no lockers)", async () => {
     const t = setup(null);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(getGatewayStatus(t.db, t.clock.now())).toMatchObject({
       online: true,
       plcOnline: false,
@@ -180,7 +180,7 @@ describe("gateway tick", () => {
   it("survives a failing tick", async () => {
     const t = setup();
     let calls = 0;
-    const gateway = createGateway({
+    const loop = createPlcLoop({
       db: t.db,
       getDriver: async () => {
         calls++;
@@ -190,8 +190,8 @@ describe("gateway tick", () => {
       now: t.clock.now,
       log: t.log,
     });
-    await gateway.tick();
-    await gateway.tick();
+    await loop.tick();
+    await loop.tick();
     expect(t.log.lines).toContainEqual({
       level: "error",
       message: "tick failed",
@@ -214,12 +214,12 @@ describe("gateway tick", () => {
       },
     };
     const t = setup(slow);
-    await Promise.all([t.gateway.tick(), t.gateway.tick(), t.gateway.tick()]);
+    await Promise.all([t.loop.tick(), t.loop.tick(), t.loop.tick()]);
     expect(maxActive).toBe(1);
   });
 });
 
-describe("gateway start/stop", () => {
+describe("loop start/stop", () => {
   it("fails interrupted 'sent' commands and reconciles doors on start", async () => {
     const driver = sim();
     await driver.unlock("A02");
@@ -227,20 +227,20 @@ describe("gateway start/stop", () => {
     const id = requestA01(t, t.clock.now());
     expect(markCommandSent(t.db, id, t.clock.now())).toBe(true);
 
-    const gateway = createGateway({
+    const loop = createPlcLoop({
       db: t.db,
       getDriver: async () => driver,
       now: t.clock.now,
       log: t.log,
       schedule: () => () => undefined,
     });
-    await gateway.start();
+    await loop.start();
     expect(command(t.db, id)).toMatchObject({
       status: "failed",
-      error: "gateway restarted mid-command",
+      error: "restarted mid-command",
     });
     expect(door(t.db, "A02")).toBe("open");
-    await gateway.stop();
+    await loop.stop();
   });
 
   it("chains ticks without overlap until stopped", async () => {
@@ -260,17 +260,17 @@ describe("gateway start/stop", () => {
       },
     };
     const t = setup(slow);
-    const gateway = createGateway({
+    const loop = createPlcLoop({
       db: t.db,
       getDriver: async () => slow,
       now: t.clock.now,
       log: t.log,
       pollMs: 1,
     });
-    await gateway.start();
-    await gateway.start();
+    await loop.start();
+    await loop.start();
     await new Promise((r) => setTimeout(r, 120));
-    await gateway.stop();
+    await loop.stop();
     const afterStop = reads;
     await new Promise((r) => setTimeout(r, 40));
     expect(maxActive).toBe(1);
@@ -280,7 +280,7 @@ describe("gateway start/stop", () => {
 
   it("logs and continues when the start-up reconcile fails", async () => {
     const t = setup();
-    const gateway = createGateway({
+    const loop = createPlcLoop({
       db: t.db,
       getDriver: async () => {
         throw new Error("no driver");
@@ -289,8 +289,8 @@ describe("gateway start/stop", () => {
       log: t.log,
       schedule: () => () => undefined,
     });
-    await gateway.start();
-    await gateway.stop();
+    await loop.start();
+    await loop.stop();
     const errors = t.log.lines.filter((l) => l.level === "error");
     expect(errors.map((l) => l.message)).toEqual([
       "start-up reconcile failed",
@@ -300,7 +300,7 @@ describe("gateway start/stop", () => {
   });
 });
 
-describe("gateway indicators", () => {
+describe("loop indicators", () => {
   it("refreshes indicators every tick and logs one warning per failure streak", async () => {
     const clock = fakeClock();
     const f = fixture(clock.now());
@@ -308,7 +308,7 @@ describe("gateway indicators", () => {
     const driver = sim();
     let calls = 0;
     let failing = true;
-    const gateway = createGateway({
+    const loop = createPlcLoop({
       db: f.db,
       getDriver: async () => driver,
       now: clock.now,
@@ -320,15 +320,15 @@ describe("gateway indicators", () => {
     });
     const warnings = () =>
       log.lines.filter((l) => l.message.includes("indicators")).length;
-    await gateway.tick();
-    await gateway.tick();
+    await loop.tick();
+    await loop.tick();
     expect(calls).toBe(2);
     expect(warnings()).toBe(1);
     expect(getGatewayStatus(f.db, clock.now()).plcOnline).toBe(true);
     failing = false;
-    await gateway.tick();
+    await loop.tick();
     failing = true;
-    await gateway.tick();
+    await loop.tick();
     expect(warnings()).toBe(2);
   });
 });

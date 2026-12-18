@@ -197,28 +197,6 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.0))
 
-  apps/gateway:
-    dependencies:
-      '@loker/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@loker/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@loker/drivers':
-        specifier: workspace:*
-        version: link:../../packages/drivers
-      '@loker/mailer':
-        specifier: workspace:*
-        version: link:../../packages/mailer
-      modbus-serial:
-        specifier: ^8.0.25
-        version: 8.0.25(supports-color@7.2.0)
-    devDependencies:
-      '@types/node':
-        specifier: ^26.6.11
-        version: 26.6.11
-
   apps/web:
     dependencies:
       '@loker/contracts':
@@ -321,9 +299,6 @@ importers:
       '@loker/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@loker/gateway':
-        specifier: workspace:*
-        version: link:../gateway
       '@loker/web':
         specifier: workspace:*
         version: link:../web
@@ -371,6 +346,28 @@ importers:
       '@types/nodemailer':
         specifier: ^8.0.2
         version: 8.0.2
+
+  packages/plc-runtime:
+    dependencies:
+      '@loker/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@loker/core':
+        specifier: workspace:*
+        version: link:../core
+      '@loker/drivers':
+        specifier: workspace:*
+        version: link:../drivers
+      '@loker/mailer':
+        specifier: workspace:*
+        version: link:../mailer
+      modbus-serial:
+        specifier: ^8.0.25
+        version: 8.0.25(supports-color@7.2.0)
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
 
   packages/signed-token:
     devDependencies:

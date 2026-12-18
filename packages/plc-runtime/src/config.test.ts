@@ -1,12 +1,12 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ConfigError, loadConfig } from "./config.js";
+import { ConfigError, loadPlcConfig } from "./config.js";
 
-const cwd = path.resolve("/srv/loker/apps/gateway");
+const cwd = path.resolve("/srv/loker/apps/web");
 
-describe("loadConfig", () => {
+describe("loadPlcConfig", () => {
   it("applies the contract defaults", () => {
-    const config = loadConfig({}, cwd);
+    const config = loadPlcConfig({}, cwd);
     const dbPath = path.resolve(cwd, "../../data/loker.db");
     expect(config).toEqual({
       dbPath,
@@ -33,33 +33,20 @@ describe("loadConfig", () => {
       },
       backupDir: path.join(path.dirname(dbPath), "backups"),
       backupKeep: 14,
-      mail: null,
       alertAfterMs: 60_000,
     });
   });
 
-  it("reads SMTP settings and the alert delay", () => {
-    const config = loadConfig(
-      { SMTP_HOST: "localhost", SMTP_PORT: "2525", ALERT_AFTER_MS: "0" },
+  it("reads the alert delay and ignores SMTP settings (the web owns mail)", () => {
+    const config = loadPlcConfig(
+      { SMTP_HOST: "localhost", SMTP_PORT: "0", ALERT_AFTER_MS: "0" },
       cwd,
     );
-    expect(config.mail).toMatchObject({ host: "localhost", port: 2525 });
     expect(config.alertAfterMs).toBe(0);
   });
 
-  it("reports SMTP problems with the other issues", () => {
-    expect(() =>
-      loadConfig({ SMTP_HOST: "x", SMTP_PORT: "0", POLL_MS: "1" }, cwd),
-    ).toThrow(ConfigError);
-    try {
-      loadConfig({ SMTP_HOST: "x", SMTP_PORT: "0", POLL_MS: "1" }, cwd);
-    } catch (error) {
-      expect((error as ConfigError).issues).toHaveLength(2);
-    }
-  });
-
   it("reads every variable", () => {
-    const config = loadConfig(
+    const config = loadPlcConfig(
       {
         LOKER_DB_PATH: "db/x.db",
         DRIVER: "MODBUS",
@@ -102,7 +89,6 @@ describe("loadConfig", () => {
       },
       backupDir: path.resolve(cwd, "bk"),
       backupKeep: 3,
-      mail: null,
       alertAfterMs: 60_000,
     });
   });
@@ -110,7 +96,7 @@ describe("loadConfig", () => {
   it("collects every problem in one error", () => {
     let caught: unknown;
     try {
-      loadConfig(
+      loadPlcConfig(
         {
           DRIVER: "plc",
           POLL_MS: "10",
@@ -132,13 +118,13 @@ describe("loadConfig", () => {
   });
 
   it("requires the address of the chosen Modbus transport", () => {
-    expect(() => loadConfig({ DRIVER: "modbus" }, cwd)).toThrow(
+    expect(() => loadPlcConfig({ DRIVER: "modbus" }, cwd)).toThrow(
       /MODBUS_HOST is required/,
     );
     expect(() =>
-      loadConfig({ DRIVER: "modbus", MODBUS_TRANSPORT: "rtu" }, cwd),
+      loadPlcConfig({ DRIVER: "modbus", MODBUS_TRANSPORT: "rtu" }, cwd),
     ).toThrow(/MODBUS_SERIAL_PATH is required/);
-    const config = loadConfig(
+    const config = loadPlcConfig(
       { DRIVER: "modbus", MODBUS_HOST: "10.0.0.5" },
       cwd,
     );
@@ -146,7 +132,7 @@ describe("loadConfig", () => {
   });
 
   it("reads the Modbus server settings", () => {
-    const config = loadConfig(
+    const config = loadPlcConfig(
       {
         DRIVER: "modbus-server",
         MODBUS_SERVER_HOST: "192.168.20.1",
@@ -175,13 +161,14 @@ describe("loadConfig", () => {
 
   it("turns the LED coils off with offset 0 and checks the LED settings", () => {
     expect(
-      loadConfig({ MODBUS_SERVER_LED_OFFSET: "0" }, cwd).modbusServer.ledOffset,
+      loadPlcConfig({ MODBUS_SERVER_LED_OFFSET: "0" }, cwd).modbusServer
+        .ledOffset,
     ).toBeNull();
     expect(() =>
-      loadConfig({ MODBUS_SERVER_DOOR_OFFSET: "2000" }, cwd),
+      loadPlcConfig({ MODBUS_SERVER_DOOR_OFFSET: "2000" }, cwd),
     ).toThrow(/MODBUS_SERVER_LED_OFFSET must differ/);
     expect(
-      loadConfig(
+      loadPlcConfig(
         { MODBUS_SERVER_DOOR_OFFSET: "0", MODBUS_SERVER_LED_OFFSET: "0" },
         cwd,
       ).modbusServer,
@@ -190,29 +177,29 @@ describe("loadConfig", () => {
 
   it("reads MODBUS_SERVER_UNIT_ANY as a boolean", () => {
     expect(
-      loadConfig({ MODBUS_SERVER_UNIT_ANY: "1" }, cwd).modbusServer.unitAny,
+      loadPlcConfig({ MODBUS_SERVER_UNIT_ANY: "1" }, cwd).modbusServer.unitAny,
     ).toBe(true);
     expect(
-      loadConfig({ MODBUS_SERVER_UNIT_ANY: "no" }, cwd).modbusServer.unitAny,
+      loadPlcConfig({ MODBUS_SERVER_UNIT_ANY: "no" }, cwd).modbusServer.unitAny,
     ).toBe(false);
-    expect(() => loadConfig({ MODBUS_SERVER_UNIT_ANY: "sure" }, cwd)).toThrow(
-      /MODBUS_SERVER_UNIT_ANY must be true or false, got "sure"/,
-    );
+    expect(() =>
+      loadPlcConfig({ MODBUS_SERVER_UNIT_ANY: "sure" }, cwd),
+    ).toThrow(/MODBUS_SERVER_UNIT_ANY must be true or false, got "sure"/);
   });
 
   it("needs no MODBUS_HOST in server mode and rejects bad allow entries", () => {
-    expect(loadConfig({ DRIVER: "modbus-server" }, cwd).driver).toBe(
+    expect(loadPlcConfig({ DRIVER: "modbus-server" }, cwd).driver).toBe(
       "modbus-server",
     );
     expect(() =>
-      loadConfig(
+      loadPlcConfig(
         { DRIVER: "modbus-server", MODBUS_SERVER_ALLOW: "10.0.0.1,plc.local" },
         cwd,
       ),
     ).toThrow(
       /MODBUS_SERVER_ALLOW entries must be IP addresses, got "plc.local"/,
     );
-    expect(() => loadConfig({ MODBUS_SERVER_ONLINE_MS: "0" }, cwd)).toThrow(
+    expect(() => loadPlcConfig({ MODBUS_SERVER_ONLINE_MS: "0" }, cwd)).toThrow(
       /MODBUS_SERVER_ONLINE_MS/,
     );
   });

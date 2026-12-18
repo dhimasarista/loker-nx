@@ -19,22 +19,19 @@ import {
 } from "@loker/core";
 import type { LockerDriver } from "@loker/drivers";
 import { describeError, type Logger } from "./logger.js";
-import type { GatewayConfig, ModbusServerConfig } from "./config.js";
+import type { PlcConfig, ModbusServerConfig } from "./config.js";
 import type { RawIo } from "./raw-io.js";
 import { realScheduler, type Scheduler } from "./scheduler.js";
 
-/** What the gateway reports about itself; the rest of GatewayInfo it tracks. */
-export type GatewayIdentity = Pick<
-  GatewayInfo,
-  "driver" | "endpoint" | "unitId"
->;
+/** What the loop reports about itself; the rest of GatewayInfo it tracks. */
+export type PlcIdentity = Pick<GatewayInfo, "driver" | "endpoint" | "unitId">;
 
-/** Human-readable connection summary from the gateway config. */
+/** Human-readable connection summary from the loop config. */
 export function describeIdentity(
-  config: Pick<GatewayConfig, "driver" | "modbus"> & {
+  config: Pick<PlcConfig, "driver" | "modbus"> & {
     readonly modbusServer?: Pick<ModbusServerConfig, "host" | "port">;
   },
-): GatewayIdentity {
+): PlcIdentity {
   if (config.driver === "simulated") {
     return { driver: "simulated", endpoint: "simulator", unitId: null };
   }
@@ -55,7 +52,7 @@ export function describeIdentity(
 export const IO_REQUEST_KEEP_MS = 10 * 60 * 1000;
 const PRUNE_EVERY_MS = 60_000;
 
-export type GatewayOptions = {
+export type PlcLoopOptions = {
   readonly db: Database;
   readonly getDriver: () => Promise<LockerDriver | null>;
   readonly now: () => Date;
@@ -64,7 +61,7 @@ export type GatewayOptions = {
   readonly schedule?: Scheduler;
   /** Serves the admin Sistem page's raw coil and input requests. */
   readonly getRawIo?: () => Promise<RawIo>;
-  readonly identity?: GatewayIdentity;
+  readonly identity?: PlcIdentity;
   readonly lockersLoaded?: () => number;
   /**
    * Run at the start of every tick, e.g. to show which lockers are in use
@@ -80,7 +77,7 @@ export type GatewayOptions = {
   ) => Promise<void>;
 };
 
-export type Gateway = {
+export type PlcLoop = {
   /** One poll. A call while a tick runs joins that tick instead of overlapping. */
   tick(): Promise<void>;
   start(): Promise<void>;
@@ -92,8 +89,8 @@ export type Gateway = {
   drain(): Promise<void>;
 };
 
-/** Implements the loop in the runtime contract (2026-12-05), section Gateway. */
-export function createGateway(options: GatewayOptions): Gateway {
+/** Implements the loop in the runtime contract (2026-12-05), section PLC runtime. */
+export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
   const { db, getDriver, now, log } = options;
   const pollMs = options.pollMs ?? 200;
   const schedule = options.schedule ?? realScheduler;
@@ -197,7 +194,7 @@ export function createGateway(options: GatewayOptions): Gateway {
         command: command.id,
         error: describeError(error),
       });
-      outcome = { ok: false, error: "gateway_error" };
+      outcome = { ok: false, error: "runtime_error" };
     }
     finishCommand(db, command.id, outcome, now());
     log.info("command finished", {
@@ -334,7 +331,7 @@ export function createGateway(options: GatewayOptions): Gateway {
       running = true;
       await reconcile();
       writeInfo();
-      log.info("gateway loop started", { pollMs });
+      log.info("PLC loop started", { pollMs });
       await loop();
     },
     async stop() {
@@ -342,7 +339,7 @@ export function createGateway(options: GatewayOptions): Gateway {
       cancelTimer?.();
       cancelTimer = null;
       await inFlight;
-      log.info("gateway loop stopped");
+      log.info("PLC loop stopped");
     },
     async drain() {
       await Promise.all([...waiting]);

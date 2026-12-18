@@ -1,10 +1,5 @@
 import { isIP } from "node:net";
 import path from "node:path";
-import {
-  MailConfigError,
-  readMailConfig,
-  type MailConfig,
-} from "@loker/mailer";
 
 export type DriverKind = "simulated" | "modbus" | "modbus-server";
 export type ModbusTransport = "tcp" | "rtu";
@@ -37,7 +32,7 @@ export type ModbusServerConfig = {
   readonly allow: readonly string[];
 };
 
-export type GatewayConfig = {
+export type PlcConfig = {
   readonly dbPath: string;
   readonly driver: DriverKind;
   readonly pollMs: number;
@@ -46,8 +41,7 @@ export type GatewayConfig = {
   readonly modbusServer: ModbusServerConfig;
   readonly backupDir: string;
   readonly backupKeep: number;
-  /** null when SMTP_HOST is unset: no alert emails. */
-  readonly mail: MailConfig | null;
+  /** PLC offline this long = one email to every admin (needs SMTP_HOST). */
   readonly alertAfterMs: number;
 };
 
@@ -55,7 +49,7 @@ export const MIN_POLL_MS = 50;
 
 export class ConfigError extends Error {
   constructor(readonly issues: readonly string[]) {
-    super(`invalid gateway configuration:\n- ${issues.join("\n- ")}`);
+    super(`invalid PLC configuration:\n- ${issues.join("\n- ")}`);
     this.name = "ConfigError";
   }
 }
@@ -63,13 +57,14 @@ export class ConfigError extends Error {
 type Env = Readonly<Record<string, string | undefined>>;
 
 /**
- * Reads the gateway variables from the runtime contract. Collects every
- * problem before failing so one restart fixes all of them.
+ * Reads the PLC variables of the runtime contract from the web's
+ * environment. Collects every problem before failing so one restart fixes
+ * all of them. Relative paths resolve against `cwd` (apps/web).
  */
-export function loadConfig(
+export function loadPlcConfig(
   env: Env = process.env,
   cwd: string = process.cwd(),
-): GatewayConfig {
+): PlcConfig {
   const issues: string[] = [];
   const read = new EnvReader(env, issues);
 
@@ -108,13 +103,6 @@ export function loadConfig(
     : path.join(path.dirname(dbPath), "backups");
   const backupKeep = read.int("BACKUP_KEEP", 14, 1, 3650);
   const alertAfterMs = read.int("ALERT_AFTER_MS", 60_000, 0, 86_400_000);
-  let mail: MailConfig | null = null;
-  try {
-    mail = readMailConfig(env);
-  } catch (error) {
-    if (!(error instanceof MailConfigError)) throw error;
-    issues.push(...error.issues);
-  }
 
   if (issues.length > 0) throw new ConfigError(issues);
   return {
@@ -126,7 +114,6 @@ export function loadConfig(
     modbusServer,
     backupDir,
     backupKeep,
-    mail,
     alertAfterMs,
   };
 }

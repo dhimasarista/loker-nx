@@ -133,7 +133,7 @@ describe("gateway command lifecycle", () => {
     expect(failInterruptedCommands(db, at(2))).toBe(1);
     expect(getCommand(db, r.value.commandId)).toMatchObject({
       status: "failed",
-      error: "gateway restarted mid-command",
+      error: "restarted mid-command",
     });
   });
 });

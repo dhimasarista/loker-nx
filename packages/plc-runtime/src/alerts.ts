@@ -22,7 +22,7 @@ export type PlcAlerter = {
 /**
  * Emails every admin once when the PLC has been offline for afterMs, and
  * once more when it comes back. Mail failures are logged, never thrown: an
- * SMTP outage must not stop the gateway loop.
+ * SMTP outage must not stop the PLC loop.
  */
 export function createPlcAlerter(options: PlcAlerterOptions): PlcAlerter {
   const { db, mailer, now, log, endpoint } = options;

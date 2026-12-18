@@ -1,7 +1,7 @@
 import { DEFAULT_DOOR_OFFSET, ModbusServerDriver } from "@loker/drivers";
 import { describe, expect, it } from "vitest";
 import { readLockerMap } from "./drivers.js";
-import { createGateway } from "./gateway.js";
+import { createPlcLoop } from "./loop.js";
 import {
   captureLog,
   command,
@@ -10,7 +10,7 @@ import {
   requestA01,
 } from "./test-support.js";
 
-/** Gateway + Modbus server driver on one hand-moved clock. */
+/** Loop + Modbus server driver on one hand-moved clock. */
 function setup() {
   const clock = fakeClock();
   const f = fixture(clock.now());
@@ -36,7 +36,7 @@ function setup() {
     }
   };
   const log = captureLog();
-  const gateway = createGateway({
+  const loop = createPlcLoop({
     db: f.db,
     getDriver: async () => driver,
     now: clock.now,
@@ -44,26 +44,26 @@ function setup() {
   });
   /** The PLC client polling the unlock coil of A01. */
   const plcReadsCoil0 = () => driver.vector.getCoil(0, 1);
-  return { ...f, clock, advance, driver, gateway, log, plcReadsCoil0 };
+  return { ...f, clock, advance, driver, loop, log, plcReadsCoil0 };
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-describe("gateway with a driver that waits for the PLC ack", () => {
+describe("loop with a driver that waits for the PLC ack", () => {
   it("keeps polling while the unlock waits, then closes it on the ack", async () => {
     const t = setup();
     t.plcReadsCoil0();
     const id = requestA01(t, t.clock.now());
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(command(t.db, id).status).toBe("sent");
     expect(t.plcReadsCoil0()).toBe(true);
 
     t.driver.vector.setCoil(DEFAULT_DOOR_OFFSET, true, 1);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(command(t.db, id).status).toBe("sent");
 
     t.driver.vector.setCoil(0, false, 1);
-    await t.gateway.drain();
+    await t.loop.drain();
     expect(command(t.db, id).status).toBe("done");
     expect(t.plcReadsCoil0()).toBe(false);
   });
@@ -72,11 +72,11 @@ describe("gateway with a driver that waits for the PLC ack", () => {
     const t = setup();
     t.plcReadsCoil0();
     const id = requestA01(t, t.clock.now());
-    await t.gateway.tick();
+    await t.loop.tick();
     t.advance(14_000);
     t.plcReadsCoil0();
     t.advance(1_000);
-    await t.gateway.drain();
+    await t.loop.drain();
     expect(command(t.db, id)).toMatchObject({
       status: "failed",
       error: "io_error",
@@ -88,11 +88,11 @@ describe("gateway with a driver that waits for the PLC ack", () => {
     const t = setup();
     t.plcReadsCoil0();
     const id = requestA01(t, t.clock.now());
-    await t.gateway.tick();
+    await t.loop.tick();
     t.advance(14_000);
     t.driver.vector.setCoil(DEFAULT_DOOR_OFFSET, true, 1);
     t.advance(1_000);
-    await t.gateway.drain();
+    await t.loop.drain();
     expect(command(t.db, id).status).toBe("done");
   });
 
@@ -100,10 +100,10 @@ describe("gateway with a driver that waits for the PLC ack", () => {
     const t = setup();
     t.plcReadsCoil0();
     const id = requestA01(t, t.clock.now());
-    await t.gateway.tick();
+    await t.loop.tick();
     await flush();
     t.driver.close();
-    await t.gateway.drain();
+    await t.loop.drain();
     expect(command(t.db, id)).toMatchObject({
       status: "failed",
       error: "offline",

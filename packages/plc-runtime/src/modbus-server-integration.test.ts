@@ -15,7 +15,7 @@ import ModbusSerial from "modbus-serial";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ModbusServerConfig } from "./config.js";
 import { createDriverManager, readLockerMap } from "./drivers.js";
-import { createGateway } from "./gateway.js";
+import { createPlcLoop } from "./loop.js";
 import { createPlcAccess, type PlcAccess } from "./plc-access.js";
 import { startModbusServer, type ModbusServerHost } from "./modbus-server.js";
 import { captureLog, command, fixture, requestA01 } from "./test-support.js";
@@ -101,22 +101,22 @@ async function serve(
   return { host, port, log };
 }
 
-/** Real gateway loop + server driver on the real clock and an in-memory db. */
-function gatewayFixture() {
+/** Real PLC loop + server driver on the real clock and an in-memory db. */
+function loopFixture() {
   const now = () => new Date();
   const f = fixture(now());
   const driver = new ModbusServerDriver({
     lockers: readLockerMap(f.db, now()),
     onlineMs: 300,
   });
-  const gateway = createGateway({
+  const loop = createPlcLoop({
     db: f.db,
     getDriver: async () => driver,
     now,
     log: captureLog(),
   });
   cleanups.push(() => driver.close());
-  return { ...f, driver, gateway, now };
+  return { ...f, driver, loop, now };
 }
 
 function doorOf(db: ReturnType<typeof fixture>["db"], id: string) {
@@ -125,7 +125,7 @@ function doorOf(db: ReturnType<typeof fixture>["db"], id: string) {
 
 describe("Modbus server mode over real TCP", () => {
   it("runs the unlock handshake: coil to 1, PLC writes 0, command done", async () => {
-    const t = gatewayFixture();
+    const t = loopFixture();
     const { port } = await serve(t.driver);
     const plc = await plcClient(port);
     expect((await plc.readCoils(0, 3)).data.slice(0, 3)).toEqual([
@@ -135,40 +135,40 @@ describe("Modbus server mode over real TCP", () => {
     ]);
 
     const id = requestA01(t, t.now());
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(command(t.db, id).status).toBe("sent");
     expect((await plc.readCoils(0, 1)).data[0]).toBe(true);
 
     await plc.writeCoil(0, false);
-    await t.gateway.drain();
+    await t.loop.drain();
     expect(command(t.db, id).status).toBe("done");
     expect((await plc.readCoils(0, 1)).data[0]).toBe(false);
     expect(t.driver.lastClient()).toBe("127.0.0.1");
   });
 
   it("acks with FC15 too", async () => {
-    const t = gatewayFixture();
+    const t = loopFixture();
     const { port } = await serve(t.driver);
     const plc = await plcClient(port);
     await plc.readCoils(0, 1);
     const id = requestA01(t, t.now());
-    await t.gateway.tick();
+    await t.loop.tick();
     await plc.writeCoils(0, [false]);
-    await t.gateway.drain();
+    await t.loop.drain();
     expect(command(t.db, id).status).toBe("done");
   });
 
   it("takes door state from coil 1000 + door input (FC05 and FC15)", async () => {
-    const t = gatewayFixture();
+    const t = loopFixture();
     const { port } = await serve(t.driver);
     const plc = await plcClient(port);
     await plc.writeCoil(1000, true);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(doorOf(t.db, "A01")).toBe("open");
     expect(doorOf(t.db, "A02")).toBe("unknown");
 
     await plc.writeCoils(1000, [false, true, false]);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(doorOf(t.db, "A01")).toBe("closed");
     expect(doorOf(t.db, "A02")).toBe("open");
     expect((await plc.readDiscreteInputs(1000, 2)).data.slice(0, 2)).toEqual([
@@ -180,7 +180,7 @@ describe("Modbus server mode over real TCP", () => {
   });
 
   it("clears the coil itself when the PLC never acknowledges", async () => {
-    const t = gatewayFixture();
+    const t = loopFixture();
     const { port } = await serve(t.driver);
     const plc = await plcClient(port);
     await plc.readCoils(0, 1);
@@ -191,13 +191,13 @@ describe("Modbus server mode over real TCP", () => {
   });
 
   it("goes offline after the online window and back on the next request", async () => {
-    const t = gatewayFixture();
+    const t = loopFixture();
     const { port } = await serve(t.driver);
     const plc = await plcClient(port);
     // The heartbeat at the start of a tick carries the previous tick's state.
     const twoTicks = async () => {
-      await t.gateway.tick();
-      await t.gateway.tick();
+      await t.loop.tick();
+      await t.loop.tick();
     };
     await plc.readCoils(0, 1);
     await twoTicks();
@@ -211,7 +211,7 @@ describe("Modbus server mode over real TCP", () => {
   });
 
   it("answers 0 for unknown addresses and accepts writes there", async () => {
-    const t = gatewayFixture();
+    const t = loopFixture();
     const { port } = await serve(t.driver);
     const plc = await plcClient(port);
     await plc.writeCoil(4000, true);
@@ -221,7 +221,7 @@ describe("Modbus server mode over real TCP", () => {
   });
 
   it("ignores requests for another unit id", async () => {
-    const t = gatewayFixture();
+    const t = loopFixture();
     const { port, log } = await serve(t.driver);
     const plc = await plcClient(port, 9);
     await expect(plc.readCoils(0, 1)).rejects.toThrow();
@@ -232,23 +232,23 @@ describe("Modbus server mode over real TCP", () => {
   });
 
   it("answers unit id 255 next to the configured one", async () => {
-    const t = gatewayFixture();
+    const t = loopFixture();
     const { port } = await serve(t.driver);
     const plc = await plcClient(port, 255);
     expect((await plc.readCoils(0, 1)).data[0]).toBe(false);
     await plc.writeCoil(1000, true);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(doorOf(t.db, "A01")).toBe("open");
   });
 
   it("ignores unit id 0 unless MODBUS_SERVER_UNIT_ANY is on", async () => {
-    const strict = gatewayFixture();
+    const strict = loopFixture();
     const one = await serve(strict.driver);
     const refused = await plcClient(one.port, 0);
     await expect(refused.readCoils(0, 1)).rejects.toThrow();
     expect((await strict.driver.readState()).ok).toBe(false);
 
-    const lenient = gatewayFixture();
+    const lenient = loopFixture();
     const two = await serve(lenient.driver, { unitAny: true });
     for (const unitId of [0, 9]) {
       const plc = await plcClient(two.port, unitId);
@@ -280,7 +280,7 @@ describe("Modbus server mode over real TCP", () => {
   });
 
   it("drops clients that are not in the allow list", async () => {
-    const t = gatewayFixture();
+    const t = loopFixture();
     const { port, log } = await serve(t.driver, { allow: ["10.250.250.250"] });
     const plc = await plcClient(port).catch(() => null);
     if (plc) await expect(plc.readCoils(0, 1)).rejects.toThrow();
@@ -290,7 +290,7 @@ describe("Modbus server mode over real TCP", () => {
   });
 
   it("lets an allowed client in", async () => {
-    const t = gatewayFixture();
+    const t = loopFixture();
     const { port } = await serve(t.driver, { allow: ["127.0.0.1"] });
     const plc = await plcClient(port);
     expect((await plc.readCoils(0, 1)).data[0]).toBe(false);
@@ -319,7 +319,7 @@ describe("Modbus server mode over real TCP", () => {
 
   describe("client approval", () => {
     function approvalFixture() {
-      const t = gatewayFixture();
+      const t = loopFixture();
       const access = createPlcAccess({
         db: t.db,
         now: t.now,
@@ -336,7 +336,7 @@ describe("Modbus server mode over real TCP", () => {
       const plc = await plcClient(port);
       await expect(plc.readCoils(0, 1)).rejects.toThrow();
       await expect(plc.writeCoil(1000, true)).rejects.toThrow();
-      await t.gateway.tick();
+      await t.loop.tick();
       expect(doorOf(t.db, "A01")).toBe("unknown");
       expect(t.driver.lastClient()).toBeNull();
       expect((await t.driver.readState()).ok).toBe(false);
@@ -364,7 +364,7 @@ describe("Modbus server mode over real TCP", () => {
       expect((await plc.readCoils(0, 1)).data[0]).toBe(false);
       expect(t.driver.lastClient()).toBe("127.0.0.1");
       await plc.writeCoil(1000, true);
-      await t.gateway.tick();
+      await t.loop.tick();
       expect(doorOf(t.db, "A01")).toBe("open");
     });
 
@@ -377,7 +377,7 @@ describe("Modbus server mode over real TCP", () => {
       await plc.writeCoil(1000, true);
       revokePlcClient(t.db, "127.0.0.1", "admin", t.now());
       await expect(plc.writeCoil(1001, true)).rejects.toThrow();
-      await t.gateway.tick();
+      await t.loop.tick();
       expect(doorOf(t.db, "A02")).toBe("unknown");
     });
 
@@ -421,7 +421,7 @@ describe("Modbus server mode over real TCP", () => {
 describe("Modbus server mode: in-use LED coils over real TCP", () => {
   const DAY = 24 * 60 * 60 * 1000;
 
-  /** Real driver manager + gateway; the db clock can jump ahead. */
+  /** Real driver manager + loop; the db clock can jump ahead. */
   function ledFixture() {
     let shift = 0;
     const now = () => new Date(Date.now() + shift);
@@ -435,7 +435,7 @@ describe("Modbus server mode: in-use LED coils over real TCP", () => {
       log,
       modbusServer: driver,
     });
-    const gateway = createGateway({
+    const loop = createPlcLoop({
       db: f.db,
       getDriver: manager.getDriver,
       refreshIndicators: manager.refreshIndicators,
@@ -446,7 +446,7 @@ describe("Modbus server mode: in-use LED coils over real TCP", () => {
     const jump = (ms: number) => {
       shift += ms;
     };
-    return { ...f, driver, gateway, now, jump };
+    return { ...f, driver, loop, now, jump };
   }
 
   const leds = async (plc: Client) =>
@@ -456,7 +456,7 @@ describe("Modbus server mode: in-use LED coils over real TCP", () => {
     const t = ledFixture();
     const { port } = await serve(t.driver);
     const plc = await plcClient(port);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(await leds(plc)).toEqual([true, false, false]);
   });
 
@@ -464,9 +464,9 @@ describe("Modbus server mode: in-use LED coils over real TCP", () => {
     const t = ledFixture();
     const { port } = await serve(t.driver);
     const plc = await plcClient(port);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(releaseOwnLocker(t.db, t.userId, t.now()).ok).toBe(true);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(await leds(plc)).toEqual([false, false, false]);
     const again = assignLocker(
       t.db,
@@ -474,7 +474,7 @@ describe("Modbus server mode: in-use LED coils over real TCP", () => {
       t.now(),
     );
     expect(again.ok).toBe(true);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(await leds(plc)).toEqual([false, false, true]);
   });
 
@@ -482,10 +482,10 @@ describe("Modbus server mode: in-use LED coils over real TCP", () => {
     const t = ledFixture();
     const { port } = await serve(t.driver);
     const plc = await plcClient(port);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect((await leds(plc))[0]).toBe(true);
     t.jump(2 * DAY);
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(await leds(plc)).toEqual([false, false, false]);
   });
 
@@ -500,7 +500,7 @@ describe("Modbus server mode: in-use LED coils over real TCP", () => {
     expect(setLockerDisabled(t.db, "A02", true, "admin", t.now()).ok).toBe(
       true,
     );
-    await t.gateway.tick();
+    await t.loop.tick();
     expect(await leds(plc)).toEqual([false, false, false]);
   });
 
@@ -508,7 +508,7 @@ describe("Modbus server mode: in-use LED coils over real TCP", () => {
     const t = ledFixture();
     const { port } = await serve(t.driver);
     const plc = await plcClient(port);
-    await t.gateway.tick();
+    await t.loop.tick();
     await plc.writeCoil(2000, false);
     await plc.writeCoils(2001, [true, true]);
     expect(await leds(plc)).toEqual([true, false, false]);

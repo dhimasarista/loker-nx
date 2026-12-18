@@ -6,7 +6,7 @@ import {
   type ModbusClient,
   type ModbusLocker,
 } from "@loker/drivers";
-import type { GatewayConfig } from "./config.js";
+import type { PlcConfig } from "./config.js";
 import { describeError, type Logger } from "./logger.js";
 import { SimulatedRawIo, type RawIo } from "./raw-io.js";
 import type { Scheduler } from "./scheduler.js";
@@ -19,7 +19,7 @@ export type ClosableModbusClient = ModbusClient & { close(): void };
 
 export type DriverManagerOptions = {
   readonly db: Database;
-  readonly config: Pick<GatewayConfig, "driver" | "simAutoCloseMs">;
+  readonly config: Pick<PlcConfig, "driver" | "simAutoCloseMs">;
   readonly now: () => Date;
   readonly log: Logger;
   /** Required for DRIVER=modbus; created once and shared across rebuilds. */
