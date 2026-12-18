@@ -37,7 +37,10 @@ export function TablePager({
           Baris per halaman
         </label>
         <Select value={String(size)} onValueChange={(v) => onSize(Number(v))}>
-          <SelectTrigger id={sizeId} className="h-11 w-20 sm:h-9">
+          <SelectTrigger
+            id={sizeId}
+            className="w-20 data-[size=default]:h-11 sm:data-[size=default]:h-9"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -51,7 +54,7 @@ export function TablePager({
       </div>
       <nav
         aria-label="Halaman tabel"
-        className="flex items-center gap-2 max-sm:w-full max-sm:justify-between"
+        className="flex items-center gap-2 max-sm:w-full max-sm:flex-wrap max-sm:justify-between"
       >
         <Button
           type="button"
@@ -63,7 +66,10 @@ export function TablePager({
           <ChevronLeftIcon aria-hidden="true" />
           Sebelumnya
         </Button>
-        <span aria-live="polite" className="text-sm tabular-nums">
+        <span
+          aria-live="polite"
+          className="text-sm whitespace-nowrap tabular-nums max-sm:order-first max-sm:w-full max-sm:text-center"
+        >
           Halaman {page} dari {pageCount}
         </span>
         <Button
