@@ -3,6 +3,7 @@ import type { ModbusServerDriver } from "@loker/drivers";
 import { ServerTCP, type IServiceVector } from "modbus-serial";
 import type { ModbusServerConfig } from "./config.js";
 import { describeError, type Logger } from "./logger.js";
+import type { PlcAccess } from "./plc-access.js";
 import { realScheduler, type Scheduler } from "./scheduler.js";
 
 /** Wait between attempts to listen after the port was busy or forbidden. */
@@ -16,6 +17,12 @@ export type StartModbusServerOptions = {
   readonly log: Logger;
   readonly retryMs?: number;
   readonly schedule?: Scheduler;
+  /**
+   * Admin approval per client IP. Ignored when config.allow is set: the
+   * static list is an override and decides alone. Without both, every
+   * client is served.
+   */
+  readonly access?: PlcAccess;
 };
 
 export type ModbusServerHost = {
@@ -126,7 +133,10 @@ class Host implements ModbusServerHost {
     }, retryMs);
   }
 
-  /** Drops clients outside MODBUS_SERVER_ALLOW and tells the driver who asks. */
+  /**
+   * Static MODBUS_SERVER_ALLOW drops other clients at connect. Otherwise the
+   * approval list gates every chunk of data before the Modbus parser sees it.
+   */
   private guard(server: ServerTCP): void {
     const { driver, log } = this.options;
     netServerOf(server).prependListener("connection", (sock: net.Socket) => {
@@ -139,12 +149,48 @@ class Host implements ModbusServerHost {
         return;
       }
       log.info("modbus client connected", { client });
+      if (this.allow.size === 0 && this.options.access) {
+        this.gateData(sock, client, this.options.access);
+      }
       sock.on("data", () => driver.noteClient(client));
       sock.once("close", () =>
         log.info("modbus client disconnected", { client }),
       );
     });
   }
+
+  /**
+   * Filters the socket's "data" events. Data from an IP that is not approved
+   * is swallowed: no response, nothing reaches the register store. An
+   * approved client that gets revoked is disconnected on its next request.
+   */
+  private gateData(sock: net.Socket, client: string, access: PlcAccess): void {
+    const { log } = this.options;
+    const emit = sock.emit.bind(sock) as (...args: unknown[]) => boolean;
+    let admitted = false;
+    sock.emit = ((event: string | symbol, ...args: unknown[]) => {
+      if (event !== "data") return emit(event, ...args);
+      if (access.isAllowed(client)) {
+        admitted = true;
+        return emit(event, ...args);
+      }
+      if (admitted) {
+        log.warn("modbus client dropped, approval revoked", { client });
+        sock.destroy();
+        return false;
+      }
+      const unitId = unitIdOf(args[0]);
+      if (access.attempt(client, unitId)) {
+        log.warn("modbus client waiting for approval", { client, unitId });
+      }
+      return false;
+    }) as typeof sock.emit;
+  }
+}
+
+/** Unit id is byte 6 of a Modbus TCP frame (after the 7-byte MBAP header start). */
+function unitIdOf(chunk: unknown): number | null {
+  return Buffer.isBuffer(chunk) && chunk.length > 6 ? chunk[6]! : null;
 }
 
 /** ServerTCP keeps its net.Server private; the allow list needs its sockets. */

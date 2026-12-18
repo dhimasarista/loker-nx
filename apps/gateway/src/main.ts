@@ -7,6 +7,7 @@ import { createGateway, describeIdentity } from "./gateway.js";
 import { describeError } from "./logger.js";
 import { ModbusSerialClient } from "./modbus-client.js";
 import { startModbusServer } from "./modbus-server.js";
+import { createPlcAccess } from "./plc-access.js";
 import { openRuntime } from "./runtime.js";
 
 const { config, db, log } = openRuntime();
@@ -32,6 +33,7 @@ const serverHost = modbusServer
       unitId: config.modbus.unitId,
       driver: modbusServer,
       log,
+      access: createPlcAccess({ db, now, log }),
     })
   : null;
 

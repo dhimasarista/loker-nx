@@ -1,11 +1,19 @@
 import net from "node:net";
-import { getGatewayStatus, listLockers } from "@loker/core";
+import {
+  approvePlcClient,
+  getGatewayStatus,
+  listLockers,
+  listPlcClients,
+  recordAttempt,
+  revokePlcClient,
+} from "@loker/core";
 import { ModbusServerDriver } from "@loker/drivers";
 import ModbusSerial from "modbus-serial";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ModbusServerConfig } from "./config.js";
 import { readLockerMap } from "./drivers.js";
 import { createGateway } from "./gateway.js";
+import { createPlcAccess, type PlcAccess } from "./plc-access.js";
 import { startModbusServer, type ModbusServerHost } from "./modbus-server.js";
 import { captureLog, command, fixture, requestA01 } from "./test-support.js";
 
@@ -60,6 +68,7 @@ async function serve(
   driver: ModbusServerDriver,
   overrides: Partial<ModbusServerConfig> = {},
   retryMs?: number,
+  access?: PlcAccess,
 ): Promise<{
   host: ModbusServerHost;
   port: number;
@@ -81,6 +90,7 @@ async function serve(
     driver,
     log,
     ...(retryMs === undefined ? {} : { retryMs }),
+    ...(access ? { access } : {}),
   });
   cleanups.push(() => host.close());
   return { host, port, log };
@@ -271,5 +281,93 @@ describe("Modbus server mode over real TCP", () => {
     const plc = await plcClient(port);
     expect((await plc.readCoils(0, 1)).data[0]).toBe(false);
     expect((await driver.readState()).ok).toBe(true);
+  });
+
+  describe("client approval", () => {
+    function approvalFixture() {
+      const t = gatewayFixture();
+      const access = createPlcAccess({
+        db: t.db,
+        now: t.now,
+        log: captureLog(),
+        refreshMs: 0,
+        noteMs: 10_000,
+      });
+      return { ...t, access };
+    }
+
+    it("gives an unapproved client no answer and leaves the registers alone", async () => {
+      const t = approvalFixture();
+      const { port } = await serve(t.driver, {}, undefined, t.access);
+      const plc = await plcClient(port);
+      await expect(plc.readCoils(0, 1)).rejects.toThrow();
+      await expect(plc.writeCoil(1000, true)).rejects.toThrow();
+      await t.gateway.tick();
+      expect(doorOf(t.db, "A01")).toBe("unknown");
+      expect(t.driver.lastClient()).toBeNull();
+      expect((await t.driver.readState()).ok).toBe(false);
+      expect(listPlcClients(t.db)).toMatchObject([
+        { ip: "127.0.0.1", status: "pending", unitId: 1, attempts: 1 },
+      ]);
+    });
+
+    it("writes one row per ip however many requests it sends", async () => {
+      const t = approvalFixture();
+      const { port } = await serve(t.driver, {}, undefined, t.access);
+      const plc = await plcClient(port);
+      for (let i = 0; i < 3; i++) {
+        await expect(plc.readCoils(0, 1)).rejects.toThrow();
+      }
+      expect(listPlcClients(t.db)).toMatchObject([{ attempts: 1 }]);
+    });
+
+    it("serves the client right after an admin approves it", async () => {
+      const t = approvalFixture();
+      const { port } = await serve(t.driver, {}, undefined, t.access);
+      const plc = await plcClient(port);
+      await expect(plc.readCoils(0, 1)).rejects.toThrow();
+      approvePlcClient(t.db, "127.0.0.1", "admin", t.now());
+      expect((await plc.readCoils(0, 1)).data[0]).toBe(false);
+      expect(t.driver.lastClient()).toBe("127.0.0.1");
+      await plc.writeCoil(1000, true);
+      await t.gateway.tick();
+      expect(doorOf(t.db, "A01")).toBe("open");
+    });
+
+    it("drops an approved client once it is revoked", async () => {
+      const t = approvalFixture();
+      const { port } = await serve(t.driver, {}, undefined, t.access);
+      recordAttempt(t.db, "127.0.0.1", 1, t.now());
+      approvePlcClient(t.db, "127.0.0.1", "admin", t.now());
+      const plc = await plcClient(port);
+      await plc.writeCoil(1000, true);
+      revokePlcClient(t.db, "127.0.0.1", "admin", t.now());
+      await expect(plc.writeCoil(1001, true)).rejects.toThrow();
+      await t.gateway.tick();
+      expect(doorOf(t.db, "A02")).toBe("unknown");
+    });
+
+    it("ignores an approved client that uses another unit id", async () => {
+      const t = approvalFixture();
+      const { port } = await serve(t.driver, {}, undefined, t.access);
+      recordAttempt(t.db, "127.0.0.1", 1, t.now());
+      approvePlcClient(t.db, "127.0.0.1", "admin", t.now());
+      const plc = await plcClient(port, 9);
+      await expect(plc.readCoils(0, 1)).rejects.toThrow();
+      expect((await t.driver.readState()).ok).toBe(false);
+    });
+
+    it("lets MODBUS_SERVER_ALLOW override the approval list", async () => {
+      const t = approvalFixture();
+      const { port } = await serve(
+        t.driver,
+        { allow: ["127.0.0.1"] },
+        undefined,
+        t.access,
+      );
+      const plc = await plcClient(port);
+      expect((await plc.readCoils(0, 1)).data[0]).toBe(false);
+      expect(listPlcClients(t.db)).toEqual([]);
+    });
   });
 });
