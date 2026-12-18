@@ -2,8 +2,11 @@
 <#
   Memasang loker-nx sebagai Windows service di PC lokasi.
 
+  Satu service saja: loker-web menjalankan web, API, dan koneksi PLC
+  (driver, server Modbus, backup malam) dalam satu proses.
+
   Prasyarat: Node.js 24 LTS, pnpm 12 (corepack enable), repo sudah disalin,
-  apps\web\.env dan apps\gateway\.env sudah diisi (lihat .env.example).
+  apps\web\.env sudah diisi (lihat apps\web\.env.example).
 
   Pemakaian (PowerShell sebagai Administrator, dari root repo):
     .\deploy\windows\install.ps1
@@ -23,7 +26,7 @@ $WinSwUrl = "https://github.com/winsw/winsw/releases/download/$WinSwVersion/WinS
 # SHA256 of that release asset (18243033 bytes), taken 2026-12-07. GitHub
 # publishes no digest for this release, so a mismatch means a different file.
 $WinSwSha256 = "05b82d46ad331cc16bdc00de5c6332c1ef818df8ceefcd49c726553209b3a0da"
-$Services = @("loker-gateway", "loker-web")
+$Services = @("loker-web")
 
 function Invoke-Service([string]$Name, [string]$Verb) {
   $exe = Join-Path $Here "$Name.exe"
@@ -39,18 +42,16 @@ if ($Uninstall) {
   exit 0
 }
 
-foreach ($app in @("web", "gateway")) {
-  $envFile = Join-Path $Root "apps\$app\.env"
-  if (-not (Test-Path $envFile)) {
-    throw "apps\$app\.env belum ada. Salin dari apps\$app\.env.example lalu isi."
-  }
+$envFile = Join-Path $Root "apps\web\.env"
+if (-not (Test-Path $envFile)) {
+  throw "apps\web\.env belum ada. Salin dari apps\web\.env.example lalu isi."
 }
 
 if (-not $SkipBuild) {
   Push-Location $Root
   try {
     pnpm install --frozen-lockfile
-    pnpm nx run-many -t build -p @loker/web @loker/gateway
+    pnpm nx run @loker/web:build
   } finally {
     Pop-Location
   }

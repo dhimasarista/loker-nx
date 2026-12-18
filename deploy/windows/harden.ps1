@@ -5,10 +5,14 @@
 
     .\deploy\windows\harden.ps1 -WebPort 3000 -ActiveStart 6 -ActiveEnd 23
 
-  Bila gateway memakai DRIVER=modbus-server (PLC menyambung ke PC), tambahkan
-  port server Modbus dan IP PLC supaya hanya PLC yang bisa masuk:
+  Hanya bila apps\web\.env memakai DRIVER=modbus-server (PLC menyambung ke
+  service loker-web): buka port server Modbus untuk IP PLC saja. -PlcAddress
+  wajib; tidak ada aturan untuk "semua alamat" atau satu subnet.
 
     .\deploy\windows\harden.ps1 -ModbusServerPort 502 -PlcAddress 192.168.20.5
+
+  DRIVER=simulated atau DRIVER=modbus tidak membuka port; jangan isi
+  -ModbusServerPort. Jangan pernah forward port ini di router.
 #>
 param(
   [int]$WebPort = 3000,
@@ -48,14 +52,31 @@ if (-not (Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue))
 }
 
 if ($ModbusServerPort -gt 0) {
-  Write-Host "4b. Firewall: port server Modbus $ModbusServerPort (DRIVER=modbus-server), hanya Private"
-  $mbRule = "Loker Modbus Server $ModbusServerPort"
-  if (-not (Get-NetFirewallRule -DisplayName $mbRule -ErrorAction SilentlyContinue)) {
-    $remote = if ($PlcAddress) { $PlcAddress } else { "LocalSubnet" }
+  $ip = $null
+  if (-not $PlcAddress -or -not [System.Net.IPAddress]::TryParse($PlcAddress, [ref]$ip)) {
+    throw "-PlcAddress wajib berisi satu alamat IP PLC bila -ModbusServerPort diisi."
+  }
+  Write-Host "4b. Firewall: port Modbus $ModbusServerPort service loker-web (DRIVER=modbus-server), hanya dari PLC $PlcAddress"
+  $mbRule = "Loker Web Modbus $ModbusServerPort"
+  # Nama aturan versi lama, yang masih bisa mengizinkan seluruh subnet.
+  Remove-NetFirewallRule -DisplayName "Loker Modbus Server $ModbusServerPort" -ErrorAction SilentlyContinue
+  if (Get-NetFirewallRule -DisplayName $mbRule -ErrorAction SilentlyContinue) {
+    # Diulang dengan IP PLC lain: aturan lama dipersempit ke IP baru.
+    Set-NetFirewallRule -DisplayName $mbRule -RemoteAddress $PlcAddress -Profile Private
+  } else {
     New-NetFirewallRule -DisplayName $mbRule -Direction Inbound -Protocol TCP `
-      -LocalPort $ModbusServerPort -RemoteAddress $remote -Action Allow -Profile Private | Out-Null
+      -LocalPort $ModbusServerPort -RemoteAddress $PlcAddress -Action Allow -Profile Private | Out-Null
   }
 }
+
+Write-Host "4c. Firewall: matikan aturan izin per program untuk node.exe (dibuat Windows saat Node pertama kali listen)"
+# Aturan program mengizinkan semua port node.exe dari semua alamat, termasuk
+# port Modbus. Akses masuk hanya lewat aturan port di atas.
+Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue |
+  Where-Object { $_.Program -like "*\node.exe" } |
+  Get-NetFirewallRule |
+  Where-Object { $_.Direction -eq "Inbound" -and $_.Action -eq "Allow" -and $_.Enabled -eq "True" } |
+  Disable-NetFirewallRule
 
 Write-Host "5. Pastikan profil jaringan Wi-Fi lokasi = Private"
 Get-NetConnectionProfile | Format-Table Name, InterfaceAlias, NetworkCategory
