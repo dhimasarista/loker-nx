@@ -1,13 +1,12 @@
+"use client";
+
 import type { LockerView } from "@loker/core";
 import { Badge } from "@/components/ui/badge";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  type DataTableColumn,
+  type DataTablePage,
+} from "@/components/data-table/data-table";
 import {
   adminReleaseAction,
   setLockerDisabledAction,
@@ -72,50 +71,57 @@ function LockerActions({
 export function AdminLockersTable({
   lockers,
   users,
+  page,
 }: {
   lockers: readonly LockerView[];
   users: readonly UserOption[];
+  page: DataTablePage;
 }) {
+  const columns: DataTableColumn<LockerView>[] = [
+    {
+      id: "id",
+      header: "ID",
+      sortKey: "id",
+      className: "font-medium",
+      cell: (l) => l.id,
+    },
+    { id: "label", header: "Label", sortKey: "label", cell: (l) => l.label },
+    { id: "coil", header: "Coil", cell: (l) => l.plcAddress.coil },
+    { id: "input", header: "Input", cell: (l) => l.plcAddress.doorInput },
+    {
+      id: "status",
+      header: "Status",
+      sortKey: "status",
+      cell: (l) => (
+        <Badge variant={l.status === "available" ? "secondary" : "outline"}>
+          {LOCKER_STATUS_LABEL[l.status]}
+        </Badge>
+      ),
+    },
+    { id: "door", header: "Pintu", cell: (l) => DOOR_LABEL[l.door] },
+    { id: "holder", header: "Pemegang", cell: (l) => l.holder ?? "-" },
+    {
+      id: "endsAt",
+      header: "Sampai",
+      sortKey: "endsAt",
+      cell: (l) => formatDateTime(l.endsAt),
+    },
+    {
+      id: "actions",
+      header: "Aksi",
+      cell: (l) => <LockerActions locker={l} users={users} />,
+    },
+  ];
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>ID</TableHead>
-          <TableHead>Label</TableHead>
-          <TableHead>Coil</TableHead>
-          <TableHead>Input</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead>Pintu</TableHead>
-          <TableHead>Pemegang</TableHead>
-          <TableHead>Sampai</TableHead>
-          <TableHead>Aksi</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {lockers.map((locker) => (
-          <TableRow key={locker.id}>
-            <TableCell className="font-medium">{locker.id}</TableCell>
-            <TableCell>{locker.label}</TableCell>
-            <TableCell>{locker.plcAddress.coil}</TableCell>
-            <TableCell>{locker.plcAddress.doorInput}</TableCell>
-            <TableCell>
-              <Badge
-                variant={
-                  locker.status === "available" ? "secondary" : "outline"
-                }
-              >
-                {LOCKER_STATUS_LABEL[locker.status]}
-              </Badge>
-            </TableCell>
-            <TableCell>{DOOR_LABEL[locker.door]}</TableCell>
-            <TableCell>{locker.holder ?? "-"}</TableCell>
-            <TableCell>{formatDateTime(locker.endsAt)}</TableCell>
-            <TableCell>
-              <LockerActions locker={locker} users={users} />
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <DataTable
+      label="Daftar loker"
+      columns={columns}
+      rows={lockers}
+      getRowKey={(locker) => locker.id}
+      page={page}
+      searchLabel="Cari loker"
+      searchPlaceholder="Cari ID, label, atau pemegang"
+      emptyMessage="Belum ada loker."
+    />
   );
 }

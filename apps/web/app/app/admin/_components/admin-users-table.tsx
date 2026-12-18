@@ -1,12 +1,11 @@
+"use client";
+
 import type { User } from "@loker/core";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  type DataTableColumn,
+  type DataTablePage,
+} from "@/components/data-table/data-table";
 import { Badge } from "@/components/ui/badge";
 import {
   setUserDisabledAction,
@@ -87,42 +86,56 @@ function UserActions({ user, isSelf }: { user: User; isSelf: boolean }) {
 
 export function AdminUsersTable({
   users,
+  page,
   currentUserId,
 }: {
   users: readonly User[];
+  page: DataTablePage;
   currentUserId: string;
 }) {
+  const columns: DataTableColumn<User>[] = [
+    {
+      id: "name",
+      header: "Nama",
+      sortKey: "name",
+      className: "font-medium",
+      cell: (user) => (
+        <>
+          {user.name}
+          {user.id === currentUserId ? " (kamu)" : ""}
+        </>
+      ),
+    },
+    { id: "email", header: "Email", sortKey: "email", cell: (u) => u.email },
+    {
+      id: "role",
+      header: "Peran",
+      sortKey: "role",
+      cell: (u) => ROLE_LABEL[u.role],
+    },
+    {
+      id: "createdAt",
+      header: "Terdaftar",
+      sortKey: "createdAt",
+      cell: (u) => formatDateTime(u.createdAt),
+    },
+    { id: "status", header: "Status", cell: (u) => <UserStatus user={u} /> },
+    {
+      id: "actions",
+      header: "Aksi",
+      cell: (u) => <UserActions user={u} isSelf={u.id === currentUserId} />,
+    },
+  ];
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Nama</TableHead>
-          <TableHead>Email</TableHead>
-          <TableHead>Peran</TableHead>
-          <TableHead>Terdaftar</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead>Aksi</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {users.map((user) => (
-          <TableRow key={user.id}>
-            <TableCell className="font-medium">
-              {user.name}
-              {user.id === currentUserId ? " (kamu)" : ""}
-            </TableCell>
-            <TableCell>{user.email}</TableCell>
-            <TableCell>{ROLE_LABEL[user.role]}</TableCell>
-            <TableCell>{formatDateTime(user.createdAt)}</TableCell>
-            <TableCell>
-              <UserStatus user={user} />
-            </TableCell>
-            <TableCell>
-              <UserActions user={user} isSelf={user.id === currentUserId} />
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <DataTable
+      label="Daftar pengguna"
+      columns={columns}
+      rows={users}
+      getRowKey={(user) => user.id}
+      page={page}
+      searchLabel="Cari pengguna"
+      searchPlaceholder="Cari nama atau email"
+      emptyMessage="Belum ada pengguna."
+    />
   );
 }

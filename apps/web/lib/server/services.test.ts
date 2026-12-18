@@ -171,22 +171,17 @@ describe("admin-service", () => {
 describe("loadDashboard", () => {
   afterEach(() => setDb(undefined));
 
-  it("adds admin data only for admins and reads presence", () => {
+  it("reads presence, own assignment and the snapshot", () => {
     const db = useMemoryDb();
     const admin = addUser(db, "admin@contoh.com", "admin").user;
     const user = addUser(db, "u@contoh.com").user;
     const forUser = loadDashboard(db, user, undefined, "W", now());
-    expect(forUser.admin).toBeNull();
     expect(forUser.presence).toBeNull();
     expect(forUser.assignment).toBeNull();
     expect(forUser.snapshot.lockers).toHaveLength(3);
 
     const forAdmin = loadDashboard(db, admin, presenceToken(), "W", now());
     expect(forAdmin.presence?.kioskId).toBe("kiosk-1");
-    expect(forAdmin.admin?.users).toHaveLength(2);
-    expect(forAdmin.admin?.lockers[0]?.plcAddress).toEqual({
-      coil: 0,
-      doorInput: 0,
-    });
+    expect(forAdmin.snapshot.lockers).toHaveLength(3);
   });
 });

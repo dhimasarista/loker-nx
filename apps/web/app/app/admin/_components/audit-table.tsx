@@ -1,48 +1,59 @@
+"use client";
+
 import type { AuditEntry } from "@loker/core";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  type DataTableColumn,
+  type DataTablePage,
+} from "@/components/data-table/data-table";
 import { auditActionLabel, formatDateTime } from "@/lib/labels";
 
-export function AuditTable({ entries }: { entries: readonly AuditEntry[] }) {
-  if (entries.length === 0) {
-    return (
-      <p className="p-6 text-center text-sm text-muted-foreground">
-        Belum ada catatan.
-      </p>
-    );
-  }
+const COLUMNS: DataTableColumn<AuditEntry>[] = [
+  {
+    id: "time",
+    header: "Waktu",
+    sortKey: "time",
+    cell: (e) => formatDateTime(e.createdAt),
+  },
+  { id: "actor", header: "Pelaku", sortKey: "actor", cell: (e) => e.actor },
+  {
+    id: "action",
+    header: "Aksi",
+    sortKey: "action",
+    cell: (e) => auditActionLabel(e.action),
+  },
+  {
+    id: "locker",
+    header: "Loker",
+    sortKey: "locker",
+    cell: (e) => e.lockerId ?? "-",
+  },
+  { id: "result", header: "Hasil", sortKey: "result", cell: (e) => e.result },
+  {
+    id: "detail",
+    header: "Detail",
+    className: "sm:max-w-xs sm:truncate",
+    cell: (e) => e.detail ?? "-",
+  },
+];
+
+export function AuditTable({
+  entries,
+  page,
+}: {
+  entries: readonly AuditEntry[];
+  page: DataTablePage;
+}) {
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Waktu</TableHead>
-          <TableHead>Pelaku</TableHead>
-          <TableHead>Aksi</TableHead>
-          <TableHead>Loker</TableHead>
-          <TableHead>Hasil</TableHead>
-          <TableHead>Detail</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {entries.map((entry) => (
-          <TableRow key={entry.id}>
-            <TableCell>{formatDateTime(entry.createdAt)}</TableCell>
-            <TableCell>{entry.actor}</TableCell>
-            <TableCell>{auditActionLabel(entry.action)}</TableCell>
-            <TableCell>{entry.lockerId ?? "-"}</TableCell>
-            <TableCell>{entry.result}</TableCell>
-            <TableCell className="max-w-xs truncate">
-              {entry.detail ?? "-"}
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <DataTable
+      label="Catatan audit"
+      columns={COLUMNS}
+      rows={entries}
+      getRowKey={(entry) => entry.id}
+      page={page}
+      searchLabel="Cari catatan audit"
+      searchPlaceholder="Cari pelaku, aksi, loker, atau detail"
+      emptyMessage="Belum ada catatan."
+    />
   );
 }
