@@ -135,7 +135,7 @@ Tiga hal ini tidak bisa dipastikan dari sisi loker-nx dan dibuktikan dengan Wire
 
 ## Daftar periksa uji di bangku
 
-1. Pastikan PC loker-nx menjalankan gateway dengan `DRIVER=modbus-server` dan IP statisnya sesuai `RemoteAddress` di PLC. Port 502 terbuka di firewall untuk IP PLC.
+1. Pastikan service `loker-web` di PC loker-nx berjalan dengan `DRIVER=modbus-server` di `apps\web\.env` (server Modbus berjalan di dalam service itu) dan IP statis PC sesuai `RemoteAddress` di PLC. Port 502 terbuka di firewall hanya untuk IP PLC (`harden.ps1 -ModbusServerPort 502 -PlcAddress <IP PLC>`).
 2. Nyalakan PLC. Di halaman **Sistem**, kartu **Permintaan koneksi PLC**, IP PLC muncul di Menunggu persetujuan beserta unit id (harus 1). Tekan **Setujui**.
 3. Kartu **Koneksi PLC** harus menampilkan PLC online dan Client PLC berisi IP PLC dalam beberapa detik.
 4. Jalankan Wireshark dan cek ketiga hal di Perlu dicek di bangku.

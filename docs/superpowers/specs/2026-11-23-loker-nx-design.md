@@ -2,6 +2,7 @@
 
 Status: DRAFT, belum disetujui. Tanggal: 2026-11-23.
 Pemilik: Dhimas. Pelanggan: proyek mahasiswa (nama dan kontak tidak dicatat di repo).
+Catatan: arsitektur sudah diperbarui. Koneksi PLC kini berjalan di dalam proses web (`packages/plc-runtime`), jadi hanya ada satu proses. Kontrak yang berlaku ada di `2026-12-05-runtime-contract.md`.
 
 ## 1. Intent dan alasan
 
@@ -31,7 +32,7 @@ Anti-tujuan (dianggap gagal walau secara teknis jalan):
 
 ## 3. Batasan
 
-- Satu PC Windows sekaligus server, gateway, dan penampil monitor.
+- Satu PC Windows sekaligus server, penghubung PLC, dan penampil monitor.
 - Satu monitor kecil, hanya sebagai papan status.
 - PLC berkomunikasi lewat Modbus. Jenis (TCP atau RTU) dan merek belum diketahui.
 - SQLite sebagai database (proyek jangka pendek, satu mesin).
@@ -47,45 +48,43 @@ Anti-tujuan (dianggap gagal walau secara teknis jalan):
  │                                          ▼               │
  │  HP user ──(Wi-Fi lokasi)──────────► Next.js (fullstack) │
  │                                      UI + API + auth     │
- │                                          │               │
- │                                          ▼               │
- │                                    SQLite (WAL)          │
- │                                          ▲               │
- │                                          │ poll ~200 ms  │
- │                                    Gateway (Node service)│
- │                                          │ Modbus master │
- └──────────────────────────────────────────┼───────────────┘
-                                            ▼
-                                  PLC ──► solenoid + sensor pintu
+ │                                      PLC runtime         │
+ │                                        │         │       │
+ │                                        ▼         │       │
+ │                                  SQLite (WAL)    │       │
+ │                                                  │ Modbus│
+ └──────────────────────────────────────────────────┼───────┘
+                                                    ▼
+                                                PLC ──► solenoid + sensor pintu
 ```
 
 ### Prinsip
 
 1. Next.js adalah satu-satunya otak. Otorisasi, validasi, dan audit hanya ada di sana.
-2. Gateway adalah penerjemah. Ia tidak tahu user atau booking.
+2. PLC runtime adalah penerjemah. Ia tidak tahu user atau booking.
 3. Kiosk hanya membaca status dan mengambil QR. Tidak ada endpoint yang mengubah data untuk kiosk.
 4. PLC memegang logika pintu: durasi solenoid (timer di program PLC), interlock, dan status fisik.
-5. Database adalah satu-satunya bus antara Next dan gateway.
+5. Database adalah satu-satunya bus antara bagian web dan PLC runtime.
 
 ### Komponen
 
 | Komponen | Teknologi | Tugas |
 |---|---|---|
-| `apps/web` | Next.js | UI pengguna dan admin, API, auth, SSE |
-| `apps/gateway` | Node, `modbus-serial` | Ambil `commands`, tulis ke PLC, baca status, tulis `events` |
+| `apps/web` | Next.js | UI pengguna dan admin, API, auth, SSE, dan menjalankan PLC runtime |
+| `packages/plc-runtime` | Node, `modbus-serial` | Ambil `commands`, tulis ke PLC, baca status, tulis `events` |
 | `apps/kiosk` | Flutter (target Windows) | Layar penuh di monitor lokasi: daftar loker tersedia dan QR dinamis |
 | `packages/contracts` | zod | Skema API, tipe, definisi perintah dan event |
 | `packages/drivers` | TypeScript | `LockerDriver`, `ModbusDriver`, `SimulatedDriver` |
-| `packages/core` | TypeScript, `node:sqlite` | Skema, migrasi, dan seluruh logika domain yang dipakai web dan gateway |
+| `packages/core` | TypeScript, `node:sqlite` | Skema, migrasi, dan seluruh logika domain yang dipakai web dan PLC runtime |
 
 ### Alur membuka loker
 
 1. Pengguna memindai QR dinamis di layar kiosk, login bila belum, lalu menekan Buka di dashboard (lihat "Alur QR").
 2. Next memeriksa: sesi valid, bukti kehadiran (cookie dari scan QR) masih berlaku, loker milik pengguna, masih dalam masa pakai, rate limit.
 3. Next menulis baris `commands` (status `pending`, `id` unik) dan baris audit dalam satu transaksi.
-4. Gateway mengambil perintah itu, menulis coil Modbus untuk loker tersebut, dan mengubah status menjadi `sent`.
+4. PLC runtime mengambil perintah itu, menulis coil Modbus untuk loker tersebut, dan mengubah status menjadi `sent`.
 5. PLC menyalakan solenoid selama waktu yang diatur di programnya.
-6. Gateway membaca sensor pintu, menulis `events`, dan menutup perintah (`done` atau `failed`).
+6. PLC runtime membaca sensor pintu, menulis `events`, dan menutup perintah (`done` atau `failed`).
 7. Next mendorong hasil lewat SSE ke HP pengguna dan ke kiosk.
 
 ### Alur QR
@@ -100,11 +99,11 @@ Diputuskan 2026-12-05: QR dinamis di layar kiosk, dipindai HP pengguna. Tanpa sc
 
 Token QR bukan alat otorisasi. Ia hanya membuktikan pengguna berada di depan kiosk dalam beberapa menit terakhir. Otorisasi tetap dari sesi login dan kepemilikan loker.
 
-### Komunikasi Next dan gateway
+### Komunikasi web dan PLC runtime
 
-Lewat SQLite. Gateway melakukan polling `commands` tiap sekitar 200 ms dan menulis `events`. Next membaca `events` baru untuk SSE. Latensi 200 sampai 400 ms dapat diterima untuk membuka pintu. Keuntungan: perintah yang sudah tercatat tidak hilang bila Next restart, dan gateway tetap memegang koneksi PLC.
+Lewat SQLite. PLC loop melakukan polling `commands` tiap sekitar 200 ms dan menulis `events`. Next membaca `events` baru untuk SSE. Latensi 200 sampai 400 ms dapat diterima untuk membuka pintu. Keuntungan: perintah yang sudah tercatat tidak hilang bila proses restart, dan hanya satu PLC loop per database yang boleh berjalan.
 
-Dua proses menulis ke satu file SQLite. Pakai mode WAL dan `busy_timeout`. Transaksi pendek.
+Pakai mode WAL dan `busy_timeout`. Transaksi pendek.
 
 ## 5. Model data (garis besar)
 
@@ -121,7 +120,7 @@ Dua proses menulis ke satu file SQLite. Pakai mode WAL dan `busy_timeout`. Trans
 - QR kiosk hanya bukti kehadiran: berumur 45 detik, ditandatangani HMAC, dan rahasianya hanya ada di server. Otorisasi tetap berasal dari sesi login.
 - Password di-hash (argon2 atau bcrypt), rate limit pada login, registrasi, dan buka.
 - Endpoint admin hanya untuk role `admin`. Kiosk memakai token sendiri yang hanya bisa membaca status dan mengambil QR.
-- PLC berada di jaringan atau NIC terpisah dan hanya dijangkau gateway.
+- PLC berada di jaringan atau NIC terpisah dan hanya dijangkau PC loker-nx.
 - Setiap perintah dan hasilnya tercatat di `audit_log`.
 - Tidak ada rahasia di repo. Konfigurasi lewat environment variable.
 
@@ -129,17 +128,17 @@ Dua proses menulis ke satu file SQLite. Pakai mode WAL dan `busy_timeout`. Trans
 
 - Timer solenoid ada di program PLC, bukan di software.
 - Perintah punya `id` (idempoten) dan `expires_at`. Perintah kedaluwarsa tidak dieksekusi belakangan.
-- Setelah reboot, gateway membaca status fisik dari PLC dan menjadikannya sumber kebenaran.
-- Bila gateway mati, perintah menumpuk lalu kedaluwarsa. Web menampilkan "perangkat offline".
-- Semua proses berjalan sebagai Windows service dengan auto-restart (WinSW atau NSSM). Restart otomatis Windows Update dimatikan pada jam operasional. UPS disarankan. Jam sistem disinkronkan (NTP).
+- Setelah reboot, PLC runtime membaca status fisik dari PLC dan menjadikannya sumber kebenaran.
+- Bila PLC loop berhenti, perintah menumpuk lalu kedaluwarsa. Web menampilkan "perangkat offline".
+- Proses berjalan sebagai Windows service dengan auto-restart (WinSW atau NSSM). Restart otomatis Windows Update dimatikan pada jam operasional. UPS disarankan. Jam sistem disinkronkan (NTP).
 - Perilaku saat listrik atau PC mati ditentukan di sisi PLC dan perangkat keras: fail-secure atau fail-safe, dan pelepas darurat manual. Ini keputusan pelanggan, harus ditanyakan.
 - Backup: salin SQLite lewat `.backup` setiap malam ke folder lain.
 
 ## 8. Pendekatan yang dipertimbangkan
 
-1. **Next.js fullstack tanpa proses terpisah.** Paling sederhana, tapi koneksi PLC hidup di proses yang bisa restart dan hot reload. Ditolak karena risiko untuk pintu fisik.
+1. **Next.js fullstack tanpa proses terpisah.** Paling sederhana. Koneksi PLC hidup di proses yang bisa restart dan hot reload. Awalnya ditolak karena risiko untuk pintu fisik; kini dipakai, dengan PLC runtime yang dijalankan sekali per proses (guard terhadap hot reload) dan satu PLC loop per database.
 2. **Next.js + NestJS + MQTT + MCU.** Lebih "standar IoT", tapi menambah backend, broker, dan firmware tanpa kebutuhan jelas karena PLC sudah menggerakkan solenoid. Ditolak (YAGNI). MCU dan MQTT bisa ditambahkan nanti sebagai driver baru.
-3. **Next.js + gateway Node terpisah dengan SQLite sebagai bus.** Dipilih. Satu codebase, satu database, dua proses, dan gateway tidak mati bersama Next.
+3. **Next.js + proses Node terpisah untuk PLC dengan SQLite sebagai bus.** Pilihan awal: satu codebase, satu database, dua proses. Diganti oleh pendekatan 1 supaya hanya ada satu proses dan satu service.
 
 Pilihan kiosk:
 - Flutter dengan target Windows: dipilih (keputusan Dhimas, 2026-12-05). Kiosk tidak bicara Modbus, jadi kelemahan library Modbus di Flutter tidak berpengaruh. Lingkupnya daftar loker dan QR.
@@ -148,7 +147,7 @@ Pilihan kiosk:
 ## 9. Keputusan yang saya ambil (bukan kesepakatan)
 
 - `node:sqlite` bawaan Node dengan SQL tertulis di `packages/core`, bukan ORM. Diganti dari rencana awal Drizzle + better-sqlite3 pada 2026-12-05 karena better-sqlite3 tidak punya prebuilt untuk Node terbaru di Windows dan gagal dikompilasi; `node:sqlite` tidak butuh native build di PC lokasi.
-- Gateway di Node, supaya satu bahasa dengan web dan memakai `modbus-serial`.
+- PLC runtime di Node, supaya satu bahasa dengan web dan memakai `modbus-serial`.
 - Polling DB 200 ms sebagai bus, bukan HTTP atau antrean pesan.
 - Pemesanan loker oleh pengguna dari daftar kosong, dengan override admin.
 - Tanpa akses internet pada versi pertama.
@@ -174,10 +173,10 @@ Pilihan kiosk:
 ## 12. Struktur monorepo
 
 ```
-apps/web        Next.js fullstack + SQLite
-apps/gateway    Node service, Modbus master
+apps/web        Next.js fullstack + SQLite, menjalankan PLC runtime
 apps/kiosk      Flutter (Windows), daftar loker + QR
 packages/contracts
 packages/drivers
+packages/plc-runtime
 docs/superpowers/{specs,plans}
 ```

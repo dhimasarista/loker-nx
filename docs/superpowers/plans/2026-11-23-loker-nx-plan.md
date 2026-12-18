@@ -21,7 +21,7 @@ Prinsip kerja: TDD (tes dulu), `SimulatedDriver` sebelum PLC asli, commit kecil 
 
 ## Fase 2: Database dan auth
 
-- Skema SQL di `packages/core` (`node:sqlite`): `users`, `sessions`, `lockers`, `assignments`, `commands`, `events`, `audit_log`, `rate_limits`, `gateway_status`. Migrasi berbasis `user_version`.
+- Skema SQL di `packages/core` (`node:sqlite`): `users`, `sessions`, `lockers`, `assignments`, `commands`, `events`, `audit_log`, `rate_limits`, `plc_status`. Migrasi berbasis `user_version`.
 - Pengaturan SQLite: WAL, `busy_timeout`, satu koneksi per proses.
 - Auth: registrasi, login, sesi, role `user` dan `admin`, rate limit, hashing password.
 - Tes integrasi untuk registrasi, login, dan penolakan akses.
@@ -34,10 +34,10 @@ Prinsip kerja: TDD (tes dulu), `SimulatedDriver` sebelum PLC asli, commit kecil 
 - Aturan: satu loker satu pemilik aktif, masa pakai, konflik pemesanan serentak (transaksi).
 - Selesai bila: tes menutup pemesanan ganda dan aturan masa pakai.
 
-## Fase 4: Perintah dan gateway (dengan simulator)
+## Fase 4: Perintah dan PLC runtime (dengan simulator)
 
 - Next: `POST /api/lockers/{id}/unlock` memeriksa otorisasi dan rate limit, lalu menulis `commands` dan `audit_log` dalam satu transaksi.
-- `apps/gateway`: loop polling 200 ms, ambil `pending`, eksekusi lewat `LockerDriver`, tulis `events`, tutup perintah. Tangani `expires_at`, idempotensi, dan kegagalan.
+- `packages/plc-runtime` (berjalan di dalam proses web): loop polling 200 ms, ambil `pending`, eksekusi lewat `LockerDriver`, tulis `events`, tutup perintah. Tangani `expires_at`, idempotensi, dan kegagalan.
 - Rekonsiliasi saat start: baca status fisik dan sinkronkan.
 - Tes end-to-end di mesin lokal memakai `SimulatedDriver`.
 - Selesai bila: menekan Buka di web menghasilkan event "pintu terbuka" dari simulator, kasus gagal, kedaluwarsa, dan duplikat tertangani.
@@ -69,10 +69,10 @@ Bergantung pada jawaban pelanggan (pertanyaan 1 dan 8 di desain).
 
 ## Fase 8: Pengerasan dan deployment
 
-- Windows service untuk web dan gateway (auto-restart), kiosk lockdown untuk `apps/kiosk`, auto-login.
+- Windows service `loker-web` yang menjalankan web dan PLC runtime (auto-restart), kiosk lockdown untuk `apps/kiosk`, auto-login.
 - Matikan restart otomatis Windows Update, atur NTP, backup SQLite malam hari.
 - Pemeriksaan keamanan: rate limit, endpoint admin, token kiosk, akses jaringan, tanpa rahasia di repo.
-- Uji kegagalan: cabut listrik, matikan gateway, matikan Next, penuh disk.
+- Uji kegagalan: cabut listrik, cabut PLC, matikan service web, penuh disk.
 - Selesai bila: daftar periksa deployment selesai dan skenario kegagalan terdokumentasi.
 
 ## Fase 9: Dokumentasi dan serah terima
@@ -88,7 +88,7 @@ Bergantung pada jawaban pelanggan (pertanyaan 1 dan 8 di desain).
 | Peta register PLC belum jelas | Fase 7 mundur | Simulator dan antarmuka driver |
 | Pelanggan mewajibkan akses dari luar lokasi | Perubahan keamanan | Tambahkan tunnel terisolasi; QR kiosk tetap jadi bukti kehadiran |
 | PC mati atau hang | Sistem tidak bisa dipakai | Service auto-restart, UPS, timer di PLC, pelepas manual |
-| Dua proses menulis SQLite | Kunci database | WAL, transaksi pendek, `busy_timeout` |
+| Lebih dari satu koneksi menulis SQLite | Kunci database | WAL, transaksi pendek, `busy_timeout` |
 | Waktu proyek singkat | Tidak selesai | Fase 0 sampai 5 sudah menghasilkan demo penuh dengan simulator |
 
 ## Urutan prioritas bila waktu mepet

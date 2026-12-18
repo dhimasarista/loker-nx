@@ -2,7 +2,7 @@
 
 Aturan suara untuk semua teks yang dilihat pengguna (web, kiosk, email).
 
-1. Kalimat Indonesia biasa. Istilah teknis tetap Inggris (gateway, coil, heartbeat, log).
+1. Kalimat Indonesia biasa. Istilah teknis tetap Inggris (PLC, coil, heartbeat, log).
 2. Sapa pengguna dengan "kamu". Suara netral, tanpa seru, tanpa emoji, tanpa tanda pisah panjang.
 3. Setiap pesan error menjawab dua hal: apa yang gagal, dan apa yang dilakukan sekarang.
 4. Tombol memakai kata kerja yang spesifik ("Muat ulang", "Simpan password"), bukan "Coba lagi" atau "Lanjut".
@@ -19,5 +19,5 @@ Aturan suara untuk semua teks yang dilihat pengguna (web, kiosk, email).
 | Back to the home page | Ke halaman masuk |
 | Loker (judul di bawah logo Loker) | Masuk atau daftar |
 | QR kedaluwarsa, pindai ulang | QR sudah kedaluwarsa. Pindai ulang QR di kiosk. |
-| Gagal (alat uji I/O) | Gateway menolak perintah tanpa keterangan |
+| Gagal (alat uji I/O) | PLC menolak perintah tanpa keterangan |
 | Pintu: ? (kiosk) | Pintu: Belum terbaca |

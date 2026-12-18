@@ -13,9 +13,8 @@ flowchart LR
     end
 
     subgraph Lokasi["PC di lokasi"]
-        WEB["Aplikasi web<br/>login, pemesanan,<br/>tombol Buka"]
+        WEB["Aplikasi loker-nx (satu proses)<br/>login, pemesanan, tombol Buka,<br/>koneksi PLC"]
         DB[("Database")]
-        GW["Gateway<br/>penghubung ke PLC"]
         KIOSK["Layar kiosk<br/>status loker + QR"]
     end
 
@@ -31,12 +30,10 @@ flowchart LR
     HP -- "Wi-Fi lokasi" --> WEB
     KIOSK --> WEB
     WEB <--> DB
-    GW <--> DB
-    GW -- "Modbus" --> PLC
+    WEB <-- "Modbus" --> PLC
     PLC --> SOL
     SEN --> PLC
-    WEB -. "lupa password,<br/>alert gateway mati" .-> MAIL
-    GW -. "alert PLC offline" .-> MAIL
+    WEB -. "lupa password,<br/>alert PLC offline" .-> MAIL
     MAIL -.-> ADMIN
 ```
 
@@ -74,7 +71,7 @@ sequenceDiagram
     actor U as Pengguna
     participant K as Layar kiosk
     participant W as Aplikasi web
-    participant G as Gateway
+    participant G as Koneksi PLC<br/>(di aplikasi yang sama)
     participant P as PLC dan loker
 
     U->>K: Pindai QR dengan HP
@@ -137,7 +134,7 @@ flowchart LR
 ```mermaid
 flowchart TD
     X{Gangguan} --> P1[PLC tidak menjawab:<br/>kabel lepas<br/>atau PLC mati]
-    X --> P2[Gateway berhenti]
+    X --> P2[Aplikasi di PC berhenti]
     X --> P3[Listrik padam]
     X --> P4[Pengguna lupa password]
 
@@ -145,9 +142,8 @@ flowchart TD
     R1 --> A1[Email ke admin bila<br/>lebih dari 1 menit]
     A1 --> F1[Sambung kembali,<br/>sistem pulih sendiri,<br/>email pemberitahuan pulih]
 
-    P2 --> R2[Tombol Buka<br/>ditolak sementara]
-    R2 --> A2[Email ke admin bila<br/>lebih dari 1 menit]
-    A2 --> F2[Service menyala<br/>ulang otomatis]
+    P2 --> R2[Web dan tombol Buka<br/>tidak bisa dipakai sementara]
+    R2 --> F2[Service menyala<br/>ulang otomatis]
 
     P3 --> R3[Pintu mengikuti<br/>perilaku kunci,<br/>pelepas darurat manual]
     R3 --> F3[Listrik kembali:<br/>PC dan sistem<br/>menyala sendiri]
