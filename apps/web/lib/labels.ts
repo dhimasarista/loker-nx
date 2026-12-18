@@ -41,6 +41,9 @@ export function formatDateTime(iso: string | null): string {
 /** Audit actions with a friendlier name; others show the raw action. */
 const AUDIT_ACTION_LABEL: Readonly<Record<string, string>> = {
   extend: "Perpanjang",
+  plc_client_approve: "Setujui client PLC",
+  plc_client_reject: "Tolak client PLC",
+  plc_client_revoke: "Cabut izin client PLC",
 };
 
 export function auditActionLabel(action: string): string {

@@ -63,7 +63,10 @@ export function ConnectionCard({
           <Row term="Alamat" value={<code>{info.endpoint}</code>} />
           <Row term="Unit ID" value={info.unitId ?? "-"} />
           {info.driver === "modbus-server" ? (
-            <Row term="Client PLC" value={info.lastClient ?? "-"} />
+            <Row
+              term="Client PLC"
+              value={info.lastClient ?? "Belum ada client yang disetujui"}
+            />
           ) : null}
           <Row term="Interval baca" value={`${info.pollMs} ms`} />
           <Row term="Loker dimuat" value={info.lockersLoaded} />
@@ -88,6 +91,13 @@ export function ConnectionCard({
         <code>apps/gateway/.env</code>. Setelah diubah, jalankan{" "}
         <code>Restart-Service loker-gateway</code>.
       </p>
+      {info?.driver === "modbus-server" ? (
+        <p className="text-xs text-muted-foreground">
+          Gateway hanya menjawab client PLC yang sudah kamu setujui di bagian
+          Permintaan koneksi PLC. Kalau <code>MODBUS_SERVER_ALLOW</code> diisi,
+          daftar itu dipakai sendiri dan persetujuan di sini tidak berlaku.
+        </p>
+      ) : null}
     </section>
   );
 }

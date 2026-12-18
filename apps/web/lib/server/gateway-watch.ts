@@ -2,13 +2,16 @@ import {
   clearAlertState,
   getGatewayStatus,
   listAdminEmails,
+  listUnnotifiedPending,
   markAlerted,
   markDown,
+  markPlcClientsNotified,
   type Database,
 } from "@loker/core";
 import {
   gatewayOfflineEmail,
   gatewayOnlineEmail,
+  plcClientPendingEmail,
   type EmailContent,
   type Mailer,
 } from "@loker/mailer";
@@ -65,6 +68,39 @@ export async function checkGateway(
   return "alerted";
 }
 
+/**
+ * Emails the admins once per new PLC client IP waiting for approval. Marked
+ * before sending, so a dead SMTP server does not mean a mail every check.
+ * Returns the IPs announced.
+ */
+export async function checkPlcClients(
+  db: Database,
+  mailer: Mailer,
+  now: Date,
+  baseUrl?: string,
+): Promise<string[]> {
+  const pending = listUnnotifiedPending(db);
+  if (pending.length === 0) return [];
+  markPlcClientsNotified(
+    db,
+    pending.map((c) => c.ip),
+    now,
+  );
+  const url = baseUrl ? `${baseUrl.replace(/\/+$/, "")}/app/system` : undefined;
+  for (const client of pending) {
+    await notifyAdmins(
+      db,
+      mailer,
+      plcClientPendingEmail({
+        ip: client.ip,
+        unitId: client.unitId,
+        ...(url ? { url } : {}),
+      }),
+    );
+  }
+  return pending.map((c) => c.ip);
+}
+
 type WatchHolder = { __lokerGatewayWatch?: () => void };
 
 /**
@@ -87,7 +123,10 @@ export function startGatewayWatch(
     if (running) return;
     running = true;
     void dbReady()
-      .then((db) => checkGateway(db, mailer, new Date(), afterMs))
+      .then(async (db) => {
+        await checkGateway(db, mailer, new Date(), afterMs);
+        await checkPlcClients(db, mailer, new Date(), getEnv().PUBLIC_BASE_URL);
+      })
       .catch((error: unknown) =>
         console.error("[loker] gateway watch failed:", error),
       )

@@ -29,7 +29,13 @@ type ActionButtonProps = {
   fields?: Readonly<Record<string, string>>;
   variant?: "default" | "outline" | "destructive" | "secondary" | "ghost";
   size?: "default" | "sm" | "xs";
-  confirm?: { title: string; description: string; confirmLabel: string };
+  confirm?: {
+    title: string;
+    description: string;
+    confirmLabel: string;
+    /** Default "destructive"; use "default" for a confirm that is not a loss. */
+    tone?: "default" | "destructive";
+  };
   /** Full width and 44 px tall, for the phone view. */
   fullWidth?: boolean;
 };
@@ -84,7 +90,10 @@ export function ActionButton({
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Batal</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" onClick={run}>
+              <AlertDialogAction
+                variant={confirm.tone ?? "destructive"}
+                onClick={run}
+              >
                 {confirm.confirmLabel}
               </AlertDialogAction>
             </AlertDialogFooter>

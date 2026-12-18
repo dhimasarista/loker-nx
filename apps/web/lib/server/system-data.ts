@@ -2,10 +2,12 @@ import {
   getGatewayInfo,
   getGatewayStatus,
   listLockers,
+  listPlcClients,
   type Database,
   type GatewayInfo,
   type GatewayStatus,
   type LockerView,
+  type PlcClient,
 } from "@loker/core";
 
 /** FC02 reads at most 2000 inputs; the gateway reads all doors in one request. */
@@ -16,6 +18,7 @@ export type SystemData = {
   readonly info: GatewayInfo | null;
   readonly lockers: readonly LockerView[];
   readonly warnings: readonly string[];
+  readonly plcClients: readonly PlcClient[];
 };
 
 /** Checks the map for problems the database constraints cannot catch. */
@@ -51,5 +54,6 @@ export function loadSystem(db: Database, now: Date): SystemData {
     info,
     lockers,
     warnings: mappingWarnings(lockers, info),
+    plcClients: listPlcClients(db),
   };
 }

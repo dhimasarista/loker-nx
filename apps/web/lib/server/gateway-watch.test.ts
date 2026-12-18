@@ -1,6 +1,7 @@
 import {
   GATEWAY_STALE_MS,
   getAlertState,
+  recordAttempt,
   recordHeartbeat,
   type Database,
 } from "@loker/core";
@@ -11,6 +12,7 @@ import { setDb } from "./db";
 import {
   GATEWAY_ALERT_KEY,
   checkGateway,
+  checkPlcClients,
   startGatewayWatch,
 } from "./gateway-watch";
 import { setMailer } from "./mail";
@@ -134,5 +136,41 @@ describe("startGatewayWatch", () => {
     expect(getAlertState(db, GATEWAY_ALERT_KEY)).not.toBeNull();
     stop();
     info.mockRestore();
+  });
+});
+
+describe("checkPlcClients", () => {
+  let db: Database;
+  beforeEach(() => {
+    db = useMemoryDb();
+    addUser(db, "admin@contoh.com", "admin");
+  });
+  afterEach(() => setDb(undefined));
+
+  it("emails admins once per new pending ip", async () => {
+    const { mailer, sent } = fakeMailer();
+    recordAttempt(db, "10.0.0.5", 1, T0);
+    expect(
+      await checkPlcClients(db, mailer, at(1000), "https://loker.test/"),
+    ).toEqual(["10.0.0.5"]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.to).toEqual(["admin@contoh.com"]);
+    expect(sent[0]?.subject).toContain("10.0.0.5");
+    expect(sent[0]?.text).toContain("https://loker.test/app/system");
+
+    recordAttempt(db, "10.0.0.5", 1, at(2000));
+    expect(await checkPlcClients(db, mailer, at(3000))).toEqual([]);
+    recordAttempt(db, "10.0.0.6", 1, at(4000));
+    expect(await checkPlcClients(db, mailer, at(5000))).toEqual(["10.0.0.6"]);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("does not retry a mail that failed to send", async () => {
+    const { mailer } = fakeMailer(true);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    recordAttempt(db, "10.0.0.5", 1, T0);
+    await checkPlcClients(db, mailer, at(1000));
+    expect(await checkPlcClients(db, mailer, at(2000))).toEqual([]);
+    error.mockRestore();
   });
 });
