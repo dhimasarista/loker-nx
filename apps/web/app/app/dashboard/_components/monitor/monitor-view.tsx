@@ -50,13 +50,21 @@ export function MonitorView({
       {data.tiles.length === 0 ? (
         <NoLockers />
       ) : (
-        <div className={GRID}>
+        <div
+          className={cn(
+            GRID,
+            wall && "flex-1 @6xl:grid-rows-[auto_minmax(0,1fr)]",
+          )}
+        >
           <div className="[grid-area:figs]">
             <KeyFigures data={data} />
           </div>
           <section
             aria-labelledby="monitor-board"
-            className="space-y-2 [grid-area:board]"
+            className={cn(
+              "[grid-area:board]",
+              wall ? "flex min-h-0 flex-col gap-2" : "space-y-2",
+            )}
           >
             <h2
               id="monitor-board"
@@ -69,6 +77,7 @@ export function MonitorView({
             <LockerBoard
               tiles={data.tiles}
               showDoor={data.attention !== "system"}
+              fill={wall}
             />
           </section>
           <div className="flex flex-col gap-3 self-start [grid-area:side]">

@@ -115,15 +115,19 @@ function Tile({
 export function LockerBoard({
   tiles,
   showDoor,
+  fill = false,
 }: {
   tiles: readonly MonitorTile[];
   showDoor: boolean;
+  /** Wall mode: rows share the height left on screen. */
+  fill?: boolean;
 }) {
   const changed = useChanged(tiles);
   return (
     <ul
       className={cn(
         "grid gap-2",
+        fill && "min-h-0 flex-1 auto-rows-fr [&>li]:justify-center",
         tiles.length > DENSE_FROM
           ? "grid-cols-[repeat(auto-fill,minmax(7rem,1fr))]"
           : "grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]",
