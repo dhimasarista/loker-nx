@@ -1,0 +1,51 @@
+import type { Database } from "./database.js";
+import {
+  queryPage,
+  type Page,
+  type PageRequest,
+  type PageSpec,
+} from "./paging.js";
+import type { User } from "./users.js";
+
+type UserListRow = {
+  id: string;
+  email: string;
+  name: string;
+  role: User["role"];
+  created_at: string;
+  must_change_password: number;
+  disabled_at: string | null;
+};
+
+const LIKE = "LIKE ? ESCAPE '\\'";
+
+const SPEC: PageSpec<UserListRow, User> = {
+  select:
+    "u.id, u.email, u.name, u.role, u.created_at, u.must_change_password, u.disabled_at",
+  from: "FROM users u",
+  searchWhere: `(u.name ${LIKE} OR u.email ${LIKE})`,
+  searchParams: 2,
+  sortColumns: {
+    createdAt: "u.created_at",
+    name: "u.name COLLATE NOCASE",
+    email: "u.email COLLATE NOCASE",
+    role: "u.role",
+  },
+  defaultSort: "createdAt",
+  defaultDir: "asc",
+  tiebreak: "u.id",
+  map: (r) => ({
+    id: r.id,
+    email: r.email,
+    name: r.name,
+    role: r.role,
+    createdAt: r.created_at,
+    mustChangePassword: r.must_change_password === 1,
+    disabledAt: r.disabled_at,
+  }),
+};
+
+/** One page of users, searched by name or email. Never returns hashes. */
+export function queryUsers(db: Database, req: PageRequest): Page<User> {
+  return queryPage(db, SPEC, req);
+}

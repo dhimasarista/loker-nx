@@ -17,3 +17,8 @@ export * from "./alert-state.js";
 export * from "./accounts.js";
 export * from "./reminders.js";
 export * from "./monitor.js";
+export * from "./paging.js";
+export * from "./users-query.js";
+export * from "./audit-query.js";
+export * from "./lockers-query.js";
+export * from "./plc-clients.js";

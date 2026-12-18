@@ -132,4 +132,18 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE assignments ADD COLUMN reminded_at TEXT;
   `,
+  `
+  CREATE TABLE plc_clients (
+    ip TEXT PRIMARY KEY,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')),
+    unit_id INTEGER,
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 1,
+    decided_by TEXT,
+    decided_at TEXT,
+    notified_at TEXT
+  );
+  CREATE INDEX plc_clients_status ON plc_clients (status, last_seen);
+  `,
 ];
