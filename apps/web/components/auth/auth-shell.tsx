@@ -29,10 +29,9 @@ export function AuthShell({ title, description, children }: AuthShellProps) {
       <aside className="flex flex-col gap-6 bg-hero px-4 py-5 text-hero-foreground sm:px-8 lg:justify-between lg:px-12 lg:py-12">
         <Link
           href="/login"
-          className="flex w-fit items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-hero-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-hero"
+          className="flex min-h-11 w-fit items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-hero-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-hero"
         >
-          <Logo size={40} className="size-10 rounded-md" />
-          <span className="font-display text-2xl font-semibold">Loker</span>
+          <Logo className="text-3xl lg:text-5xl" />
         </Link>
         <p className="-mt-2 text-hero-muted lg:hidden">
           Pilih loker dan buka pintunya dari HP.

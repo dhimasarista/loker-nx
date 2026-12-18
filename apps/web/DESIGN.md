@@ -86,6 +86,10 @@ Fills against the panel are low (about 1.2:1 light), so a fill never stands alon
 | `font-numeral` | Doto (OFL, self-hosted by `next/font`) | Only the big figures on the monitor cards             | The dot-matrix look echoes the LED and segment displays on the PLC and kiosk hardware the system drives. It is a monospaced face, so figures keep one width (tabular) and do not jump when they change. Never used for text or small numbers, where dots get hard to read. |
 | `font-mono`    | Geist Mono                             | Register addresses, IP addresses, temporary passwords | Values a person copies or compares character by character.                                                                                                                                                                                                                 |
 
+### Brand
+
+Wordmark only, chosen by the owner: "LOKER" in Bricolage Grotesque ExtraBold (`font-extrabold`, `tracking-tighter`) as live text in `currentColor` (`components/logo.tsx`), so it follows the theme and the surface: 16.6:1 on the hero, 16.7:1 (light) and 17.4:1 (dark) on the page. The narrow rail uses the single "L" in the same face; the phone header and the sign-in screens use the full word, larger on sign-in. The app icon is a plain black tile with a white "L" (`app/icon.svg`, 18.7:1). Where the wordmark is a link its tap area is at least 44px. The starter "#ΣAC" mark and favicon were removed.
+
 ### Radius
 
 `--radius` 0.625rem. Panels and cells `rounded-xl`, buttons, inputs and segmented controls `rounded-lg`, status chips fully rounded. Chips are the only pill shape: a pill reads as a label, not a control.

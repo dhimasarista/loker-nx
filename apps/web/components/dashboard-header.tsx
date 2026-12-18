@@ -22,10 +22,9 @@ export function DashboardHeader({ user }: { user: Identity }) {
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b bg-background px-4 sm:px-6 md:justify-end lg:px-10">
       <Link
         href="/app/dashboard"
-        className="flex items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none md:hidden"
+        className="flex min-h-11 items-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none md:hidden"
       >
-        <Logo size={32} className="size-8 rounded-md" />
-        <span className="font-display text-lg font-semibold">Loker</span>
+        <Logo className="text-2xl" />
       </Link>
 
       <div className="flex items-center gap-2 sm:gap-4">

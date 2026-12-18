@@ -123,9 +123,12 @@ export function AppSidebar({ user }: { user: Identity }) {
         <Link
           href="/app/dashboard"
           aria-label="Loker, ke dashboard"
-          className={cn("rounded-lg", RAIL_FOCUS)}
+          className={cn(
+            "flex size-11 items-center justify-center rounded-lg",
+            RAIL_FOCUS,
+          )}
         >
-          <Logo size={40} className="size-10 rounded-md" />
+          <Logo variant="mark" className="text-4xl" />
         </Link>
         <ul className="flex flex-col gap-1.5">
           {itemsFor(user.role).map((item) => (
