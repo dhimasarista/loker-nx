@@ -1,7 +1,10 @@
+import { Panel, PanelHeader } from "@/components/app/panel";
 import type { MonitorData } from "@/lib/server/monitor-data";
+import { cn } from "@/lib/utils";
 
 /** One hour label every this many bars keeps the axis readable. */
 const LABEL_EVERY = 6;
+const TITLE = "Loker dipakai per jam, 24 jam terakhir";
 
 /** Axis top rounded up to an even number so the middle tick is whole. */
 function axisTop(max: number): number {
@@ -15,38 +18,34 @@ function ticks(top: number): readonly number[] {
 
 /**
  * Columns in plain HTML so the type scales with the wall mode rem. One
- * series, so no legend: the title names it. Hover shows the hour and the
- * count; the hidden table gives the same numbers to screen readers.
+ * series in the "in use" blue, so no legend: the title names it. Hover
+ * shows the hour and the count; the hidden table gives the same numbers to
+ * screen readers.
  */
-export function UsageChart({ usage }: { usage: MonitorData["usage"] }) {
-  const title = "Loker dipakai per jam, 24 jam terakhir";
+export function UsageChart({
+  usage,
+  className,
+}: {
+  usage: MonitorData["usage"];
+  className?: string;
+}) {
   if (usage.length === 0) {
     return (
-      <section
-        aria-labelledby="monitor-usage"
-        className="flex flex-col gap-2 rounded-xl border bg-card p-4"
-      >
-        <h2 id="monitor-usage" className="font-medium">
-          {title}
-        </h2>
-        <p className="text-muted-foreground">
+      <Panel aria-labelledby="monitor-usage" className={className}>
+        <PanelHeader titleId="monitor-usage" title={TITLE} />
+        <p className="px-4 py-4 text-muted-foreground sm:px-5">
           Belum ada loker yang dipakai dalam 24 jam terakhir.
         </p>
-      </section>
+      </Panel>
     );
   }
   const top = axisTop(Math.max(...usage.map((u) => u.count)));
   const scale = ticks(top);
   return (
-    <section
-      aria-labelledby="monitor-usage"
-      className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
-    >
-      <h2 id="monitor-usage" className="leading-tight font-medium">
-        {title}
-      </h2>
-      <div aria-hidden className="flex gap-2">
-        <div className="relative h-12 w-[2ch] shrink-0 text-right text-sm text-muted-foreground tabular-nums">
+    <Panel aria-labelledby="monitor-usage" className={cn(className)}>
+      <PanelHeader titleId="monitor-usage" title={TITLE} />
+      <div aria-hidden className="flex gap-2 px-4 pt-4 pb-3 sm:px-5">
+        <div className="relative h-16 w-[2ch] shrink-0 text-right text-sm text-muted-foreground tabular-nums">
           {scale.map((value) => (
             <span
               key={value}
@@ -58,7 +57,7 @@ export function UsageChart({ usage }: { usage: MonitorData["usage"] }) {
           ))}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="relative h-12">
+          <div className="relative h-16">
             {scale.map((value) => (
               <div
                 key={value}
@@ -74,7 +73,7 @@ export function UsageChart({ usage }: { usage: MonitorData["usage"] }) {
                 >
                   {u.count > 0 ? (
                     <div
-                      className="w-full max-w-4 rounded-t-[4px] bg-chart-1"
+                      className="w-full max-w-4 rounded-t-[4px] bg-use-solid"
                       style={{ height: `${(u.count / top) * 100}%` }}
                     />
                   ) : null}
@@ -98,7 +97,7 @@ export function UsageChart({ usage }: { usage: MonitorData["usage"] }) {
         </div>
       </div>
       <table className="sr-only">
-        <caption>{title}</caption>
+        <caption>{TITLE}</caption>
         <thead>
           <tr>
             <th scope="col">Jam</th>
@@ -114,6 +113,6 @@ export function UsageChart({ usage }: { usage: MonitorData["usage"] }) {
           ))}
         </tbody>
       </table>
-    </section>
+    </Panel>
   );
 }

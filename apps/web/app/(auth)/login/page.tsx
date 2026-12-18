@@ -33,7 +33,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     >
       {qrExpired ? (
         <Alert variant="destructive" className="mb-4">
-          <AlertDescription>QR sudah kedaluwarsa. Pindai ulang QR di kiosk.</AlertDescription>
+          <AlertDescription>
+            QR sudah kedaluwarsa. Pindai ulang QR di kiosk.
+          </AlertDescription>
         </Alert>
       ) : null}
       <Tabs defaultValue="login" className="gap-4">

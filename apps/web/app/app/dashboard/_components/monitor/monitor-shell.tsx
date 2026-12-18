@@ -136,7 +136,7 @@ export function MonitorShell({
       <div
         className={cn(
           "flex flex-col",
-          wall ? "min-h-full w-full gap-4 px-6 py-4" : "gap-6",
+          wall ? "min-h-full w-full gap-4 px-6 py-4 @4xl:h-full" : "gap-6",
         )}
       >
         <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
