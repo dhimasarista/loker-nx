@@ -96,23 +96,26 @@ export function UsageChart({
           </div>
         </div>
       </div>
-      <table className="sr-only">
-        <caption>{TITLE}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Jam</th>
-            <th scope="col">Loker dipakai</th>
-          </tr>
-        </thead>
-        <tbody>
-          {usage.map((u) => (
-            <tr key={u.hour}>
-              <td>{u.hour}</td>
-              <td>{u.count}</td>
+      {/* A table ignores the 1px sr-only box, so the wrapper hides it. */}
+      <div className="sr-only">
+        <table>
+          <caption>{TITLE}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Jam</th>
+              <th scope="col">Loker dipakai</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {usage.map((u) => (
+              <tr key={u.hour}>
+                <td>{u.hour}</td>
+                <td>{u.count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Panel>
   );
 }

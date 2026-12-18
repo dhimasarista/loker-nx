@@ -68,7 +68,10 @@ function WallLayout({ data }: { data: MonitorData }) {
       />
       <div className="flex min-h-0 flex-col gap-3">
         <AttentionList data={data} wall />
-        <SystemStatus system={data.system} compact />
+        {/* The banner above already explains a down system on the wall. */}
+        {data.attention === "system" ? null : (
+          <SystemStatus system={data.system} compact />
+        )}
         <RecentActivity items={data.activity} wall className="flex-1" />
       </div>
     </div>

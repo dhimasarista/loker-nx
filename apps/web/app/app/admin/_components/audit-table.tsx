@@ -43,7 +43,7 @@ const COLUMNS: DataTableColumn<AuditEntry>[] = [
   {
     id: "detail",
     header: "Detail",
-    className: "sm:max-w-xs sm:truncate",
+    className: "md:max-w-xs md:truncate",
     cell: (e) => e.detail ?? "-",
   },
 ];

@@ -68,8 +68,15 @@ function Row({
   compact: boolean;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-3 px-4 py-2.5 sm:px-5">
-      <dt className="w-[4.5em] shrink-0 font-semibold">{name}</dt>
+    <div
+      className={cn(
+        "flex min-w-0 items-center gap-x-3 gap-y-1 px-4 py-2.5 sm:px-5",
+        compact && "flex-wrap",
+      )}
+    >
+      <dt className={cn("shrink-0 font-semibold", !compact && "w-[4.5em]")}>
+        {name}
+      </dt>
       <dd className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <OnlineChip online={online} />
         <span

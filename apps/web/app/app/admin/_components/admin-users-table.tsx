@@ -123,7 +123,7 @@ export function AdminUsersTable({
     {
       id: "actions",
       header: "Aksi",
-      className: "sm:min-w-[21rem]",
+      className: "md:min-w-[21rem]",
       cell: (u) => <UserActions user={u} isSelf={u.id === currentUserId} />,
     },
   ];

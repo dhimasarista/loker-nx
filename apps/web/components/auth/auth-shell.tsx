@@ -25,7 +25,7 @@ const LEGEND = [
  */
 export function AuthShell({ title, description, children }: AuthShellProps) {
   return (
-    <div className="grid min-h-svh bg-background lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div className="grid min-h-svh grid-rows-[auto_1fr] bg-background lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-1">
       <aside className="flex flex-col gap-6 bg-hero px-4 py-5 text-hero-foreground sm:px-8 lg:justify-between lg:px-12 lg:py-12">
         <Link
           href="/login"
@@ -34,6 +34,9 @@ export function AuthShell({ title, description, children }: AuthShellProps) {
           <Logo size={40} className="size-10 rounded-md" />
           <span className="font-display text-2xl font-semibold">Loker</span>
         </Link>
+        <p className="-mt-2 text-hero-muted lg:hidden">
+          Pilih loker dan buka pintunya dari HP.
+        </p>
         <div className="hidden max-w-md lg:block">
           <p className="font-display text-4xl leading-tight font-semibold xl:text-5xl">
             Pilih loker dan buka pintunya dari HP.

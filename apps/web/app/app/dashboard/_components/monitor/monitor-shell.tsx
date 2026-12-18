@@ -144,7 +144,7 @@ export function MonitorShell({
             <h1
               className={cn(
                 "font-display font-semibold tracking-tight",
-                wall ? "text-3xl" : "text-2xl",
+                wall ? "text-3xl" : "text-3xl sm:text-4xl",
               )}
             >
               Status loker

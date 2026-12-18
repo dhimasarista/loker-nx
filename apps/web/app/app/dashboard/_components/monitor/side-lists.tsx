@@ -46,8 +46,10 @@ function systemItems(system: MonitorData["system"]): AttentionItem[] {
 
 /** Action first: the system, then open doors, then rentals about to end. */
 function attentionItems(data: MonitorData): AttentionItem[] {
+  // While the gateway or PLC is down the stored door states are stale.
+  const doorsKnown = data.attention !== "system";
   const doors = data.tiles
-    .filter((t) => t.door === "open")
+    .filter((t) => doorsKnown && t.door === "open")
     .map<AttentionItem>((t) => ({
       key: `door-${t.id}`,
       tone: "alert",

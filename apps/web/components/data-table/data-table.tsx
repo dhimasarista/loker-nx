@@ -130,7 +130,7 @@ function EmptyState({
 /**
  * A table whose search, sort and pages live on the server. It only renders
  * the rows it is given and writes the person's choices into the URL.
- * Below the sm breakpoint every row becomes a stacked block, so the page
+ * Below the md breakpoint every row becomes a stacked block, so the page
  * itself never scrolls sideways.
  */
 export function DataTable<T>({
@@ -173,8 +173,8 @@ export function DataTable<T>({
             onClear={() => go({ q: undefined })}
           />
         ) : (
-          <Table aria-label={label} className="max-sm:block">
-            <TableHeader className="max-sm:hidden">
+          <Table aria-label={label} className="max-md:block">
+            <TableHeader className="max-md:hidden">
               <TableRow>
                 {columns.map((column) => (
                   <TableHead
@@ -192,11 +192,11 @@ export function DataTable<T>({
                 ))}
               </TableRow>
             </TableHeader>
-            <TableBody className="max-sm:block">
+            <TableBody className="max-md:block">
               {rows.map((row) => (
                 <TableRow
                   key={getRowKey(row)}
-                  className="max-sm:block max-sm:px-1 max-sm:py-2.5"
+                  className="max-md:block max-md:px-1 max-md:py-2.5"
                 >
                   {columns.map((column) => (
                     <TableCell
@@ -204,9 +204,9 @@ export function DataTable<T>({
                       data-label={column.header}
                       className={cn(
                         "px-3",
-                        "max-sm:flex max-sm:items-start max-sm:justify-between max-sm:gap-4 max-sm:py-1.5 max-sm:text-right max-sm:break-words max-sm:whitespace-normal",
-                        "max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-xs max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]",
-                        "max-sm:[&_button]:min-h-11",
+                        "max-md:flex max-md:items-start max-md:justify-between max-md:gap-4 max-md:py-1.5 max-md:text-right max-md:break-words max-md:whitespace-normal",
+                        "max-md:before:shrink-0 max-md:before:text-left max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:content-[attr(data-label)]",
+                        "max-md:[&_button]:min-h-11",
                         column.className,
                       )}
                     >

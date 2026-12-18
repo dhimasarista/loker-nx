@@ -143,7 +143,7 @@ export function AdminLockersTable({
     {
       id: "actions",
       header: "Aksi",
-      className: "sm:min-w-[28rem]",
+      className: "md:min-w-[28rem]",
       cell: (l) => <LockerActions locker={l} users={users} />,
     },
   ];

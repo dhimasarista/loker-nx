@@ -180,7 +180,7 @@ export function KeyFigures({
   wall?: boolean;
 }) {
   return (
-    <dl className="grid grid-cols-1 gap-3 min-[26rem]:grid-cols-2 @4xl:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-3 @4xl:grid-cols-4">
       {figuresOf(data).map((figure) => (
         <FigureCard key={figure.key} figure={figure} wall={wall} />
       ))}
