@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { IDLE_STATE, type ActionState } from "@/lib/action-state";
+import { STRONG_FOCUS } from "@/lib/focus-ring";
+import { cn } from "@/lib/utils";
 import { ActionMessage } from "./action-message";
 
 type ServerAction = (
@@ -28,6 +30,8 @@ type ActionButtonProps = {
   variant?: "default" | "outline" | "destructive" | "secondary" | "ghost";
   size?: "default" | "sm" | "xs";
   confirm?: { title: string; description: string; confirmLabel: string };
+  /** Full width and 44 px tall, for the phone view. */
+  fullWidth?: boolean;
 };
 
 /** One Server Action behind a button, optionally behind a confirm dialog. */
@@ -38,6 +42,7 @@ export function ActionButton({
   variant = "outline",
   size = "sm",
   confirm,
+  fullWidth = false,
 }: ActionButtonProps) {
   const [state, dispatch, pending] = useActionState(action, IDLE_STATE);
 
@@ -54,13 +59,19 @@ export function ActionButton({
       size={size}
       disabled={pending}
       onClick={confirm ? undefined : run}
+      className={cn(fullWidth && "h-11 w-full", fullWidth && STRONG_FOCUS)}
     >
       {pending ? "Memproses..." : label}
     </Button>
   );
 
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div
+      className={cn(
+        "flex flex-col gap-1",
+        fullWidth ? "items-stretch" : "items-start",
+      )}
+    >
       {confirm ? (
         <AlertDialog>
           <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>

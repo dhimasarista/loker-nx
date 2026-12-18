@@ -13,7 +13,7 @@ import {
   setUserRoleAction,
 } from "@/lib/actions/admin-actions";
 import { ROLE_LABEL, formatDateTime } from "@/lib/labels";
-import { ActionButton } from "./action-button";
+import { ActionButton } from "@/app/app/dashboard/_components/action-button";
 import { ResetPasswordDialog } from "./reset-password-dialog";
 
 function UserStatus({ user }: { user: User }) {

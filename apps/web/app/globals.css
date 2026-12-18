@@ -178,6 +178,13 @@
   --ring: var(--cyan);
 }
 
+/* Wall monitor (/app/dashboard?wall=1): 1rem grows with the screen, 24px at
+   1920 wide, so the whole layout scales as one and body text stays readable
+   from 2 to 3 metres. */
+html:has([data-wall-mode]) {
+  font-size: clamp(16px, 1.25vw, 40px);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

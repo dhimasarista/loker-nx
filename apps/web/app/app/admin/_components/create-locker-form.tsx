@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createLockerAction } from "@/lib/actions/admin-actions";
 import { IDLE_STATE } from "@/lib/action-state";
-import { ActionMessage } from "./action-message";
+import { ActionMessage } from "@/app/app/dashboard/_components/action-message";
 
 const MAX_REGISTER = 65535;
 

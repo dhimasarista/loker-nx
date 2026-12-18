@@ -21,8 +21,8 @@ import {
 } from "@/components/ui/select";
 import { adminAssignAction } from "@/lib/actions/admin-actions";
 import { IDLE_STATE, type ActionState } from "@/lib/action-state";
-import { ActionMessage } from "./action-message";
-import { DaysSelect } from "./days-select";
+import { ActionMessage } from "@/app/app/dashboard/_components/action-message";
+import { DaysSelect } from "@/app/app/dashboard/_components/days-select";
 
 type UserOption = { readonly id: string; readonly label: string };
 

@@ -14,10 +14,19 @@ import {
 import { Label } from "@/components/ui/label";
 import { IDLE_STATE, type ActionState } from "@/lib/action-state";
 import { extendLockerAction } from "@/lib/actions/locker-actions";
+import { STRONG_FOCUS } from "@/lib/focus-ring";
+import { cn } from "@/lib/utils";
 import { ActionMessage } from "./action-message";
 import { DaysSelect } from "./days-select";
 
-export function ExtendDialog({ lockerLabel }: { lockerLabel: string }) {
+export function ExtendDialog({
+  lockerLabel,
+  fullWidth = false,
+}: {
+  lockerLabel: string;
+  /** Full width and 44 px tall, for the phone view. */
+  fullWidth?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState(1);
   const [state, dispatch, pending] = useActionState(
@@ -36,10 +45,22 @@ export function ExtendDialog({ lockerLabel }: { lockerLabel: string }) {
   };
 
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div
+      className={cn(
+        "flex flex-col gap-1",
+        fullWidth ? "items-stretch" : "items-start",
+      )}
+    >
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
-          <Button type="button" variant="outline">
+          <Button
+            type="button"
+            variant="outline"
+            className={cn(
+              fullWidth && "h-11 w-full",
+              fullWidth && STRONG_FOCUS,
+            )}
+          >
             Perpanjang
           </Button>
         </DialogTrigger>

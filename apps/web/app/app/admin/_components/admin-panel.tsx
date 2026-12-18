@@ -18,8 +18,7 @@ export function AdminPanel({
   }));
 
   return (
-    <section className="space-y-4">
-      <h2 className="text-lg font-semibold">Admin</h2>
+    <section aria-label="Data loker, pengguna, dan audit">
       <Tabs defaultValue="lockers" className="gap-4">
         <TabsList>
           <TabsTrigger value="lockers">Loker</TabsTrigger>

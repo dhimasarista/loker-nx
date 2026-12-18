@@ -1,6 +1,11 @@
 "use client";
 
-import { Cpu, LayoutDashboard, UserRound } from "lucide-react";
+import {
+  Cpu,
+  LayoutDashboard,
+  SlidersHorizontal,
+  UserRound,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type * as React from "react";
@@ -16,6 +21,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import { useWallMode } from "@/components/use-wall-mode";
 import { initials, type Identity } from "@/lib/identity";
 import { ROLE_LABEL } from "@/lib/labels";
 
@@ -25,6 +31,12 @@ const MENU = [
     url: "/app/dashboard",
     icon: LayoutDashboard,
     adminOnly: false,
+  },
+  {
+    title: "Kelola",
+    url: "/app/admin",
+    icon: SlidersHorizontal,
+    adminOnly: true,
   },
   { title: "Sistem", url: "/app/system", icon: Cpu, adminOnly: true },
   { title: "Akun", url: "/app/account", icon: UserRound, adminOnly: false },
@@ -36,7 +48,10 @@ type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
 
 export function AppSidebar({ user, ...props }: AppSidebarProps) {
   const pathname = usePathname();
+  const wall = useWallMode(user.role);
   const avatar = initials(user.name);
+
+  if (wall) return null;
 
   return (
     <Sidebar

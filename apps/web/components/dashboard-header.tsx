@@ -5,6 +5,7 @@ import * as React from "react";
 import { ModeToggle } from "@/components/mode-toggle";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { useWallMode } from "@/components/use-wall-mode";
 import { logoutAction } from "@/lib/actions/auth-actions";
 import { initials, type Identity } from "@/lib/identity";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,7 @@ const SCROLL_THRESHOLD_PX = 20;
 
 export function DashboardHeader({ user }: { user: Identity }) {
   const [scrolled, setScrolled] = React.useState(false);
+  const wall = useWallMode(user.role);
 
   React.useEffect(() => {
     const handleScroll = () =>
@@ -20,6 +22,8 @@ export function DashboardHeader({ user }: { user: Identity }) {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  if (wall) return null;
 
   return (
     <header

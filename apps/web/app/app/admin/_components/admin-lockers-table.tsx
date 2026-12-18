@@ -13,9 +13,9 @@ import {
   setLockerDisabledAction,
 } from "@/lib/actions/admin-actions";
 import { DOOR_LABEL, LOCKER_STATUS_LABEL, formatDateTime } from "@/lib/labels";
-import { ActionButton } from "./action-button";
+import { ActionButton } from "@/app/app/dashboard/_components/action-button";
 import { AssignDialog } from "./assign-dialog";
-import { UnlockButton } from "./unlock-button";
+import { UnlockButton } from "@/app/app/dashboard/_components/unlock-button";
 
 type UserOption = { readonly id: string; readonly label: string };
 

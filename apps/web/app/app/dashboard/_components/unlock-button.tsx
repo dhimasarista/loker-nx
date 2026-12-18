@@ -3,6 +3,7 @@
 import { LockOpen } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { STRONG_FOCUS } from "@/lib/focus-ring";
 import { cn } from "@/lib/utils";
 import { runUnlock, type UnlockOutcome } from "./unlock-command";
 
@@ -15,12 +16,15 @@ type UnlockButtonProps = {
   lockerId: string;
   size?: "default" | "sm" | "lg";
   label?: string;
+  /** Full width and 44 px tall, for the phone view. */
+  fullWidth?: boolean;
 };
 
 export function UnlockButton({
   lockerId,
   size = "default",
   label = "Buka",
+  fullWidth = false,
 }: UnlockButtonProps) {
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
 
@@ -31,12 +35,18 @@ export function UnlockButton({
   };
 
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div
+      className={cn(
+        "flex flex-col gap-1",
+        fullWidth ? "items-stretch" : "items-start",
+      )}
+    >
       <Button
         type="button"
         size={size}
         onClick={unlock}
         disabled={phase.kind === "working"}
+        className={cn(fullWidth && "h-11 w-full", fullWidth && STRONG_FOCUS)}
       >
         <LockOpen className="h-4 w-4" />
         {phase.kind === "working" ? "Membuka..." : label}
