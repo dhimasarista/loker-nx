@@ -14,6 +14,9 @@ export const PORT = 3100;
 export const SMTP_PORT = 2526;
 export const BASE_URL = `http://127.0.0.1:${PORT}`;
 
+/** Name of the session cookie, as set by apps/web/lib/server/session.ts. */
+export const SESSION_COOKIE = "loker_session";
+
 export const KIOSK_TOKEN = "e2e-kiosk-token-0123456789abcdefghijkl";
 export const ADMIN = {
   email: "admin@e2e.local",

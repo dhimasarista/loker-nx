@@ -1,8 +1,21 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { createUser, hashPassword, openDatabase } from "@loker/core";
+import {
+  createSession,
+  createUser,
+  findUserByEmail,
+  hashPassword,
+  openDatabase,
+} from "@loker/core";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import { ADMIN, DB_PATH, KIOSK_TOKEN, MAIL_DIR } from "./env";
+import {
+  ADMIN,
+  BASE_URL,
+  DB_PATH,
+  KIOSK_TOKEN,
+  MAIL_DIR,
+  SESSION_COOKIE,
+} from "./env";
 
 let counter = 0;
 
@@ -62,8 +75,39 @@ export async function login(
   await panel.getByRole("button", { name: "Masuk" }).click();
 }
 
-export async function loginAsAdmin(page: Page): Promise<void> {
+/** The admin signs in through the form, as on the real login page. */
+export async function loginAsAdminThroughForm(page: Page): Promise<void> {
   await login(page, ADMIN.email, ADMIN.password);
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+}
+
+/**
+ * Signs the admin in with a fresh session made straight in the e2e database.
+ * Sign-in through the form is rate limited per email and IP (10 per 15
+ * minutes), and the suite needs the admin more often than that, so only
+ * loginAsAdminThroughForm uses the form. Each call is its own session, so a
+ * test that logs out does not sign the next test out.
+ */
+export async function loginAsAdmin(page: Page): Promise<void> {
+  const db = openDatabase(DB_PATH);
+  let token: string;
+  try {
+    const admin = findUserByEmail(db, ADMIN.email);
+    if (!admin) throw new Error("the e2e admin was not seeded");
+    token = createSession(db, admin.id, new Date()).token;
+  } finally {
+    db.close();
+  }
+  await page.context().addCookies([
+    {
+      name: SESSION_COOKIE,
+      value: token,
+      url: BASE_URL,
+      httpOnly: true,
+      sameSite: "Lax",
+    },
+  ]);
+  await page.goto("/app/dashboard");
   await expect(page).toHaveURL(/\/app\/dashboard/);
 }
 

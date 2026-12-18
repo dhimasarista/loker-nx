@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   login,
   loginAsAdmin,
+  loginAsAdminThroughForm,
   logout,
   register,
   seedUser,
@@ -84,7 +85,7 @@ test("admin issues a temporary password that must be replaced", async ({
 }) => {
   const { email } = await seedUser("Sementara", "lama-12345");
 
-  await loginAsAdmin(page);
+  await loginAsAdminThroughForm(page);
   await openUsersTab(page, email);
   const row = page.getByRole("row").filter({ hasText: email });
   await row.getByRole("button", { name: "Reset password" }).click();
