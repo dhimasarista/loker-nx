@@ -21,9 +21,10 @@ test("user books a locker, scans the kiosk QR, opens and releases it", async ({
   const label = (await firstLocker.first().locator("p").first().textContent())!;
   await firstLocker.first().getByRole("button", { name: "Pakai" }).click();
 
-  const card = page
-    .getByText("Loker kamu")
-    .locator("xpath=ancestor::*[@data-slot='card'][1]");
+  // The page title also reads "Loker kamu"; the card is the one to act on.
+  const card = page.locator("[data-slot='card']").filter({
+    hasText: "Loker kamu",
+  });
   await expect(card).toContainText(label);
 
   // Without the kiosk scan the door must stay shut.

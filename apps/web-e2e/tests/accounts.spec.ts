@@ -17,7 +17,10 @@ async function changePassword(page: Page, current: string, next: string) {
   await expect(page.getByText(/^Password diganti/)).toBeVisible();
 }
 
+/** User management lives on Kelola (/app/admin) since the dashboard became the monitor. */
 async function openUsersTab(page: Page) {
+  await page.getByRole("link", { name: "Kelola" }).click();
+  await expect(page).toHaveURL(/\/app\/admin/);
   await page.getByRole("tab", { name: "Pengguna" }).click();
 }
 

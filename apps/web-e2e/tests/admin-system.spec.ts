@@ -46,6 +46,31 @@ test("admin rewires a locker to new PLC addresses", async ({ page }) => {
   await expect(dialog.getByText("Alamat PLC sudah dipakai A01")).toBeVisible();
 });
 
+test("admin dashboard is the monitor, Kelola holds the tables", async ({
+  page,
+}) => {
+  await page.goto("/app/dashboard");
+  await expect(
+    page.getByRole("heading", { name: "Status loker", level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "Sistem" })).toBeVisible();
+  // The wall shows no holder identity.
+  await expect(page.getByText(/@e2e\.local/)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Layar penuh" }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard\?wall=1/);
+  await expect(page.getByRole("link", { name: "Kelola" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Tutup mode dinding" }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard$/);
+
+  await page.getByRole("link", { name: "Kelola" }).click();
+  await expect(page).toHaveURL(/\/app\/admin/);
+  for (const tab of ["Loker", "Pengguna", "Audit"]) {
+    await expect(page.getByRole("tab", { name: tab })).toBeVisible();
+  }
+  await expect(page.getByRole("button", { name: "Tambah" })).toBeVisible();
+});
+
 test("a regular user neither sees nor opens the Sistem page", async ({
   page,
 }) => {
@@ -55,6 +80,9 @@ test("a regular user neither sees nor opens the Sistem page", async ({
   await expect(page).toHaveURL(/\/app\/dashboard/);
   await expect(page.getByRole("link", { name: "Sistem" })).toHaveCount(0);
   await page.goto("/app/system");
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+  await expect(page.getByRole("link", { name: "Kelola" })).toHaveCount(0);
+  await page.goto("/app/admin");
   await expect(page).toHaveURL(/\/app\/dashboard/);
   const response = await page.request.post("/api/system/io", {
     headers: { origin: page.url().replace(/\/app.*$/, "") },
