@@ -117,3 +117,22 @@ export function rentalEndingEmail(input: {
       SIGNATURE,
   };
 }
+
+export function plcClientPendingEmail(input: {
+  readonly ip: string;
+  readonly unitId: number | null;
+  readonly url?: string;
+}): EmailContent {
+  const unit = input.unitId === null ? "" : ` (unit id ${input.unitId})`;
+  const link = input.url ? `\n\nBuka halaman Sistem: ${input.url}` : "";
+  return {
+    subject: `[Loker] Client PLC baru menunggu persetujuan: ${input.ip}`,
+    text:
+      `Ada client Modbus dari ${input.ip}${unit} yang mencoba terhubung ke gateway. ` +
+      `Gateway tidak menjawabnya sampai ada yang menyetujui.\n\n` +
+      `Kalau ini PLC loker kamu, setujui di halaman Sistem, bagian Permintaan koneksi PLC. ` +
+      `Kalau kamu tidak mengenal alamat ini, tolak, dan cek apakah ada perangkat lain di jaringan PLC.` +
+      link +
+      SIGNATURE,
+  };
+}
