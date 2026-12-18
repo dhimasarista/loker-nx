@@ -2,34 +2,34 @@
 
 import {
   Cpu,
-  LayoutDashboard,
+  LayoutGrid,
+  Moon,
   SlidersHorizontal,
+  Sun,
   UserRound,
+  type LucideIcon,
 } from "lucide-react";
+import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type * as React from "react";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarRail,
-} from "@/components/ui/sidebar";
+import { Logo } from "@/components/logo";
 import { useWallMode } from "@/components/use-wall-mode";
-import { initials, type Identity } from "@/lib/identity";
-import { ROLE_LABEL } from "@/lib/labels";
+import type { Identity } from "@/lib/identity";
+import { cn } from "@/lib/utils";
 
-const MENU = [
+type NavItem = {
+  readonly title: string;
+  readonly url: string;
+  /** Grid = the locker map, sliders = settings, CPU = the PLC side, person = own account. */
+  readonly icon: LucideIcon;
+  readonly adminOnly: boolean;
+};
+
+const MENU: readonly NavItem[] = [
   {
     title: "Dashboard",
     url: "/app/dashboard",
-    icon: LayoutDashboard,
+    icon: LayoutGrid,
     adminOnly: false,
   },
   {
@@ -40,94 +40,139 @@ const MENU = [
   },
   { title: "Sistem", url: "/app/system", icon: Cpu, adminOnly: true },
   { title: "Akun", url: "/app/account", icon: UserRound, adminOnly: false },
-] as const;
+];
 
-type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
-  user: Identity;
-};
+const RAIL_FOCUS =
+  "outline-none focus-visible:ring-2 focus-visible:ring-hero-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-hero";
 
-export function AppSidebar({ user, ...props }: AppSidebarProps) {
+function itemsFor(role: Identity["role"]): readonly NavItem[] {
+  return MENU.filter((item) => !item.adminOnly || role === "admin");
+}
+
+function isActive(pathname: string, url: string): boolean {
+  return pathname === url || pathname.startsWith(`${url}/`);
+}
+
+/** Icon over label; the active item is a filled light block on the dark rail. */
+function NavLink({
+  item,
+  active,
+  className,
+}: {
+  item: NavItem;
+  active: boolean;
+  className?: string;
+}) {
+  return (
+    <Link
+      href={item.url}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium transition-colors",
+        RAIL_FOCUS,
+        active
+          ? "bg-hero-foreground text-hero"
+          : "text-hero-muted hover:bg-hero-raised hover:text-hero-foreground",
+        className,
+      )}
+    >
+      <item.icon aria-hidden className="size-5" strokeWidth={2.25} />
+      {item.title}
+    </Link>
+  );
+}
+
+function ThemeButton() {
+  const { theme, resolvedTheme, setTheme } = useTheme();
+  const current = theme === "system" ? resolvedTheme : theme;
+  const dark = current === "dark";
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(dark ? "light" : "dark")}
+      className={cn(
+        "flex w-[4.5rem] flex-col items-center gap-1 rounded-lg py-2.5 text-xs font-medium text-hero-muted transition-colors hover:bg-hero-raised hover:text-hero-foreground",
+        RAIL_FOCUS,
+      )}
+    >
+      <Sun aria-hidden className="size-5 dark:hidden" strokeWidth={2.25} />
+      <Moon
+        aria-hidden
+        className="hidden size-5 dark:block"
+        strokeWidth={2.25}
+      />
+      <span>
+        Tema<span className="sr-only">, ganti ke tema lain</span>
+      </span>
+    </button>
+  );
+}
+
+/** Desktop navigation: a narrow dark rail on md and up. */
+export function AppSidebar({ user }: { user: Identity }) {
   const pathname = usePathname();
   const wall = useWallMode(user.role);
-  const avatar = initials(user.name);
-
   if (wall) return null;
 
   return (
-    <Sidebar
-      collapsible="icon"
-      {...props}
-      className="border-r-0 bg-background/50"
+    <nav
+      aria-label="Menu utama"
+      className="sticky top-0 hidden h-svh w-[5.5rem] shrink-0 flex-col items-center gap-6 border-r border-hero-border bg-hero py-4 text-hero-foreground md:flex"
     >
-      <SidebarHeader className="px-3 pt-5 pb-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-2">
-        <div className="w-full group-data-[collapsible=icon]:hidden">
-          <div className="flex items-center gap-3 overflow-hidden rounded-xl border border-border/70 bg-card/70 p-3 shadow-xs">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary">
-              <span className="text-xs font-bold text-primary-foreground">
-                {avatar}
-              </span>
-            </div>
-            <div className="flex min-w-0 flex-col">
-              <span className="block truncate text-sm font-bold text-foreground">
-                {user.name}
-              </span>
-              <span className="block truncate text-xs text-muted-foreground">
-                {user.email}
-              </span>
-              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                {ROLE_LABEL[user.role]}
-              </span>
-            </div>
-          </div>
-        </div>
-        <div className="mt-1 hidden aspect-square size-10 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary shadow-xs group-data-[collapsible=icon]:flex">
-          <span className="text-[10px] font-bold text-primary-foreground">
-            {avatar}
-          </span>
-        </div>
-      </SidebarHeader>
+      <Link
+        href="/app/dashboard"
+        aria-label="Loker, ke dashboard"
+        className={cn("rounded-lg", RAIL_FOCUS)}
+      >
+        <Logo size={40} className="size-10 rounded-md" />
+      </Link>
+      <ul className="flex flex-col gap-1.5">
+        {itemsFor(user.role).map((item) => (
+          <li key={item.url}>
+            <NavLink
+              item={item}
+              active={isActive(pathname, item.url)}
+              className="w-[4.5rem] py-2.5"
+            />
+          </li>
+        ))}
+      </ul>
+      <div className="mt-auto">
+        <ThemeButton />
+      </div>
+    </nav>
+  );
+}
 
-      <SidebarContent className="flex scrollbar-none flex-col gap-6 px-2 pb-6">
-        <SidebarGroup>
-          <SidebarGroupLabel className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground/60 group-data-[collapsible=icon]:hidden">
-            MENU
-          </SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-1">
-              {MENU.filter(
-                (item) => !item.adminOnly || user.role === "admin",
-              ).map((item) => {
-                const isActive =
-                  pathname === item.url || pathname.startsWith(`${item.url}/`);
-                return (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={isActive}
-                      tooltip={item.title}
-                      className={`h-11 px-4 font-medium transition-all group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:!h-12 group-data-[collapsible=icon]:!w-12 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:!px-0 hover:bg-transparent hover:text-foreground ${
-                        isActive
-                          ? "relative bg-transparent font-semibold text-foreground before:absolute before:top-1/2 before:left-0 before:h-2/3 before:w-1 before:-translate-y-1/2 before:rounded-r-full before:bg-primary"
-                          : "bg-transparent text-muted-foreground/80 hover:text-foreground"
-                      }`}
-                    >
-                      <Link href={item.url} className="flex items-center gap-3">
-                        <item.icon
-                          className={`h-5 w-5 shrink-0 ${isActive ? "text-primary" : "text-muted-foreground/80"}`}
-                        />
-                        <span className="group-data-[collapsible=icon]:hidden">
-                          {item.title}
-                        </span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
-      <SidebarRail />
-    </Sidebar>
+/**
+ * Phone navigation: the same two to four destinations in a bottom bar, one
+ * thumb tap away. The page reserves its height (pb-24 on main).
+ */
+export function BottomNav({ user }: { user: Identity }) {
+  const pathname = usePathname();
+  const wall = useWallMode(user.role);
+  if (wall) return null;
+  const items = itemsFor(user.role);
+
+  return (
+    <nav
+      aria-label="Menu utama"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-hero-border bg-hero px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-hero-foreground md:hidden"
+    >
+      <ul
+        className="grid gap-1.5"
+        style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}
+      >
+        {items.map((item) => (
+          <li key={item.url}>
+            <NavLink
+              item={item}
+              active={isActive(pathname, item.url)}
+              className="min-h-14 w-full py-1.5"
+            />
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

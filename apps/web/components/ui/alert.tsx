@@ -4,13 +4,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
-  "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
+  "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-xl border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
   {
     variants: {
+      // Tones follow the semantic set in DESIGN.md; the title always says
+      // the state in words, so the colour is never the only signal.
       variant: {
         default: "bg-card text-card-foreground",
+        ok: "border-ok-ink/25 bg-ok text-ok-ink *:data-[slot=alert-description]:text-ok-ink",
+        use: "border-use-ink/25 bg-use text-use-ink *:data-[slot=alert-description]:text-use-ink",
+        warn: "border-warn-ink/25 bg-warn text-warn-ink *:data-[slot=alert-description]:text-warn-ink",
         destructive:
-          "bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 [&>svg]:text-current",
+          "border-alert-ink/25 bg-alert text-alert-ink *:data-[slot=alert-description]:text-alert-ink",
       },
     },
     defaultVariants: {
@@ -39,7 +44,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="alert-title"
       className={cn(
-        "col-start-2 line-clamp-1 min-h-4 font-medium tracking-tight",
+        "col-start-2 min-h-4 font-medium tracking-tight",
         className,
       )}
       {...props}

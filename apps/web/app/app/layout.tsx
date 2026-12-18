@@ -1,6 +1,5 @@
-import { AppSidebar } from "@/components/app-sidebar";
+import { AppSidebar, BottomNav } from "@/components/app-sidebar";
 import { DashboardHeader } from "@/components/dashboard-header";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { requireUser } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
@@ -14,14 +13,15 @@ export default async function AppLayout({
   const identity = { name: user.name, email: user.email, role: user.role };
 
   return (
-    <SidebarProvider>
+    <div className="flex min-h-svh bg-background">
       <AppSidebar user={identity} />
-      <SidebarInset className="min-w-0 bg-zinc-50 dark:bg-zinc-950/50">
+      <div className="flex min-w-0 flex-1 flex-col">
         <DashboardHeader user={identity} />
-        <main className="mx-auto h-full w-full flex-1 overflow-hidden p-4 sm:p-8">
+        <main className="w-full flex-1 px-4 pt-5 pb-28 sm:px-6 md:pb-10 lg:px-10 lg:pt-8">
           {children}
         </main>
-      </SidebarInset>
-    </SidebarProvider>
+      </div>
+      <BottomNav user={identity} />
+    </div>
   );
 }

@@ -31,7 +31,7 @@ export function TablePager({
 }: TablePagerProps) {
   const sizeId = `${idPrefix}-size`;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t p-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t px-3 py-3 sm:px-4">
       <div className="flex items-center gap-2 text-sm">
         <label htmlFor={sizeId} className="text-muted-foreground">
           Baris per halaman

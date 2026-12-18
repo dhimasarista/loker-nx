@@ -1,61 +1,59 @@
 "use client";
 
 import { LogOut } from "lucide-react";
-import * as React from "react";
+import Link from "next/link";
 import { ModeToggle } from "@/components/mode-toggle";
+import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useWallMode } from "@/components/use-wall-mode";
 import { logoutAction } from "@/lib/actions/auth-actions";
 import { initials, type Identity } from "@/lib/identity";
-import { cn } from "@/lib/utils";
+import { ROLE_LABEL } from "@/lib/labels";
 
-const SCROLL_THRESHOLD_PX = 20;
-
+/**
+ * Utility bar: the compact profile and Keluar. On phones it also carries the
+ * logo and the theme button, which live in the rail on wider screens.
+ */
 export function DashboardHeader({ user }: { user: Identity }) {
-  const [scrolled, setScrolled] = React.useState(false);
   const wall = useWallMode(user.role);
-
-  React.useEffect(() => {
-    const handleScroll = () =>
-      setScrolled(window.scrollY > SCROLL_THRESHOLD_PX);
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
   if (wall) return null;
 
   return (
-    <header
-      className={cn(
-        "sticky top-0 z-50 flex h-20 shrink-0 items-center justify-between px-4 transition-all duration-300 sm:px-8",
-        scrolled
-          ? "mt-0 border-b border-border bg-background/80 shadow-xs backdrop-blur-md"
-          : "mt-2 border-b-0 bg-transparent",
-      )}
-    >
-      <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b bg-background px-4 sm:px-6 md:justify-end lg:px-10">
+      <Link
+        href="/app/dashboard"
+        className="flex items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none md:hidden"
+      >
+        <Logo size={32} className="size-8 rounded-md" />
+        <span className="font-display text-lg font-semibold">Loker</span>
+      </Link>
 
-      <div className="flex items-center gap-3 sm:gap-6">
-        <div className="hidden sm:block">
+      <div className="flex items-center gap-2 sm:gap-4">
+        <div className="md:hidden">
           <ModeToggle />
         </div>
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+        <div className="flex items-center gap-2.5">
+          <span
+            aria-hidden
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground"
+          >
             {initials(user.name)}
-          </div>
-          <div className="hidden flex-col text-sm md:flex">
-            <span className="leading-none font-semibold text-foreground">
+          </span>
+          <span className="hidden min-w-0 flex-col leading-tight sm:flex">
+            <span className="max-w-[14rem] truncate text-sm font-semibold">
               {user.name}
             </span>
-            <span className="mt-1 text-xs text-muted-foreground">
-              {user.email}
+            <span className="max-w-[14rem] truncate text-xs text-muted-foreground">
+              {ROLE_LABEL[user.role]} · {user.email}
             </span>
-          </div>
+          </span>
+          <span className="sr-only sm:hidden">
+            Masuk sebagai {user.name}, {ROLE_LABEL[user.role]}
+          </span>
         </div>
         <form action={logoutAction}>
-          <Button type="submit" variant="outline" size="sm">
-            <LogOut className="h-4 w-4" />
+          <Button type="submit" variant="outline" className="h-10">
+            <LogOut aria-hidden />
             <span>Keluar</span>
           </Button>
         </form>

@@ -75,7 +75,10 @@ function SortHeader<T>({
       size="sm"
       onClick={() => onSort(key, next)}
       aria-label={`Urutkan ${column.header.toLowerCase()}`}
-      className="-ml-2 h-8 px-2 font-medium"
+      className={cn(
+        "-ml-2 h-8 px-2 text-xs font-medium",
+        active ? "text-foreground" : "text-muted-foreground",
+      )}
     >
       {column.header}
       <Icon
@@ -106,7 +109,7 @@ function EmptyState({
 }) {
   const searching = q !== "";
   return (
-    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+    <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
       <p className="text-sm text-muted-foreground">
         {searching ? `Tidak ada hasil untuk "${q}".` : emptyMessage}
       </p>
@@ -145,7 +148,7 @@ export function DataTable<T>({
 
   return (
     <div className="flex flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-3 py-3 sm:px-4">
         <TableSearch
           applied={page.q}
           label={searchLabel}
@@ -193,7 +196,7 @@ export function DataTable<T>({
               {rows.map((row) => (
                 <TableRow
                   key={getRowKey(row)}
-                  className="max-sm:block max-sm:py-2"
+                  className="max-sm:block max-sm:px-1 max-sm:py-2.5"
                 >
                   {columns.map((column) => (
                     <TableCell
