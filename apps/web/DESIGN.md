@@ -1,83 +1,149 @@
-# CATOPUMA design direction
+# Loker web design system
 
-Two themes live side by side:
+Design Read: an admin monitor and a phone app for a PLC locker system, used by building admins at a desk or on a lobby wall and by locker users at the locker, in a black and white instrument-panel language where colour only ever means a locker or device state. Dial: ENERGY 2 / RHYTHM 2 / MOTION 1.
 
-- **App (`app/app/*`)**: the original shadcn neutral tokens, sidebar and header exactly as first delivered. Only chart colors use the reef palette.
-- **Landing pages, login, 404, error**: the `.reef` theme, a soft, rounded layout in the owner's five-color reef palette plus white. Not brutalist.
+The owner supplied an IoT device dashboard as the reference: a row of pastel figure cards, a large dark panel with a map of device cells coloured by state, white cards with a "needs attention" list below. The owner kept black and white as the base and asked for cards, strokes and colour in some parts. What was taken from the reference is the structure (figure row, dark map panel, attention list) and the idea of state colours. Hexagons, its fonts and its own colours were not taken.
 
-The palette was supplied by the owner as an image. The hex values were read off it by eye, so replace them in `app/globals.css` if you have the exact ones.
+## Principles
 
-## Palette
+1. **Neutral base, coloured states.** Pages, panels and text are black, white and greys. The four pastel families appear only where they say what state a locker or device is in.
+2. **Depth from layers and strokes.** Page, panel, inset and the dark hero panel are separate steps, each panel has a 1px stroke. No glow, gradient, glass, or large shadows. Dialogs and menus keep a small shadow because they float above the page.
+3. **Colour is never the only carrier.** Every coloured cell, chip and card also says its state in words or with an icon, and disabled or unread things use stripes.
+4. **One focal element per screen.** The locker map on the monitor, the own-locker card on the phone, the table on Kelola, the connection panel on Sistem, the password form on Akun, the sign-in form on the login page.
+5. **Real numbers only.** Sparklines and change chips appear only where the database has the series or the comparison period. Otherwise there is no line and no chip.
 
-| Token  | Hex       | Used for                                                                                                          |
-| ------ | --------- | ----------------------------------------------------------------------------------------------------------------- |
-| Ink    | `#051A28` | Text, code blocks, dark theme background                                                                          |
-| Deep   | `#033D52` | Primary buttons, footer, dark panels, dark theme cards                                                            |
-| Signal | `#D93B00` | Highlight blocks, one key tile per screen. Supplied `#DC3C00`, darkened one step so white text passes AA (4.59:1) |
-| Teal   | `#0086A0` | Large type, chart series, decorative blocks. White on teal is 4.27:1, so never small text                         |
-| Cyan   | `#0DB1CA` | Hero bands, active states, accent text on dark. Ink text on cyan is 6.9:1                                         |
-| White  | `#FFFFFF` | Page background                                                                                                   |
+## Tokens
 
-Muted surfaces and muted text are `color-mix` blends of ink or cyan with white, not extra colors.
+All tokens are CSS variables in `app/globals.css` and mapped into Tailwind with `@theme inline`, so `bg-ok`, `text-use-ink`, `bg-hero`, `font-numeral` and so on work everywhere. To bring in another palette or font, change the variables there; components only use the token names.
+
+### Neutral layers
+
+| Token                    | Light                          | Dark                               | Reason                                                                                                                                            |
+| ------------------------ | ------------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `background`             | `#F2F2EF`                      | `#0C0C0C`                          | Page. One step darker than panels in light, so white panels read as raised without a shadow. Slightly warm so it is not the sterile default grey. |
+| `card`                   | `#FFFFFF`                      | `#161616`                          | Panel. Holds content.                                                                                                                             |
+| `inset`                  | `#F7F7F5`                      | `#1E1E1E`                          | Inside a panel: table header, toolbar, read-only blocks, chips with no state.                                                                     |
+| `foreground`             | `#121212`                      | `#F2F2EF`                          | Text. 18.7:1 on panel (light), 16.1:1 (dark).                                                                                                     |
+| `muted-foreground`       | `#5B5B56`                      | `#A3A39E`                          | Secondary text. 6.1:1 on page and 6.8:1 on panel (light), 7.1:1 on panel and 6.6:1 on inset (dark).                                               |
+| `border`                 | `#DEDED9`                      | `#2B2B2B`                          | Panel strokes and dividers. Decorative separation, not a control edge.                                                                            |
+| `border-strong`, `input` | `#8C8C86`                      | `#6E6E69`                          | Control edges (inputs, outline buttons). 3.4:1 and 3.5:1 against the panel, above the 3:1 needed for UI edges.                                    |
+| `primary`                | `#121212` / white text         | `#F2F2EF` / `#121212` text         | The one filled button per area. Black, because the base is black and white.                                                                       |
+| `destructive`            | `#A3153A` / white text (7.7:1) | `#F28098` / `#121212` text (7.4:1) | Destructive buttons. Same family as the alert state, so "this removes something" reads the same as "this needs action".                           |
+| `ring`                   | `#121212`                      | `#F2F2EF`                          | Focus ring, solid, 2px with a 2px offset. The shadcn default ring was about 1.5:1.                                                                |
+| `overlay`                | black 55%                      | black 70%                          | Dialog backdrop.                                                                                                                                  |
+
+### Hero surface
+
+| Token             | Light theme | Dark theme | Reason                                                                                                                                                                                                                              |
+| ----------------- | ----------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`            | `#151515`   | `#000000`  | The locker map panel and the navigation rail. Dark in both themes so the coloured cells always sit on the same ground and look the same in both themes; in dark it goes one step below the page so it still reads as its own layer. |
+| `hero-foreground` | `#F4F4F2`   | same       | Text on hero, 16.6:1.                                                                                                                                                                                                               |
+| `hero-muted`      | `#A8A8A3`   | same       | Secondary text on hero, 7.7:1.                                                                                                                                                                                                      |
+| `hero-border`     | `#2E2E2E`   | `#2B2B2B`  | Strokes inside the hero.                                                                                                                                                                                                            |
+| `hero-raised`     | `#1F1F1F`   | `#141414`  | Controls inside the hero (segmented control track, active rail item background in dark).                                                                                                                                            |
+
+### Semantic status set
+
+The pastel palette is justified only by this mapping. It is used identically on every screen: map cells, chips, figure cards, alerts, table status columns.
+
+| Family             | Meaning                                                     | `fill` light / dark       | `ink` light / dark    | `solid` light / dark  | `cell` (on hero)                    |
+| ------------------ | ----------------------------------------------------------- | ------------------------- | --------------------- | --------------------- | ----------------------------------- |
+| `ok` (mint)        | Tersedia, online, berhasil                                  | `#D3F1E1` / `#113D28`     | `#0A4A2A` / `#A8EDC8` | `#1E8A52` / `#6AD6A0` | `#6AD6A0`                           |
+| `use` (blue)       | Sedang dipakai                                              | `#DCE7FC` / `#162B52`     | `#123C86` / `#BBD0FB` | `#2F64D6` / `#86ACF6` | `#86ACF6`                           |
+| `warn` (yellow)    | Segera berakhir (24 jam), degraded, wajib ganti password    | `#FAEDBF` / `#3B3008`     | `#574000` / `#F3D97F` | `#B07D00` / `#F0CB5C` | `#F0CB5C`                           |
+| `alert` (pink-red) | Perlu tindakan: pintu terbuka, gateway atau PLC mati, gagal | `#FADCE2` / `#47121F`     | `#8C1131` / `#F8B9C6` | `#C8284F` / `#F28098` | `#F28098`                           |
+| off (stripes)      | Nonaktif, tidak terbaca                                     | neutral `inset` + stripes | `muted-foreground`    | none                  | `#2A2A2A` + stripes, edge `#6A6A66` |
+
+- **Why pastel fills with dark text in light, deep fills with light text in dark**: a pastel block on a white panel reads as a soft label; in dark the same pastel would glare, so the fill goes deep and the text goes light.
+- **Why a separate `cell` tone**: map cells live on the dark hero in both themes, so they use one bright tone with dark `cell-ink` (`#121212`) text.
+- **Why stripes for off**: disabled and unread are "no state", so they get no colour; stripes keep them apart from free cells for people who cannot tell the hues apart.
+
+Contrast, measured with the antislop contrast checker (`contrast-check.py`):
+
+| Pair                                           | Ratio                                        | Need                   |
+| ---------------------------------------------- | -------------------------------------------- | ---------------------- |
+| ok ink on fill, light / dark                   | 8.61 / 9.07                                  | 4.5                    |
+| use ink on fill, light / dark                  | 8.37 / 9.01                                  | 4.5                    |
+| warn ink on fill, light / dark                 | 8.38 / 9.33                                  | 4.5                    |
+| alert ink on fill, light / dark                | 7.32 / 9.28                                  | 4.5                    |
+| ink on panel (status text without fill), light | ok 10.37, use 10.42, warn 9.82, alert 9.38   | 4.5                    |
+| ink on panel, dark                             | ok 13.45, use 11.66, warn 12.96, alert 10.98 | 4.5                    |
+| cell-ink on cell                               | ok 10.47, use 8.25, warn 11.96, alert 7.42   | 4.5                    |
+| cell on hero (light theme `#151515`)           | ok 10.21, use 8.04, warn 11.65, alert 7.23   | 3 (UI edge)            |
+| cell on hero (dark theme `#000`)               | ok 11.74, use 9.25, alert 8.32               | 3                      |
+| off cell text / off edge on hero               | 13.03 / 3.36 (3.87 on black)                 | 4.5 / 3                |
+| solid on panel, light                          | use 5.36, ok 4.36, warn 3.63, alert 5.42     | 3 (bars, lines, icons) |
+| solid on panel, dark                           | use 7.97, ok 10.12, warn 11.55, alert 7.17   | 3                      |
+
+Fills against the panel are low (about 1.2:1 light), so a fill never stands alone as a boundary: chips and figure cards also carry their state in words, and figure cards keep a stroke.
+
+### Type
+
+| Token          | Face                                   | Used for                                              | Reason                                                                                                                                                                                                                                                                     |
+| -------------- | -------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `font-display` | Bricolage Grotesque                    | Page titles, section titles, locker labels            | Kept from the existing app. Its slightly irregular, wide shapes make locker labels read as the names of things, and it is the main voice of the product.                                                                                                                   |
+| `font-sans`    | Geist                                  | All other text, including small numbers               | Kept. Neutral and very readable at small sizes on phones.                                                                                                                                                                                                                  |
+| `font-numeral` | Doto (OFL, self-hosted by `next/font`) | Only the big figures on the monitor cards             | The dot-matrix look echoes the LED and segment displays on the PLC and kiosk hardware the system drives. It is a monospaced face, so figures keep one width (tabular) and do not jump when they change. Never used for text or small numbers, where dots get hard to read. |
+| `font-mono`    | Geist Mono                             | Register addresses, IP addresses, temporary passwords | Values a person copies or compares character by character.                                                                                                                                                                                                                 |
+
+### Radius
+
+`--radius` 0.625rem. Panels and cells `rounded-xl`, buttons, inputs and segmented controls `rounded-lg`, status chips fully rounded. Chips are the only pill shape: a pill reads as a label, not a control.
+
+## Components
+
+- **Panel** (`components/app/panel.tsx`): `card` background, 1px stroke, header with title, optional description and actions, then body. Header and body are split by a stroke so the structure reads at a glance.
+- **StatusChip** (`components/app/status-chip.tsx`): pill with the state fill, the state ink and an optional icon. Tones `ok`, `use`, `warn`, `alert`, `off`, `neutral`. The text is always the state in words.
+- **Figure card** (monitor): caption, big Doto numeral, optional change chip, caption line, optional sparkline at the base. Fill from the state family it counts (Loker dipakai = use, Loker kosong = ok, Pintu terbuka = alert while any door is open). Pengguna terdaftar is not a state, so its card stays neutral, and Pintu terbuka goes neutral while every door is closed. A change chip is neutral too, because a rise in use is neither good nor bad.
+- **Locker cell** (identity motif): a rounded rectangle with a locker label in Bricolage and its state in words, coloured by state. It repeats on the monitor map, the phone list of free lockers, the login legend and the 404 page. A rounded rectangle was chosen over the reference's hexagons because a locker door is a rectangle.
+- **Segmented control**: a track in `inset` (or `hero-raised` on the hero) with the active segment filled. Used for the map colouring (Status or Pintu), the Kelola tabs and the login tabs.
+- **DataTable**: search, sort and pages logic unchanged. Toolbar on `inset`, header row on `inset`, status columns use StatusChip, rows become stacked blocks below `sm`.
+- **Rail** (`components/app-sidebar.tsx`): a narrow dark rail on `md` and up, icon over label, the active item is a filled light block. On phones the same items move to a bottom bar, because there are at most four destinations and they should stay one thumb tap away. The header carries the compact profile (initials, name, role) and Keluar.
+
+## Icons
+
+Lucide, kept because it is already in the project, but each icon is placed only where it names the thing: door open and door closed for door state, a question mark circle for unread, check and cross circles for online and offline, a warning triangle for a failure, wifi-off for a lost connection, a lock-open for Buka, maximize for Layar penuh, sun and moon for the theme, a grid for the dashboard (the locker map), sliders for Kelola, a CPU for Sistem, a person for Akun, map pin and QR code for the presence banners. Status chips carry an icon only where the state is an action or a failure; most chips are text only, so icons do not become wallpaper.
+
+## Motion
+
+MOTION 1, honouring `prefers-reduced-motion` (all motion is behind `motion-safe:`).
+
+- A locker cell whose state just changed gets one short ring (1.6 s), then it clears.
+- A figure that changes slides its new value in once.
+- A new line in Aktivitas terakhir slides in once; lines already on screen at page load do not move.
+- No pulses, no loops, no decorative dots.
 
 ## Pages
 
-There is one home page. Its hero follows a reference supplied by the owner: a heavy three-line headline, a round secondary button and a large pill button on the left, and a cluster of soft glass cards around one big card on the right. The cluster is laid out on a 300 x 250 grid scaled with container query units, and its numbers are labeled sample data.
+| Screen                                      | Focal element                           | Notes                                                                                                                                                                                                                                                        |
+| ------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Login, daftar, lupa password, password baru | The form                                | Split layout: dark hero half with the logo, one sentence on what the account is for and the colour legend of the locker map (the real colours of the wall screen), form half on the page background. On phones the hero becomes a short band above the form. |
+| Monitor (admin dashboard)                   | Peta loker on the dark hero panel       | Figure row on top, map, then Perlu perhatian, Sistem, Aktivitas terakhir and the 24-hour chart.                                                                                                                                                              |
+| Wall (`?wall=1`)                            | Peta loker                              | Fills the viewport height: figures on top, map left taking all remaining height, a side column with Perlu perhatian, Sistem, Aktivitas and the chart. No names or emails anywhere on it.                                                                     |
+| Phone view (user dashboard)                 | Own locker card, or the free lockers    | One column, 44px controls, time remaining in words above the exact end date.                                                                                                                                                                                 |
+| Kelola                                      | The table panel with its segmented tabs | The admin's own locker, if any, sits above in a compact strip.                                                                                                                                                                                               |
+| Sistem                                      | Koneksi PLC panel                       | Status chips for gateway and PLC, then the register map and the I/O tools side by side on wide screens.                                                                                                                                                      |
+| Akun                                        | Ganti password form                     | Profile panel beside it.                                                                                                                                                                                                                                     |
+| 404, error                                  | The message                             | A striped off cell carries the code on 404.                                                                                                                                                                                                                  |
 
-| Route      | Concept                                                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------ |
-| `/`        | Hero from the reference, fact blocks, contents cards                                             |
-| `/about`   | Centered headline, photo mosaic with two stat cards, story band with four figures, values, tools |
-| `/contact` | Large headline, three ways to reach us, bordered form card                                       |
+## Monitor details kept from the first version
 
-The contact page follows a second owner-supplied reference. Phone number, office address and social icons from that reference are left out because there is no real data for them. The form composes a `mailto:` link.
-
-## Header and footer
-
-- Header: follows an owner-supplied reference. Transparent with no bottom line, so it blends into the page. Logo left, Home / About / Contact in the center, Instagram and LinkedIn icons plus a four-square icon on the right, separated by thin vertical rules. The four-square icon opens a dropdown with Log in and Dashboard (plus the three page links on small screens). Once the page scrolls it gets a blurred translucent background. It is sticky, not floating, and overlaps the top of the page, so the first section of each landing page adds its own top padding. The manual theme toggle is not in this header, so the theme follows the system.
-- Instagram and LinkedIn point at the platform home pages. They are placeholders in `components/landing/nav-links.ts` until the real profile URLs are set.
-- Footer: the owner-supplied harbor photograph (`public/assets/footer-city.webp`, converted from the original PNG). The footer sky starts at the page background and the top of the photo is faded out with a CSS mask, so the footer joins the page above without an edge. In the dark theme the photo is dimmed. Keep the last section of every landing page on the plain background so the seam stays invisible.
-
-## Type
-
-Bricolage Grotesque for headings (`font-display`), Geist for text and Geist Mono for code, the latter two as in the original project.
-
-## Content rules
-
-- Counts and claims come from the repo.
-- Dashboard and analytics numbers are labeled sample data (`lib/sample-data.ts`).
-- Screens with no backend say so on the page.
-- The three photographs on `/about` are placeholders (laptops and code, no faces). The footer photo was supplied by the owner.
-- Every figure on `/about` is a count from the repository. The reference's percentages were not copied.
-- The sidebar and header show the signed-in user (name, email, role) and a Keluar button. The mock search, mail, bell, avatar photo and dashboard switcher were removed when auth landed.
-
-## Monitor dashboard
-
-Design Read: wall-mounted status monitor for lockers in a building lobby, seen from 2 to 3 metres by passers-by and the admin, calm technical language. Dial: ENERGY 1 / RHYTHM 2 / MOTION 1.
-
-Admins land on the monitor at `/app/dashboard`; `?wall=1` is the wall screen. Users keep the phone view (own locker or booking). The admin tables moved unchanged to `/app/admin` (sidebar item Kelola). One reason per decision:
-
-- **Layout**: figures and the hourly chart share the top row, the board fills the left, system and lists stack on the right, because the board is the content and the rest annotates it.
-- **Container queries in rem**: the grid switches by container width, not viewport, so the same rules serve the sidebar layout, the wall and the phone.
-- **Wall type scale**: in wall mode `html` font-size is `clamp(16px, 1.25vw, 40px)` (24px at 1920), so every rem-based size grows together and body text stays at least 24px from 3 metres.
-- **Wall fits 1080**: 24 lockers, figures, system, ending soon and 8 activity lines fit 1920x1080 and 1366x768 without scrolling; above 24 lockers the tiles narrow and the page may scroll, never paginates.
-- **Wall theme**: dark by default while the theme follows the system, because a white screen in a lit lobby glares and draws the eye from across the room; an explicit choice from the Tema button is honoured.
-- **Neutral tokens**: the monitor uses the app's shadcn neutral tokens, as the rest of `app/app/*` does.
-- **Signal #D93B00**: on exactly one element, the one that needs action: the system banner when the gateway or PLC is down, otherwise the "Pintu terbuka sekarang" figure when a door is open, otherwise nothing. White on Signal is 4.59:1.
-- **Chart color**: the one series uses `--chart-1` (Deep #033D52 light, Cyan #0DB1CA dark) from the reef palette, 11.7:1 and 7.0:1 against the card.
-- **State without color**: in use is a filled tile with a dark edge, free is an empty tile, disabled is a dashed edge, and each tile says its state in words; an open door is an inverted label with a door icon.
-- **No names on the wall**: tiles, lists and activity show locker labels only, because the screen is public; the core queries behind it return no names, emails or actor ids.
-- **Bricolage Grotesque** for the page title, section titles and locker labels, so the labels read as the names of things; **Geist** for everything else including the big numerals, which dataviz asks to stay in the text face.
-- **Numerals**: proportional figures at text-6xl for the four key figures; tabular figures only where values line up (times, remaining time, axis).
+- Admins land on the monitor at `/app/dashboard`; `?wall=1` is the wall screen. Users keep the phone view. The admin tables live at `/app/admin` (Kelola).
+- **Container queries in rem**: the monitor grid switches by container width, so the same rules serve the app layout, the wall and the phone.
+- **Wall type scale**: in wall mode `html` font-size is `clamp(16px, 1.25vw, 40px)` (24px at 1920), so every rem size grows together.
+- **Wall theme**: dark by default while the theme follows the system, because a white screen in a lit lobby glares; an explicit choice from the Tema button is honoured.
+- **No names on the wall**: cells, lists and activity show locker labels only; the core queries behind them return no names, emails or actor ids.
 - **Times as HH:MM:SS with colons**: colons read better from a distance than the id-ID dots used elsewhere.
-- **Hourly chart**: plain HTML columns so the axis text scales with the wall rem; one series so no legend; bars capped at 1rem, 4px top radius; the hidden table and hover text carry the numbers; the chart is replaced by a sentence when nothing was in use in the last 24 hours.
-- **System status**: two one-line rows when everything is fine; a full-width banner with what fails, what it means for the doors and when the gateway was last seen when it is not, because that is the most important fact on a wall.
-- **Segera berakhir**: shown only when a rental ends within 24 hours, at most 3 rows plus "dan N loker lain", so the wall never scrolls for it.
-- **Activity**: last 8 successful locker actions from the audit log as "Loker A03 dipakai" lines with time, and an honest empty line when there are none.
-- **Live data**: SSE refreshes on change and on connect, plus every 30 s while the stream is open so remaining time and last-seen stay current; "Diperbarui HH:MM:SS" is the render time.
-- **Connection lost**: an inverted full-width block "Koneksi terputus, data mungkin lama" after 2.5 s without the stream, with the time of the last data; the 30 s refresh pauses so an outage cannot turn into a browser error page.
-- **Motion**: only a short ring on a tile whose state just changed, transition skipped under reduced motion; no pulses, no decorative dots.
-- **Icons**: only where they name the thing: door open, door closed, unknown, check and cross for online and offline, warning for the banner, no-signal for the lost connection, maximize, sun and moon on their buttons, sliders for Kelola.
-- **Focus**: monitor and phone controls add a solid foreground ring (`lib/focus-ring.ts`), because the default ring is about 1.5:1 on white.
-- **Phone view**: one column, full-width 44px controls, time remaining in words above the exact end date, so the person standing at the locker sees what matters first.
+- **Hourly chart**: plain HTML columns in the `use` colour (it counts lockers in use), so the axis text scales with the wall rem; a hidden table carries the numbers for screen readers; replaced by a sentence when nothing was in use in the last 24 hours.
+- **Live data**: SSE refreshes on change and on connect, plus every 30 s while the stream is open. "Diperbarui HH:MM:SS" is the render time.
+- **Connection lost**: an inverted full-width block "Koneksi terputus, data mungkin lama" after 2.5 s without the stream; the 30 s refresh pauses so an outage cannot turn into a browser error page.
 - **Fullscreen**: "Layar penuh" opens wall mode and asks the browser for fullscreen in the same click; where the API is missing (iPhone Safari) the in-wall button is hidden and wall mode still works.
+
+## Figures and their data
+
+| Card               | Numeral                                                                                               | Sparkline                                                                               | Change chip                                                                                                               |
+| ------------------ | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Loker dipakai      | Lockers with an active rental now                                                                     | Lockers in use per hour, last 24 hours (`lockersInUseByHour`)                           | Against the count 24 hours ago (`lockersInUseAt`), only when the database holds records older than 24 hours (`dataSince`) |
+| Loker kosong       | Available lockers now                                                                                 | None: disabled lockers have no history, so a past free count would be a guess           | None, same reason                                                                                                         |
+| Pintu terbuka      | Doors reported open now; a dash while the gateway or PLC is down, because then no door state is known | None: door states have no history                                                       | None                                                                                                                      |
+| Pengguna terdaftar | Accounts that can sign in                                                                             | New accounts per day, last 14 days, in rolling 24-hour windows (`usersRegisteredByDay`) | New accounts in the last 7 days, only when the database holds records older than 7 days                                   |

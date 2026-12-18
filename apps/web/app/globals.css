@@ -4,47 +4,70 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Design tokens. Every colour and font the UI uses is a variable below, so a
+ * new palette or typeface is a change to this file only. The table with the
+ * reason for each token lives in apps/web/DESIGN.md.
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-display: var(--font-bricolage);
-  --color-ink: var(--ink);
-  --color-deep: var(--deep);
-  --color-signal: var(--signal);
-  --color-teal: var(--teal);
-  --color-cyan: var(--cyan);
-  --color-accent-mark: var(--accent-mark);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
+  --font-numeral: var(--font-doto);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-inset: var(--inset);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+
+  /* The dark hero panel and the rail: one surface, dark in both themes. */
+  --color-hero: var(--hero);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-muted: var(--hero-muted);
+  --color-hero-border: var(--hero-border);
+  --color-hero-raised: var(--hero-raised);
+
+  /* Semantic status set. fill = chip and card background, ink = text on the
+     fill and on panels, solid = bars, lines and icons, cell = map cell on
+     the dark hero panel (with --cell-ink text). */
+  --color-ok: var(--ok);
+  --color-ok-ink: var(--ok-ink);
+  --color-ok-solid: var(--ok-solid);
+  --color-ok-cell: var(--ok-cell);
+  --color-use: var(--use);
+  --color-use-ink: var(--use-ink);
+  --color-use-solid: var(--use-solid);
+  --color-use-cell: var(--use-cell);
+  --color-warn: var(--warn);
+  --color-warn-ink: var(--warn-ink);
+  --color-warn-solid: var(--warn-solid);
+  --color-warn-cell: var(--warn-cell);
+  --color-alert: var(--alert);
+  --color-alert-ink: var(--alert-ink);
+  --color-alert-solid: var(--alert-solid);
+  --color-alert-cell: var(--alert-cell);
+  --color-off-cell: var(--off-cell);
+  --color-off-edge: var(--off-edge);
+  --color-cell-ink: var(--cell-ink);
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -55,134 +78,117 @@
 }
 
 :root {
-  /* Reef palette: five colors plus white (supplied by the owner).
-     Orange is darkened one step (#DC3C00 -> #D93B00) so white text passes AA. */
-  --ink: #051a28;
-  --deep: #033d52;
-  --signal: #d93b00;
-  --teal: #0086a0;
-  --cyan: #0db1ca;
-  --accent-mark: #d93b00;
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: #033d52;
-  --chart-2: #d93b00;
-  --chart-3: #0086a0;
-  --chart-4: #0db1ca;
-  --chart-5: #051a28;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+
+  /* Layers: page, panel, inset. Depth comes from these steps and strokes. */
+  --background: #f2f2ef;
+  --foreground: #121212;
+  --card: #ffffff;
+  --card-foreground: #121212;
+  --inset: #f7f7f5;
+  --popover: #ffffff;
+  --popover-foreground: #121212;
+  --primary: #121212;
+  --primary-foreground: #ffffff;
+  --secondary: #ebebe7;
+  --secondary-foreground: #121212;
+  --muted: #ebebe7;
+  --muted-foreground: #5b5b56;
+  --accent: #ebebe7;
+  --accent-foreground: #121212;
+  --destructive: #a3153a;
+  --destructive-foreground: #ffffff;
+  --border: #deded9;
+  --border-strong: #8c8c86;
+  --input: #8c8c86;
+  --ring: #121212;
+  --overlay: rgb(18 18 18 / 55%);
+
+  --hero: #151515;
+  --hero-foreground: #f4f4f2;
+  --hero-muted: #a8a8a3;
+  --hero-border: #2e2e2e;
+  --hero-raised: #1f1f1f;
+
+  --ok: #d3f1e1;
+  --ok-ink: #0a4a2a;
+  --ok-solid: #1e8a52;
+  --use: #dce7fc;
+  --use-ink: #123c86;
+  --use-solid: #2f64d6;
+  --warn: #faedbf;
+  --warn-ink: #574000;
+  --warn-solid: #b07d00;
+  --alert: #fadce2;
+  --alert-ink: #8c1131;
+  --alert-solid: #c8284f;
+
+  /* Map cells sit on the hero panel, which is dark in both themes. */
+  --ok-cell: #6ad6a0;
+  --use-cell: #86acf6;
+  --warn-cell: #f0cb5c;
+  --alert-cell: #f28098;
+  --off-cell: #2a2a2a;
+  --off-edge: #6a6a66;
+  --cell-ink: #121212;
 }
 
 .dark {
-  --accent-mark: #ff6a33;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: #0db1ca;
-  --chart-2: #ff6a33;
-  --chart-3: #0086a0;
-  --chart-4: #ffffff;
-  --chart-5: #8fd9e6;
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-}
+  --background: #0c0c0c;
+  --foreground: #f2f2ef;
+  --card: #161616;
+  --card-foreground: #f2f2ef;
+  --inset: #1e1e1e;
+  --popover: #1e1e1e;
+  --popover-foreground: #f2f2ef;
+  --primary: #f2f2ef;
+  --primary-foreground: #121212;
+  --secondary: #242424;
+  --secondary-foreground: #f2f2ef;
+  --muted: #242424;
+  --muted-foreground: #a3a39e;
+  --accent: #242424;
+  --accent-foreground: #f2f2ef;
+  --destructive: #f28098;
+  --destructive-foreground: #121212;
+  --border: #2b2b2b;
+  --border-strong: #6e6e69;
+  --input: #6e6e69;
+  --ring: #f2f2ef;
+  --overlay: rgb(0 0 0 / 70%);
 
-/* Reef theme: wraps the landing pages. The app keeps the default tokens above. */
-.reef {
-  --radius: 0.75rem;
-  --background: #ffffff;
-  --foreground: var(--ink);
-  --card: #ffffff;
-  --card-foreground: var(--ink);
-  --popover: #ffffff;
-  --popover-foreground: var(--ink);
-  --primary: var(--deep);
-  --primary-foreground: #ffffff;
-  --secondary: color-mix(in srgb, var(--cyan) 14%, white);
-  --secondary-foreground: var(--ink);
-  --muted: color-mix(in srgb, var(--cyan) 10%, white);
-  --muted-foreground: color-mix(in srgb, var(--ink) 70%, white);
-  --accent: color-mix(in srgb, var(--cyan) 22%, white);
-  --accent-foreground: var(--ink);
-  --accent-mark: var(--signal);
-  --destructive: var(--signal);
-  --border: color-mix(in srgb, var(--ink) 14%, white);
-  --input: color-mix(in srgb, var(--ink) 50%, white);
-  --ring: var(--teal);
-}
+  --hero: #000000;
+  --hero-border: #2b2b2b;
+  --hero-raised: #141414;
 
-.dark .reef {
-  --background: var(--ink);
-  --foreground: #ffffff;
-  --card: var(--deep);
-  --card-foreground: #ffffff;
-  --popover: var(--deep);
-  --popover-foreground: #ffffff;
-  --primary: var(--cyan);
-  --primary-foreground: var(--ink);
-  --secondary: color-mix(in srgb, var(--deep) 80%, var(--ink));
-  --secondary-foreground: #ffffff;
-  --muted: color-mix(in srgb, var(--deep) 55%, var(--ink));
-  --muted-foreground: color-mix(in srgb, var(--cyan) 55%, white);
-  --accent: color-mix(in srgb, var(--cyan) 20%, var(--deep));
-  --accent-foreground: #ffffff;
-  --accent-mark: #ff6a33;
-  --destructive: #ff6a33;
-  --border: color-mix(in srgb, var(--cyan) 28%, var(--ink));
-  --input: color-mix(in srgb, var(--cyan) 55%, var(--ink));
-  --ring: var(--cyan);
+  --ok: #113d28;
+  --ok-ink: #a8edc8;
+  --ok-solid: #6ad6a0;
+  --use: #162b52;
+  --use-ink: #bbd0fb;
+  --use-solid: #86acf6;
+  --warn: #3b3008;
+  --warn-ink: #f3d97f;
+  --warn-solid: #f0cb5c;
+  --alert: #47121f;
+  --alert-ink: #f8b9c6;
+  --alert-solid: #f28098;
 }
 
 /* Wall monitor (/app/dashboard?wall=1): 1rem grows with the screen, 24px at
-   1920 wide, so the whole layout scales as one and body text stays readable
-   from 2 to 3 metres. */
+   1920 wide, so the whole layout scales as one and text stays readable from
+   across the lobby. */
 html:has([data-wall-mode]) {
   font-size: clamp(16px, 1.25vw, 40px);
+}
+
+/* Disabled and unread cells: stripes say "off" without needing a colour. */
+@utility hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 7px,
+    color-mix(in srgb, currentColor 20%, transparent) 7px 9px
+  );
 }
 
 @layer base {

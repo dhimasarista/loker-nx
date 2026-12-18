@@ -6,7 +6,7 @@ export default function NotFound() {
   return (
     <main className="reef flex min-h-screen items-center bg-background px-6 text-foreground">
       <div className="mx-auto w-full max-w-3xl">
-        <p className="font-display text-8xl font-semibold text-signal sm:text-9xl">
+        <p className="font-display text-8xl font-semibold text-foreground sm:text-9xl">
           404
         </p>
         <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight sm:text-4xl">

@@ -28,7 +28,7 @@ export function SystemAlert({ system }: { system: SystemState }) {
   return (
     <div
       role="alert"
-      className="flex items-start gap-4 rounded-xl bg-signal px-5 py-3 text-white"
+      className="flex items-start gap-4 rounded-xl border border-alert-ink/30 bg-alert px-5 py-3 text-alert-ink"
     >
       <TriangleAlert aria-hidden className="mt-1 size-7 shrink-0" />
       <div>

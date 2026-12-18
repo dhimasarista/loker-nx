@@ -15,7 +15,7 @@ function FigureTile({ figure }: { figure: Figure }) {
       className={cn(
         "flex flex-col justify-between gap-1 rounded-xl border px-4 py-3",
         figure.signal
-          ? "border-transparent bg-signal text-white"
+          ? "border-alert-ink/30 bg-alert text-alert-ink"
           : "bg-card text-card-foreground",
       )}
     >
