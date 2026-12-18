@@ -49,3 +49,26 @@ const SPEC: PageSpec<UserListRow, User> = {
 export function queryUsers(db: Database, req: PageRequest): Page<User> {
   return queryPage(db, SPEC, req);
 }
+
+/** Most users the assign dialog offers; the list is a plain select. */
+export const USER_OPTIONS_LIMIT = 200;
+
+export type UserOption = {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+};
+
+/** Active users for pickers, by name, never more than the limit. */
+export function listUserOptions(
+  db: Database,
+  limit = USER_OPTIONS_LIMIT,
+): UserOption[] {
+  const capped = Math.min(USER_OPTIONS_LIMIT, Math.max(1, Math.trunc(limit)));
+  return db
+    .prepare(
+      `SELECT id, name, email FROM users WHERE disabled_at IS NULL
+       ORDER BY name COLLATE NOCASE, id LIMIT ?`,
+    )
+    .all(capped) as UserOption[];
+}

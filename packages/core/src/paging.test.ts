@@ -5,6 +5,8 @@ import {
   clampInt,
   DEFAULT_PAGE_SIZE,
   escapeLike,
+  listUserOptions,
+  USER_OPTIONS_LIMIT,
   MAX_PAGE_SIZE,
   MAX_SEARCH_LENGTH,
   normalizeSearch,
@@ -264,5 +266,26 @@ describe("queryLockers", () => {
     const byLabel = queryLockers(db, { sort: "label", dir: "desc" }, T0);
     expect(byLabel.items.map((l) => l.id)).toEqual(["A03", "A02", "A01"]);
     expect(queryLockers(db, { sort: "coil" }, T0).sort).toBe("id");
+  });
+});
+
+describe("listUserOptions", () => {
+  it("lists active users by name and respects the cap", () => {
+    const db = freshDb(1);
+    for (const n of ["citra", "Adi", "bayu"]) addUser(db, `${n}@x.id`);
+    const off = addUser(db, "off@x.id");
+    db.prepare("UPDATE users SET disabled_at = ? WHERE id = ?").run(
+      T0.toISOString(),
+      off.id,
+    );
+    expect(listUserOptions(db).map((u) => u.name)).toEqual([
+      "Adi",
+      "bayu",
+      "citra",
+    ]);
+    expect(listUserOptions(db, 2)).toHaveLength(2);
+    expect(listUserOptions(db, 0)).toHaveLength(1);
+    expect(listUserOptions(db, 99_999)).toHaveLength(3);
+    expect(USER_OPTIONS_LIMIT).toBe(200);
   });
 });
