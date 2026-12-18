@@ -17,9 +17,15 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
-  // @loker/core opens SQLite through node:sqlite and @loker/mailer brings
-  // nodemailer; load both from node_modules at runtime instead of bundling.
-  serverExternalPackages: ["@loker/core", "@loker/mailer"],
+  // @loker/core opens SQLite through node:sqlite, @loker/mailer brings
+  // nodemailer and @loker/plc-runtime brings modbus-serial (native serial
+  // bindings); load them from node_modules at runtime instead of bundling.
+  serverExternalPackages: [
+    "@loker/core",
+    "@loker/mailer",
+    "@loker/plc-runtime",
+    "modbus-serial",
+  ],
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];

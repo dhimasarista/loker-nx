@@ -208,6 +208,9 @@ importers:
       '@loker/mailer':
         specifier: workspace:*
         version: link:../../packages/mailer
+      '@loker/plc-runtime':
+        specifier: workspace:*
+        version: link:../../packages/plc-runtime
       '@loker/signed-token':
         specifier: workspace:*
         version: link:../../packages/signed-token

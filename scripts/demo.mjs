@@ -1,5 +1,6 @@
-// Demo without hardware: web (dev) + gateway on the simulator, sharing
-// data/loker.db. Demo admin and dev secrets apply only when unset.
+// Demo without hardware: one process, the web (dev) with the PLC runtime on
+// the simulator inside it, on data/loker.db. Demo admin and dev secrets
+// apply only when unset.
 import { spawn, spawnSync } from "node:child_process";
 import process from "node:process";
 import { seedDemo } from "./demo-seed.mjs";
@@ -34,18 +35,10 @@ try {
   console.error(`Demo: data demo tidak ditambahkan: ${error.message}`);
 }
 
-const child = spawn(
-  "pnpm",
-  [
-    "nx",
-    "run-many",
-    "-t",
-    "dev",
-    "-p",
-    "@loker/web",
-    "@loker/gateway",
-    "--parallel=2",
-  ],
-  { stdio: "inherit", env, shell: process.platform === "win32" },
-);
+// `dev` builds the packages first (nx.json), @loker/plc-runtime included.
+const child = spawn("pnpm", ["nx", "run", "@loker/web:dev"], {
+  stdio: "inherit",
+  env,
+  shell: process.platform === "win32",
+});
 child.on("exit", (code) => process.exit(code ?? 0));

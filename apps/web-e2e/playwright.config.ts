@@ -9,8 +9,8 @@ if (!process.env.TEST_WORKER_INDEX) {
 }
 
 /**
- * Production build of the web (`next start`), the gateway on the simulator,
- * and a local SMTP sink, all on one throwaway SQLite file. Tests share that
+ * Production build of the web (`node server.mjs`, PLC runtime on the
+ * simulator inside it) and a local SMTP sink, on one throwaway SQLite file. Tests share that
  * database, so they run one at a time.
  */
 export default defineConfig({

@@ -12,6 +12,10 @@
     "sharedGlobals": ["{workspaceRoot}/pnpm-lock.yaml"]
   },
   "targetDefaults": {
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["production", "^production"],

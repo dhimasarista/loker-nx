@@ -9,7 +9,6 @@ export const TMP_DIR = path.join(E2E_ROOT, ".tmp");
 export const MAIL_DIR = path.join(TMP_DIR, "mail");
 export const DB_PATH = path.join(TMP_DIR, "loker.db");
 export const WEB_DIR = path.resolve(E2E_ROOT, "../web");
-export const GATEWAY_DIR = path.resolve(E2E_ROOT, "../gateway");
 
 export const PORT = 3100;
 export const SMTP_PORT = 2526;
@@ -22,7 +21,7 @@ export const ADMIN = {
   name: "Admin E2E",
 } as const;
 
-/** Environment for both servers; each picks what it reads. */
+/** Environment of the web server, PLC runtime settings included. */
 export const SERVER_ENV: Record<string, string> = {
   LOKER_DB_PATH: DB_PATH,
   QR_SECRET: "e2e-qr-secret-0123456789abcdefghijklmnop",

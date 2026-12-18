@@ -1,3 +1,4 @@
+import { loadPlcConfig, type PlcConfig } from "@loker/plc-runtime/config";
 import { MIN_SECRET_LENGTH } from "@loker/signed-token";
 import { z } from "zod";
 
@@ -112,4 +113,17 @@ export function getEnv(raw: RawEnv = process.env): WebEnv {
 /** Cookies are marked Secure only when phones reach the site over https. */
 export function isSecureDeployment(env: WebEnv = getEnv()): boolean {
   return env.PUBLIC_BASE_URL?.startsWith("https://") ?? false;
+}
+
+/**
+ * The PLC part of the environment (DRIVER, POLL_MS, MODBUS_*,
+ * MODBUS_SERVER_*, SIM_AUTO_CLOSE_MS, BACKUP_*, ALERT_AFTER_MS). Relative
+ * paths resolve against the web's working directory, like LOKER_DB_PATH.
+ * Throws a ConfigError listing every problem.
+ */
+export function getPlcConfig(
+  raw: RawEnv = process.env,
+  cwd: string = process.cwd(),
+): PlcConfig {
+  return loadPlcConfig(raw, cwd);
 }

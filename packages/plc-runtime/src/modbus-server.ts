@@ -123,7 +123,12 @@ class Host implements ModbusServerHost {
       address: `${config.host}:${config.port}`,
       unitId,
       units: this.units ? [...this.units] : "any",
-      allow: config.allow.length > 0 ? config.allow : "all",
+      allow:
+        config.allow.length > 0
+          ? config.allow
+          : this.options.access
+            ? "approved clients"
+            : "all",
     });
   }
 

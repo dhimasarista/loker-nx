@@ -1,17 +1,9 @@
-import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { SMTPServer } from "smtp-server";
-import {
-  BASE_URL,
-  GATEWAY_DIR,
-  KIOSK_TOKEN,
-  MAIL_DIR,
-  SERVER_ENV,
-  SMTP_PORT,
-} from "./env";
+import { BASE_URL, KIOSK_TOKEN, MAIL_DIR, SMTP_PORT } from "./env";
 
-const GATEWAY_READY_TIMEOUT_MS = 30_000;
+const PLC_READY_TIMEOUT_MS = 30_000;
 
 /** Accepts every message and writes it to MAIL_DIR for the tests to read. */
 function startMailSink(): Promise<SMTPServer> {
@@ -38,24 +30,12 @@ function startMailSink(): Promise<SMTPServer> {
   });
 }
 
-function startGateway(): ChildProcess {
-  const child = spawn(process.execPath, ["dist/main.js"], {
-    cwd: GATEWAY_DIR,
-    env: { ...process.env, ...SERVER_ENV },
-    // Errors only; the INFO stream would bury the test report.
-    stdio: ["ignore", "ignore", "inherit"],
-  });
-  child.on("exit", (code) => {
-    if (code !== null && code !== 0) {
-      console.error(`[e2e] gateway exited with code ${code}`);
-    }
-  });
-  return child;
-}
-
-/** The web refuses unlocks until it sees the gateway's heartbeat. */
-async function waitForGateway(): Promise<void> {
-  const deadline = Date.now() + GATEWAY_READY_TIMEOUT_MS;
+/**
+ * The web runs the PLC runtime (simulator) in its own process; unlocks are
+ * refused until its first heartbeat reports the PLC online.
+ */
+async function waitForPlc(): Promise<void> {
+  const deadline = Date.now() + PLC_READY_TIMEOUT_MS;
   while (Date.now() < deadline) {
     try {
       const response = await fetch(`${BASE_URL}/api/kiosk/lockers`, {
@@ -72,15 +52,13 @@ async function waitForGateway(): Promise<void> {
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error("gateway did not come online");
+  throw new Error("the PLC runtime did not come online");
 }
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const mail = await startMailSink();
-  const gateway = startGateway();
-  await waitForGateway();
+  await waitForPlc();
   return async () => {
-    gateway.kill();
     await new Promise<void>((resolve) => mail.close(() => resolve()));
   };
 }
