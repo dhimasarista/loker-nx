@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_ACK_TIMEOUT_MS,
   DEFAULT_DOOR_OFFSET,
+  DEFAULT_LED_OFFSET,
   ModbusServerDriver,
   type ModbusLocker,
   type UnlockResult,
@@ -342,5 +343,66 @@ describe("ModbusServerDriver: raw I/O for the Sistem page", () => {
     const { driver } = harness();
     driver.vector.setCoil(DEFAULT_DOOR_OFFSET + 1, true, 1);
     expect(await driver.readDiscreteInputs(0, 3)).toEqual([false, true, false]);
+  });
+});
+
+describe("ModbusServerDriver: in-use LED coils", () => {
+  it("reads 1 at 2000 + coil for lockers in use, 0 for the rest", () => {
+    const { driver } = harness();
+    expect(DEFAULT_LED_OFFSET).toBe(2000);
+    expect(driver.vector.getCoil(2000, 1)).toBe(false);
+    driver.setInUse(["A02"]);
+    expect(driver.vector.getCoil(2000, 1)).toBe(false);
+    expect(driver.vector.getCoil(2001, 1)).toBe(true);
+    driver.setInUse(["A01"]);
+    expect(driver.vector.getCoil(2000, 1)).toBe(true);
+    expect(driver.vector.getCoil(2001, 1)).toBe(false);
+    driver.setInUse([]);
+    expect(driver.vector.getCoil(2000, 1)).toBe(false);
+  });
+
+  it("ignores PLC writes to an LED coil", () => {
+    const { driver } = harness();
+    driver.setInUse(["A01"]);
+    driver.vector.setCoil(2000, false, 1);
+    driver.vector.setCoil(2001, true, 1);
+    expect(driver.vector.getCoil(2000, 1)).toBe(true);
+    expect(driver.vector.getCoil(2001, 1)).toBe(false);
+  });
+
+  it("ignores ids that are not in the map and follows map reloads", () => {
+    const { driver } = harness();
+    driver.setInUse(["A02", "Z99"]);
+    driver.setLockers([{ id: "A02", address: { coil: 4, doorInput: 4 } }]);
+    expect(driver.vector.getCoil(2001, 1)).toBe(false);
+    expect(driver.vector.getCoil(2004, 1)).toBe(true);
+  });
+
+  it("honours a custom offset and can be turned off", () => {
+    const custom = new ModbusServerDriver({ lockers, ledOffset: 3000 });
+    custom.setInUse(["A01"]);
+    expect(custom.vector.getCoil(3000, 1)).toBe(true);
+    expect(custom.vector.getCoil(2000, 1)).toBe(false);
+    const off = new ModbusServerDriver({ lockers, ledOffset: null });
+    off.setInUse(["A01", "A02"]);
+    expect(off.vector.getCoil(2000, 1)).toBe(false);
+    expect(off.vector.getCoil(2001, 1)).toBe(false);
+  });
+
+  it("rejects LED addresses that collide or pass 65535", () => {
+    expect(
+      () =>
+        new ModbusServerDriver({
+          lockers: [{ id: "A01", address: { coil: 0, doorInput: 0 } }],
+          ledOffset: 1000,
+        }),
+    ).toThrow(/LED address 1000 .* collides/);
+    expect(
+      () =>
+        new ModbusServerDriver({
+          lockers: [{ id: "A01", address: { coil: 64000, doorInput: 0 } }],
+        }),
+    ).toThrow(/LED address 66000 .* 65535/);
+    expect(() => new ModbusServerDriver({ ledOffset: -1 })).toThrow();
   });
 });

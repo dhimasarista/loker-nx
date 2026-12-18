@@ -11,6 +11,8 @@ import {
 
 /** Door state of door input N lives at coil DEFAULT_DOOR_OFFSET + N. */
 export const DEFAULT_DOOR_OFFSET = 1000;
+/** "In use" LED of the locker on unlock coil N is coil DEFAULT_LED_OFFSET + N. */
+export const DEFAULT_LED_OFFSET = 2000;
 /** The PLC counts as online while a request arrived within this window. */
 export const DEFAULT_ONLINE_MS = 10_000;
 /** How long an unlock without a deadline waits for the PLC's ack. */
@@ -35,6 +37,11 @@ export type ModbusServerVector = {
 export type ModbusServerDriverOptions = {
   readonly lockers?: readonly ModbusLocker[];
   readonly doorOffset?: number;
+  /**
+   * LED coil of a locker is ledOffset + locker.coil, read by the PLC.
+   * null turns the LED coils off. Default DEFAULT_LED_OFFSET.
+   */
+  readonly ledOffset?: number | null;
   readonly onlineMs?: number;
   readonly ackTimeoutMs?: number;
   /** Injected for deterministic tests. Default Date.now. */
@@ -55,6 +62,7 @@ type LockerMap = {
   readonly byId: ReadonlyMap<LockerId, ModbusLocker>;
   readonly byCoil: ReadonlyMap<number, ModbusLocker>;
   readonly doorAddresses: ReadonlySet<number>;
+  readonly byLed: ReadonlyMap<number, ModbusLocker>;
 };
 
 const realSchedule = (fn: () => void, ms: number) => {
@@ -70,6 +78,9 @@ const realSchedule = (fn: () => void, ms: number) => {
  *   deadline and answers io_error (the gateway then checks the door).
  * - the PLC writes door state to coil `doorOffset + locker.doorInput`,
  *   ON = open. Unknown until the PLC wrote it.
+ * - coil `ledOffset + locker.coil` is 1 while the locker is in use; the
+ *   gateway feeds it with setInUse(), the PLC copies it to the locker LED.
+ *   Writes from the PLC there are ignored.
  * - the PLC is online while a request arrived within `onlineMs`.
  * The network side (ServerTCP, allow list, bind retries) is the gateway's.
  */
@@ -78,6 +89,7 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
   readonly waitsForAck = true;
   readonly vector: ModbusServerVector;
   private readonly doorOffset: number;
+  private readonly ledOffset: number | null;
   private readonly onlineMs: number;
   private readonly ackTimeoutMs: number;
   private readonly clock: () => number;
@@ -85,6 +97,7 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
   private map: LockerMap;
   private pending: ReadonlyMap<LockerId, PendingUnlock> = new Map();
   private doors: ReadonlyMap<number, boolean> = new Map();
+  private inUse: ReadonlySet<LockerId> = new Set();
   private lastRequestAt: number | null = null;
   private peerHint: string | null = null;
   private peer: string | null = null;
@@ -97,6 +110,10 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
       DEFAULT_DOOR_OFFSET,
       0,
     );
+    this.ledOffset =
+      options.ledOffset === null
+        ? null
+        : checkInt("ledOffset", options.ledOffset, DEFAULT_LED_OFFSET, 0);
     this.onlineMs = checkInt(
       "onlineMs",
       options.onlineMs,
@@ -111,13 +128,17 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
     );
     this.clock = options.clock ?? Date.now;
     this.schedule = options.schedule ?? realSchedule;
-    this.map = buildMap(options.lockers ?? [], this.doorOffset);
+    this.map = buildMap(
+      options.lockers ?? [],
+      this.doorOffset,
+      this.ledOffset,
+    );
     this.vector = this.createVector();
   }
 
   /** Swaps the locker map; pending unlocks of lockers that left it fail. */
   setLockers(lockers: readonly ModbusLocker[]): void {
-    const next = buildMap(lockers, this.doorOffset);
+    const next = buildMap(lockers, this.doorOffset, this.ledOffset);
     for (const p of this.pending.values()) {
       if (next.byId.get(p.lockerId)?.address.coil !== p.coil) {
         p.settle(
@@ -129,6 +150,11 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
     this.doors = new Map(
       [...this.doors].filter(([address]) => next.doorAddresses.has(address)),
     );
+  }
+
+  /** Lockers whose LED coil reads 1; every other mapped locker reads 0. */
+  setInUse(lockerIds: Iterable<LockerId>): void {
+    this.inUse = new Set(lockerIds);
   }
 
   unlock(lockerId: LockerId, deadline?: Date): Promise<UnlockResult> {
@@ -245,7 +271,11 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
     return {
       getCoil: (address) => {
         this.touch();
-        return this.pendingAt(address) !== undefined || this.doorBit(address);
+        return (
+          this.pendingAt(address) !== undefined ||
+          this.doorBit(address) ||
+          this.ledBit(address)
+        );
       },
       getDiscreteInput: (address) => {
         this.touch();
@@ -269,7 +299,10 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
     };
   }
 
-  /** Falling edge on an unlock coil is the ack; door coils store the state. */
+  /**
+   * Falling edge on an unlock coil is the ack; door coils store the state.
+   * LED coils belong to us, so a PLC write there changes nothing.
+   */
   private onCoilWrite(address: number, value: boolean): void {
     const waiting = this.pendingAt(address);
     if (waiting && !value) {
@@ -310,6 +343,11 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
     return this.doors.get(address) ?? false;
   }
 
+  private ledBit(address: number): boolean {
+    const locker = this.map.byLed.get(address);
+    return locker !== undefined && this.inUse.has(locker.id);
+  }
+
   private doorOf(locker: ModbusLocker): DoorState {
     const bit = this.doors.get(this.doorOffset + locker.address.doorInput);
     if (bit === undefined) return "unknown";
@@ -333,6 +371,7 @@ function checkInt(
 function buildMap(
   lockers: readonly ModbusLocker[],
   doorOffset: number,
+  ledOffset: number | null,
 ): LockerMap {
   for (const locker of lockers) {
     if (!plcAddressSchema.safeParse(locker.address).success) {
@@ -367,10 +406,37 @@ function buildMap(
       );
     }
   }
+  const byCoil = new Map(lockers.map((l) => [l.address.coil, l]));
   return {
     lockers,
     byId: new Map(lockers.map((l) => [l.id, l])),
-    byCoil: new Map(lockers.map((l) => [l.address.coil, l])),
+    byCoil,
     doorAddresses,
+    byLed: buildLedMap(lockers, ledOffset, byCoil, doorAddresses),
   };
+}
+
+function buildLedMap(
+  lockers: readonly ModbusLocker[],
+  ledOffset: number | null,
+  byCoil: ReadonlyMap<number, ModbusLocker>,
+  doorAddresses: ReadonlySet<number>,
+): ReadonlyMap<number, ModbusLocker> {
+  if (ledOffset === null) return new Map();
+  const byLed = new Map<number, ModbusLocker>();
+  for (const locker of lockers) {
+    const led = ledOffset + locker.address.coil;
+    if (led > MAX_ADDRESS) {
+      throw new RangeError(
+        `LED address ${led} of locker ${locker.id} is past ${MAX_ADDRESS}`,
+      );
+    }
+    if (byCoil.has(led) || doorAddresses.has(led)) {
+      throw new RangeError(
+        `LED address ${led} of locker ${locker.id} collides with an unlock or door address`,
+      );
+    }
+    byLed.set(led, locker);
+  }
+  return byLed;
 }
