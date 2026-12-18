@@ -24,7 +24,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     return (
       <div className="grid gap-4">
         <ResetMessage state={state} />
-        <Button asChild className="w-full">
+        <Button asChild className="h-11 w-full">
           <Link href="/login">Masuk</Link>
         </Button>
       </div>
@@ -57,7 +57,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         />
       </div>
       <ResetMessage state={state} />
-      <Button type="submit" className="w-full" disabled={pending}>
+      <Button type="submit" className="h-11 w-full" disabled={pending}>
         {pending ? "Menyimpan..." : "Simpan password"}
       </Button>
     </form>

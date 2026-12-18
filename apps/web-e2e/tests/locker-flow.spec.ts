@@ -21,9 +21,9 @@ test("user books a locker, scans the kiosk QR, opens and releases it", async ({
   const label = (await firstLocker.first().locator("p").first().textContent())!;
   await firstLocker.first().getByRole("button", { name: "Pakai" }).click();
 
-  // The page title also reads "Loker kamu"; the card is the one to act on.
+  // The page title reads "Loker kamu"; the card is the one to act on.
   const card = page.locator("[data-slot='card']").filter({
-    hasText: "Loker kamu",
+    hasText: "Sedang kamu pakai",
   });
   await expect(card).toContainText(label);
 

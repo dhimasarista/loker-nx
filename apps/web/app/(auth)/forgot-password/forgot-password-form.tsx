@@ -32,7 +32,7 @@ export function ForgotPasswordForm() {
         />
       </div>
       <ResetMessage state={state} />
-      <Button type="submit" className="w-full" disabled={pending}>
+      <Button type="submit" className="h-11 w-full" disabled={pending}>
         {pending ? "Mengirim..." : "Kirim tautan"}
       </Button>
     </form>

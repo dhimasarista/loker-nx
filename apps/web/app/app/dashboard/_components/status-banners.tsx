@@ -5,7 +5,7 @@ import { formatTime } from "@/lib/labels";
 export function PresenceBanner({ expiresAt }: { expiresAt: string | null }) {
   if (expiresAt) {
     return (
-      <Alert>
+      <Alert variant="ok">
         <MapPin />
         <AlertTitle>
           Kamu terverifikasi di lokasi sampai {formatTime(expiresAt)}

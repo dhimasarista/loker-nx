@@ -14,9 +14,12 @@ export default function DashboardLoading() {
           <Skeleton key={i} className="h-28 animate-none rounded-xl" />
         ))}
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2 rounded-xl bg-hero p-4">
         {TILES.map((i) => (
-          <Skeleton key={i} className="h-32 animate-none rounded-lg" />
+          <Skeleton
+            key={i}
+            className="h-24 animate-none rounded-xl bg-hero-raised"
+          />
         ))}
       </div>
     </div>

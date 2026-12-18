@@ -8,7 +8,7 @@ export function BackButton() {
   const router = useRouter();
 
   return (
-    <Button variant="outline" onClick={() => router.back()}>
+    <Button variant="outline" className="h-11" onClick={() => router.back()}>
       <ArrowLeft aria-hidden />
       Halaman sebelumnya
     </Button>

@@ -1,26 +1,27 @@
 import type { ActiveAssignment } from "@loker/core";
 import { CircleHelp, DoorClosed, DoorOpen } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { StatusChip } from "@/components/app/status-chip";
 import { releaseLockerAction } from "@/lib/actions/locker-actions";
 import { DOOR_LABEL, formatDateTime } from "@/lib/labels";
 import { formatRemaining } from "@/lib/monitor-format";
+import { cn } from "@/lib/utils";
 import { ActionButton } from "./action-button";
 import { ExtendDialog } from "./extend-dialog";
 import { UnlockButton } from "./unlock-button";
 
-const DOOR_ICON = {
-  open: DoorOpen,
-  closed: DoorClosed,
-  unknown: CircleHelp,
+/** Same window as "Segera berakhir" on the monitor. */
+const ENDING_SOON_MS = 24 * 60 * 60 * 1000;
+
+const DOOR = {
+  open: { Icon: DoorOpen, tone: "alert" },
+  closed: { Icon: DoorClosed, tone: "neutral" },
+  unknown: { Icon: CircleHelp, tone: "off" },
 } as const;
 
+/**
+ * The phone view's focal point: the locker in the colour of its state, the
+ * time left in words above the exact end, then the actions at thumb height.
+ */
 export function MyLockerCard({
   assignment,
   now,
@@ -28,44 +29,55 @@ export function MyLockerCard({
   assignment: ActiveAssignment;
   now: Date;
 }) {
-  const DoorIcon = DOOR_ICON[assignment.door];
+  const door = DOOR[assignment.door];
+  const endingSoon =
+    Date.parse(assignment.endsAt) - now.getTime() <= ENDING_SOON_MS;
   return (
-    <Card className="w-full">
-      <CardHeader>
-        <CardDescription>Loker kamu</CardDescription>
-        <CardTitle className="font-display text-4xl leading-none">
-          {assignment.lockerLabel}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <dl className="grid gap-3">
-          <div className="flex items-center justify-between gap-4">
-            <dt className="text-muted-foreground">Pintu</dt>
-            <dd
-              className={
-                assignment.door === "open"
-                  ? "flex items-center gap-2 font-semibold"
-                  : "flex items-center gap-2 font-medium"
-              }
+    <section
+      data-slot="card"
+      aria-labelledby="my-locker-title"
+      className="w-full max-w-xl overflow-hidden rounded-xl border bg-card"
+    >
+      <div
+        className={cn(
+          "flex flex-col gap-4 border-b px-4 py-5 sm:px-6",
+          endingSoon
+            ? "border-warn-ink/20 bg-warn text-warn-ink"
+            : "border-use-ink/20 bg-use text-use-ink",
+        )}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold">Sedang kamu pakai</p>
+            <h2
+              id="my-locker-title"
+              className="mt-1 font-display text-4xl leading-none font-semibold"
             >
-              <DoorIcon aria-hidden className="size-4" />
-              {DOOR_LABEL[assignment.door]}
-            </dd>
+              {assignment.lockerLabel}
+            </h2>
           </div>
-          <div className="flex items-start justify-between gap-4">
-            <dt className="text-muted-foreground">Waktu pakai</dt>
-            <dd className="text-right">
-              <span className="block font-semibold">
-                {formatRemaining(assignment.endsAt, now)}
-              </span>
-              <span className="block text-sm text-muted-foreground">
-                sampai {formatDateTime(assignment.endsAt)}
-              </span>
-            </dd>
-          </div>
-        </dl>
-      </CardContent>
-      <CardFooter className="grid gap-3">
+          <StatusChip tone={endingSoon ? "warn" : "use"} className="bg-card/70">
+            {endingSoon ? "Segera berakhir" : "Dipakai"}
+          </StatusChip>
+        </div>
+        <div>
+          <p className="font-display text-2xl font-semibold tabular-nums">
+            {formatRemaining(assignment.endsAt, now)}
+          </p>
+          <p className="text-sm tabular-nums">
+            sampai {formatDateTime(assignment.endsAt)}
+          </p>
+        </div>
+      </div>
+      <dl className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <dt className="text-muted-foreground">Pintu</dt>
+        <dd>
+          <StatusChip tone={door.tone} icon={door.Icon} className="text-sm">
+            {DOOR_LABEL[assignment.door]}
+          </StatusChip>
+        </dd>
+      </dl>
+      <div className="grid gap-3 border-t bg-inset px-4 py-4 sm:px-6">
         <UnlockButton lockerId={assignment.lockerId} size="lg" fullWidth />
         <div className="grid grid-cols-2 gap-3">
           <ExtendDialog lockerLabel={assignment.lockerLabel} fullWidth />
@@ -82,7 +94,7 @@ export function MyLockerCard({
             }}
           />
         </div>
-      </CardFooter>
-    </Card>
+      </div>
+    </section>
   );
 }
