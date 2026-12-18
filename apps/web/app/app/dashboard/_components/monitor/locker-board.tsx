@@ -93,8 +93,10 @@ function Tile({
         {showDoor ? (
           <span
             className={cn(
-              "block",
-              tile.door === "open" ? "font-semibold" : "text-muted-foreground",
+              "mt-0.5 block",
+              tile.door === "open"
+                ? "w-fit rounded-md bg-foreground px-1.5 font-semibold text-background"
+                : "text-foreground/75",
             )}
           >
             <door.Icon className="mr-1.5 inline size-[1em] align-[-0.125em]" />

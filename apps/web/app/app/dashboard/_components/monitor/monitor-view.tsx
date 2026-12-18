@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { STRONG_FOCUS } from "@/lib/focus-ring";
+import { cn } from "@/lib/utils";
 import type { MonitorData } from "@/lib/server/monitor-data";
 import { KeyFigures } from "./key-figures";
 import { LockerBoard } from "./locker-board";
@@ -16,7 +18,7 @@ function NoLockers() {
         Monitor ini menampilkan loker dari database. Tambahkan loker beserta
         alamat coil dan input pintunya di halaman Kelola, lalu kembali ke sini.
       </p>
-      <Button asChild className="mt-5">
+      <Button asChild className={cn("mt-5", STRONG_FOCUS)}>
         <Link href="/app/admin">Tambah loker di Kelola</Link>
       </Button>
     </div>
@@ -26,12 +28,12 @@ function NoLockers() {
 /**
  * One grid, three arrangements by container width (rem based, so wall mode
  * keeps the 1920 layout at any screen size):
- * phone: figures, system, board, chart stacked;
+ * phone: figures, board, system and lists, chart stacked;
  * laptop: board left, system and lists right, chart under the board;
  * wall: figures and chart share the top row.
  */
 const GRID =
-  "grid gap-4 [grid-template-areas:'figs'_'side'_'board'_'chart'] " +
+  "grid gap-4 [grid-template-areas:'figs'_'board'_'side'_'chart'] " +
   "@4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:[grid-template-areas:'figs_figs'_'board_side'_'chart_side'] " +
   "@6xl:grid-cols-[minmax(0,1fr)_21rem] @6xl:[grid-template-areas:'figs_chart'_'board_side']";
 

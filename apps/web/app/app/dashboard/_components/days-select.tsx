@@ -23,7 +23,7 @@ export function DaysSelect({ id, value, onChange }: DaysSelectProps) {
       value={String(value)}
       onValueChange={(next) => onChange(Number(next))}
     >
-      <SelectTrigger id={id} className="w-32">
+      <SelectTrigger id={id} className="w-32 data-[size=default]:h-11">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

@@ -30,7 +30,7 @@ export function CreateLockerForm() {
             name="id"
             placeholder="A13"
             maxLength={32}
-            pattern="[A-Za-z0-9_-]+"
+            pattern="[A-Za-z0-9_\-]+"
             required
           />
         </div>

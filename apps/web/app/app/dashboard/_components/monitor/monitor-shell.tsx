@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { STRONG_FOCUS } from "@/lib/focus-ring";
 import { cn } from "@/lib/utils";
 import { useLiveUpdates } from "../live-updates";
 import { useFullscreen } from "./use-fullscreen";
@@ -45,6 +46,7 @@ function OpenWallButton() {
   return (
     <Button
       type="button"
+      className={STRONG_FOCUS}
       variant="outline"
       onClick={() => {
         request();
@@ -64,17 +66,28 @@ function WallControls() {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {supported && !active ? (
-        <Button type="button" variant="ghost" onClick={request}>
+        <Button
+          type="button"
+          className={STRONG_FOCUS}
+          variant="ghost"
+          onClick={request}
+        >
           <Maximize aria-hidden />
           Layar penuh
         </Button>
       ) : null}
-      <Button type="button" variant="ghost" onClick={theme.toggle}>
+      <Button
+        type="button"
+        className={STRONG_FOCUS}
+        variant="ghost"
+        onClick={theme.toggle}
+      >
         {theme.dark ? <Sun aria-hidden /> : <Moon aria-hidden />}
         {theme.dark ? "Tema terang" : "Tema gelap"}
       </Button>
       <Button
         type="button"
+        className={STRONG_FOCUS}
         variant="outline"
         onClick={() => {
           exit();
@@ -100,10 +113,15 @@ export function MonitorShell({
   const live = useLiveUpdates({ refreshOnConnect: true });
   const theme = useWallTheme(wall);
 
+  // Only while the stream is open: a refresh against a server that is down
+  // can turn into a full page load and leave a browser error page on the
+  // wall. When the stream comes back, its first snapshot refreshes anyway.
+  const streaming = live === "open";
   useEffect(() => {
+    if (!streaming) return;
     const timer = setInterval(() => router.refresh(), REFRESH_MS);
     return () => clearInterval(timer);
-  }, [router]);
+  }, [router, streaming]);
 
   return (
     <div
@@ -118,7 +136,7 @@ export function MonitorShell({
       <div
         className={cn(
           "flex flex-col",
-          wall ? "mx-auto min-h-full max-w-[120rem] gap-4 p-6" : "gap-6",
+          wall ? "mx-auto min-h-full max-w-[120rem] gap-4 px-6 py-4" : "gap-6",
         )}
       >
         <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">

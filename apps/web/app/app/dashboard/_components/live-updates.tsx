@@ -3,7 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-export type LiveStatus = "connecting" | "open" | "lost";
+/**
+ * "retrying" starts the moment the stream fails; it becomes "lost" only if
+ * the stream is still down LOST_AFTER_MS later.
+ */
+export type LiveStatus = "connecting" | "open" | "retrying" | "lost";
 
 /**
  * EventSource retries every 3 s on its own. A single failed attempt during a
@@ -46,6 +50,7 @@ export function useLiveUpdates({
     };
     source.onerror = () => {
       clearTimeout(lostTimer);
+      setStatus((current) => (current === "lost" ? current : "retrying"));
       lostTimer = setTimeout(() => {
         if (source.readyState !== EventSource.OPEN) setStatus("lost");
       }, LOST_AFTER_MS);
