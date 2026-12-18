@@ -39,7 +39,7 @@ type LockerRow = {
 
 /**
  * When a locker changes hands, an unlock queued by the previous holder must
- * not run: ownership is checked when the command is created, and the gateway
+ * not run: ownership is checked when the command is created, and the PLC loop
  * may pick it up seconds later. Commands already sent cannot be recalled.
  */
 export function cancelPendingUnlocks(
@@ -190,7 +190,7 @@ export function createLocker(
 
 /**
  * Rewires a locker to other PLC addresses (commissioning, or a replaced
- * relay). The gateway picks the new map up within LOCKER_MAP_RELOAD_MS.
+ * relay). The PLC loop picks the new map up within LOCKER_MAP_RELOAD_MS.
  */
 export function updateLockerAddress(
   db: Database,

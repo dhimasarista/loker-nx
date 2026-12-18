@@ -10,8 +10,8 @@ export async function register(): Promise<void> {
     await import("./lib/server/plc-runtime");
   stopPlcRuntimeOnSignal();
   void startPlcRuntimeOnce();
-  const { startGatewayWatch } = await import("./lib/server/gateway-watch");
-  startGatewayWatch();
+  const { startPlcClientWatch } = await import("./lib/server/plc-client-watch");
+  startPlcClientWatch();
   const { startReminderWatch } = await import("./lib/server/reminder-watch");
   startReminderWatch();
 }

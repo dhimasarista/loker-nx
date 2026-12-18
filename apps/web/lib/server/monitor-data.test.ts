@@ -79,9 +79,8 @@ describe("loadMonitor", () => {
     expect(data.activity[0]!.time).toBe("14:00");
     expect(data.attention).toBe("doors");
     expect(data.system).toEqual({
-      gatewayOnline: true,
       plcOnline: true,
-      gatewaySeen: "14:00:00",
+      plcKnown: true,
       plcOfflineSince: null,
     });
     expect(data.updated).toBe("14:00:00");
@@ -138,21 +137,20 @@ describe("loadMonitor", () => {
 
     expect(data.attention).toBe("system");
     expect(data.system).toMatchObject({
-      gatewayOnline: true,
       plcOnline: false,
+      plcKnown: true,
       plcOfflineSince: "13:00",
     });
   });
 
-  it("reports a gateway that never connected and hides the empty chart", () => {
+  it("reports an unknown PLC when no loop ever ran and hides the empty chart", () => {
     const db = setup(2);
 
     const data = loadMonitor(db, NOW, TZ);
 
     expect(data.system).toEqual({
-      gatewayOnline: false,
       plcOnline: false,
-      gatewaySeen: null,
+      plcKnown: false,
       plcOfflineSince: null,
     });
     expect(data.attention).toBe("system");

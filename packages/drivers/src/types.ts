@@ -23,13 +23,13 @@ export type ReadStateResult =
   | DriverFailure;
 
 /**
- * The only thing the gateway knows about hardware. It never sees users or
+ * The only thing the PLC loop knows about hardware. It never sees users or
  * bookings; it moves doors and reports what the doors are doing.
  */
 export interface LockerDriver {
   /**
    * True when unlock() settles only after the PLC acknowledges (Modbus server
-   * mode), which can take seconds. The gateway then runs each unlock beside
+   * mode), which can take seconds. The PLC loop then runs each unlock beside
    * the poll loop instead of waiting for it, and passes the command deadline.
    */
   readonly waitsForAck?: boolean;

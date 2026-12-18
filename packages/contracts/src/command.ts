@@ -21,7 +21,7 @@ export const commandStatusSchema = z.enum(COMMAND_STATUSES);
 export type CommandStatus = z.infer<typeof commandStatusSchema>;
 
 /**
- * Allowed status moves. pending is written by web, the rest by the gateway.
+ * Allowed status moves. pending is written by web, the rest by the PLC loop.
  * done, failed and expired are terminal.
  */
 const TRANSITIONS: Readonly<Record<CommandStatus, readonly CommandStatus[]>> = {

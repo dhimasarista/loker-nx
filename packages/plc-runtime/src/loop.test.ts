@@ -1,6 +1,6 @@
 import {
   COMMAND_TTL_MS,
-  getGatewayStatus,
+  getPlcStatus,
   listEventsAfter,
   listLockers,
   markCommandSent,
@@ -12,7 +12,7 @@ import {
   type ReadStateResult,
   type UnlockResult,
 } from "@loker/drivers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createPlcLoop } from "./loop.js";
 import {
   T0,
@@ -82,8 +82,8 @@ describe("loop tick", () => {
     const t = setup();
     await t.loop.tick();
     await t.loop.tick();
-    const status = getGatewayStatus(t.db, t.clock.now());
-    expect(status).toMatchObject({ online: true, plcOnline: true });
+    const status = getPlcStatus(t.db, t.clock.now());
+    expect(status).toMatchObject({ online: true, loopRunning: true });
   });
 
   it("never sends an expired command", async () => {
@@ -158,7 +158,7 @@ describe("loop tick", () => {
     expect(offline).toEqual(["plc_offline"]);
     expect(door(t.db, "A01")).toBe("unknown");
     await t.loop.tick();
-    expect(getGatewayStatus(t.db, t.clock.now()).plcOnline).toBe(false);
+    expect(getPlcStatus(t.db, t.clock.now()).online).toBe(false);
 
     driver.setOffline(false);
     await t.loop.tick();
@@ -170,9 +170,9 @@ describe("loop tick", () => {
   it("only heartbeats when there is no driver (no lockers)", async () => {
     const t = setup(null);
     await t.loop.tick();
-    expect(getGatewayStatus(t.db, t.clock.now())).toMatchObject({
-      online: true,
-      plcOnline: false,
+    expect(getPlcStatus(t.db, t.clock.now())).toMatchObject({
+      online: false,
+      loopRunning: true,
     });
     expect(eventKinds(t.db)).toEqual([]);
   });
@@ -196,7 +196,7 @@ describe("loop tick", () => {
       level: "error",
       message: "tick failed",
     });
-    expect(getGatewayStatus(t.db, t.clock.now()).online).toBe(true);
+    expect(getPlcStatus(t.db, t.clock.now()).loopRunning).toBe(true);
   });
 
   it("joins a running tick instead of overlapping", async () => {
@@ -269,7 +269,10 @@ describe("loop start/stop", () => {
     });
     await loop.start();
     await loop.start();
-    await new Promise((r) => setTimeout(r, 120));
+    // Polled, not a fixed sleep: a loaded CI machine runs fewer ticks.
+    await vi.waitFor(() => expect(reads).toBeGreaterThan(3), {
+      timeout: 5000,
+    });
     await loop.stop();
     const afterStop = reads;
     await new Promise((r) => setTimeout(r, 40));
@@ -324,11 +327,60 @@ describe("loop indicators", () => {
     await loop.tick();
     expect(calls).toBe(2);
     expect(warnings()).toBe(1);
-    expect(getGatewayStatus(f.db, clock.now()).plcOnline).toBe(true);
+    expect(getPlcStatus(f.db, clock.now()).online).toBe(true);
     failing = false;
     await loop.tick();
     failing = true;
     await loop.tick();
     expect(warnings()).toBe(2);
+  });
+});
+
+describe("one loop per database", () => {
+  it("stands by while another loop beats, then takes over after its stop", async () => {
+    const t = setup();
+    const busy = sim();
+    let secondUnlocks = 0;
+    busy.unlock = async () => {
+      secondUnlocks++;
+      return { ok: true };
+    };
+    const second = createPlcLoop({
+      db: t.db,
+      getDriver: async () => busy,
+      now: t.clock.now,
+      log: t.log,
+      owner: "second",
+      schedule: () => () => undefined,
+    });
+    const first = createPlcLoop({
+      db: t.db,
+      getDriver: async () => t.driver,
+      now: t.clock.now,
+      log: t.log,
+      owner: "first",
+      schedule: () => () => undefined,
+    });
+    await first.start();
+    const id = requestA01(t, t.clock.now());
+    await first.tick();
+    await second.start();
+    expect(t.log.lines).toContainEqual({
+      level: "error",
+      message: "another PLC runtime is active on this database, standing by",
+    });
+    expect(command(t.db, id).status).toBe("done");
+
+    const next = requestA01(t, t.clock.now());
+    await first.stop();
+    await second.tick();
+    expect(t.log.lines).toContainEqual({
+      level: "info",
+      message: "PLC runtime took over the database",
+    });
+    expect(command(t.db, next).status).toBe("done");
+    expect(secondUnlocks).toBe(1);
+    await second.stop();
+    expect(getPlcStatus(t.db, t.clock.now()).online).toBe(false);
   });
 });

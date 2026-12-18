@@ -32,7 +32,7 @@ function adminFrom(
   return { id: user.id, role: "admin" };
 }
 
-/** POST /api/system/io: queue a raw coil pulse or input read for the gateway. */
+/** POST /api/system/io: queue a raw coil pulse or input read for the PLC loop. */
 export async function handleCreateIo(request: NextRequest): Promise<Response> {
   const admin = adminFrom(request);
   if (admin instanceof Response) return admin;

@@ -91,7 +91,7 @@ export function createEventStream(
             send(formatSse("door", shown, event.id));
           }
         } catch (error) {
-          // Usually SQLITE_BUSY while the gateway writes; the next tick retries.
+          // Usually SQLITE_BUSY while the PLC loop writes; the next tick retries.
           console.error("[loker] SSE tick gagal", error);
         }
       };

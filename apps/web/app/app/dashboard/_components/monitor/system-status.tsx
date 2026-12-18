@@ -5,18 +5,16 @@ import type { SystemState } from "@/lib/server/monitor-data";
 import { cn } from "@/lib/utils";
 
 function problem(system: SystemState): { title: string; body: string } | null {
-  if (!system.gatewayOnline) {
+  if (!system.plcKnown) {
     return {
-      title: "Gateway tidak terhubung",
-      body: system.gatewaySeen
-        ? `Pintu tidak bisa dibuka dari web dan status pintu tidak diketahui. Gateway terakhir terlihat ${system.gatewaySeen}.`
-        : "Pintu tidak bisa dibuka dari web dan status pintu tidak diketahui. Gateway belum pernah terhubung ke server ini.",
+      title: "Status PLC tidak terbaca",
+      body: "Koneksi PLC di service web tidak berjalan. Pintu tidak bisa dibuka dari web dan status pintu tidak diketahui. Cek log service web.",
     };
   }
   if (!system.plcOnline) {
     return {
       title: "PLC tidak menjawab",
-      body: `Gateway online, tapi PLC tidak menjawab${
+      body: `PLC tidak menjawab${
         system.plcOfflineSince ? ` sejak ${system.plcOfflineSince}` : ""
       }. Pintu tidak bisa dibuka dan status pintu tidak diketahui.`,
     };
@@ -92,20 +90,17 @@ function Row({
   );
 }
 
-/** Two one-line rows; the full explanation lives in SystemAlert. */
+/** One line for the PLC link; the full explanation lives in SystemAlert. */
 export function SystemStatus({
   system,
   compact = false,
 }: {
   system: SystemState;
-  /** Wall: both rows side by side, details for screen readers only. */
+  /** Wall: tighter header, details for screen readers only. */
   compact?: boolean;
 }) {
-  const seen = system.gatewaySeen
-    ? `terlihat ${system.gatewaySeen}`
-    : "belum pernah terhubung";
-  const plcDetail = !system.gatewayOnline
-    ? "menunggu gateway"
+  const plcDetail = !system.plcKnown
+    ? "status tidak terbaca"
     : system.plcOnline
       ? "menjawab"
       : system.plcOfflineSince
@@ -118,16 +113,10 @@ export function SystemStatus({
         title="Sistem"
         className={compact ? "py-2" : undefined}
       />
-      <dl className={compact ? "grid grid-cols-2 divide-x" : "divide-y"}>
-        <Row
-          name="Gateway"
-          online={system.gatewayOnline}
-          detail={seen}
-          compact={compact}
-        />
+      <dl>
         <Row
           name="PLC"
-          online={system.gatewayOnline ? system.plcOnline : null}
+          online={system.plcKnown ? system.plcOnline : null}
           detail={plcDetail}
           compact={compact}
         />

@@ -146,4 +146,9 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX plc_clients_status ON plc_clients (status, last_seen);
   `,
+  `
+  ALTER TABLE gateway_status RENAME TO plc_status;
+  ALTER TABLE plc_status ADD COLUMN owner TEXT;
+  DELETE FROM alert_state WHERE key = 'gateway';
+  `,
 ];

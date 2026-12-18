@@ -1,21 +1,21 @@
 import {
-  getGatewayInfo,
-  getGatewayStatus,
+  getPlcLinkInfo,
+  getPlcStatus,
   listLockers,
   listPlcClients,
   type Database,
-  type GatewayInfo,
-  type GatewayStatus,
   type LockerView,
   type PlcClient,
+  type PlcLinkInfo,
+  type PlcStatus,
 } from "@loker/core";
 
-/** FC02 reads at most 2000 inputs; the gateway reads all doors in one request. */
+/** FC02 reads at most 2000 inputs; the PLC loop reads all doors in one request. */
 export const MAX_DOOR_INPUT_SPAN = 2000;
 
 export type SystemData = {
-  readonly gateway: GatewayStatus;
-  readonly info: GatewayInfo | null;
+  readonly plc: PlcStatus;
+  readonly info: PlcLinkInfo | null;
   readonly lockers: readonly LockerView[];
   readonly warnings: readonly string[];
   readonly plcClients: readonly PlcClient[];
@@ -24,7 +24,7 @@ export type SystemData = {
 /** Checks the map for problems the database constraints cannot catch. */
 export function mappingWarnings(
   lockers: readonly LockerView[],
-  info: GatewayInfo | null,
+  info: PlcLinkInfo | null,
 ): string[] {
   const warnings: string[] = [];
   if (lockers.length === 0) {
@@ -35,12 +35,12 @@ export function mappingWarnings(
   const span = Math.max(...inputs) - Math.min(...inputs) + 1;
   if (span > MAX_DOOR_INPUT_SPAN) {
     warnings.push(
-      `Rentang input pintu ${span} alamat, lebih dari ${MAX_DOOR_INPUT_SPAN}. Gateway tidak bisa membacanya dalam satu permintaan.`,
+      `Rentang input pintu ${span} alamat, lebih dari ${MAX_DOOR_INPUT_SPAN}. PLC tidak bisa dibaca dalam satu permintaan.`,
     );
   }
   if (info && info.lockersLoaded !== lockers.length) {
     warnings.push(
-      `Gateway memuat ${info.lockersLoaded} loker, database berisi ${lockers.length}. Tunggu 5 detik; kalau tetap beda, cek log gateway.`,
+      `Koneksi PLC memuat ${info.lockersLoaded} loker, database berisi ${lockers.length}. Tunggu 5 detik; kalau tetap beda, cek log service web.`,
     );
   }
   return warnings;
@@ -48,9 +48,9 @@ export function mappingWarnings(
 
 export function loadSystem(db: Database, now: Date): SystemData {
   const lockers = listLockers(db, now);
-  const info = getGatewayInfo(db);
+  const info = getPlcLinkInfo(db);
   return {
-    gateway: getGatewayStatus(db, now),
+    plc: getPlcStatus(db, now),
     info,
     lockers,
     warnings: mappingWarnings(lockers, info),

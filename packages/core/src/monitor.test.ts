@@ -100,7 +100,7 @@ describe("listLockerActivity", () => {
     appendAudit(
       db,
       {
-        actor: "gateway",
+        actor: "plc",
         action: "unlock_done",
         lockerId: "A01",
         result: "ok",

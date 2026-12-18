@@ -22,7 +22,7 @@ function seedAudit(db: Database, count: number) {
     appendAudit(
       db,
       {
-        actor: i % 2 === 0 ? "system" : "gateway",
+        actor: i % 2 === 0 ? "system" : "plc",
         action: i % 5 === 0 ? "unlock" : "assign",
         lockerId: i % 3 === 0 ? "A01" : null,
         result: i % 7 === 0 ? "denied" : "ok",
@@ -103,9 +103,7 @@ describe("queryAudit", () => {
     const db = freshDb(1);
     seedAudit(db, 20);
     expect(
-      queryAudit(db, { q: "gateway" }).items.every(
-        (e) => e.actor === "gateway",
-      ),
+      queryAudit(db, { q: "plc" }).items.every((e) => e.actor === "plc"),
     ).toBe(true);
     expect(
       queryAudit(db, { q: "UNLOCK" }).items.every((e) => e.action === "unlock"),

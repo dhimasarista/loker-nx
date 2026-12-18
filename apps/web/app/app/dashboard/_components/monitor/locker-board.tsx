@@ -229,7 +229,7 @@ function ModeSwitch({
 
 /**
  * The hero of the monitor: one cell per locker on the dark panel, coloured
- * by status or by door. `showDoor` is false while the gateway or PLC is
+ * by status or by door. `showDoor` is false while the PLC is
  * down: every door is then unknown and the banner says so once.
  */
 export function LockerBoard({

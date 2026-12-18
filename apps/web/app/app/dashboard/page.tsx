@@ -11,7 +11,7 @@ import { LiveUpdates } from "./_components/live-updates";
 import { MonitorView } from "./_components/monitor/monitor-view";
 import { MyLockerCard } from "./_components/my-locker-card";
 import {
-  GatewayWarning,
+  PlcWarning,
   PresenceBanner,
   QrExpiredNotice,
 } from "./_components/status-banners";
@@ -54,10 +54,7 @@ async function PersonalView({
       />
       <div className="space-y-3">
         {params.qr === "expired" ? <QrExpiredNotice /> : null}
-        <GatewayWarning
-          online={data.snapshot.gateway.online}
-          plcOnline={data.snapshot.gateway.plcOnline}
-        />
+        <PlcWarning online={data.snapshot.plc.online} />
         <PresenceBanner expiresAt={data.presence?.expiresAt ?? null} />
       </div>
       {data.assignment ? (

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const POLL_INTERVAL_MS = 250;
-/** Gateway TTL is 10 s; give it a little more before giving up. */
+/** Request TTL is 10 s; give it a little more before giving up. */
 const POLL_TIMEOUT_MS = 12_000;
 
 const acceptedSchema = z.object({ id: z.string() });
@@ -59,17 +59,17 @@ async function poll(id: string): Promise<IoResult> {
     if (view.data.status === "failed") {
       return {
         ok: false,
-        message: view.data.error ?? "Gateway menolak perintah tanpa keterangan",
+        message: view.data.error ?? "PLC menolak perintah tanpa keterangan",
       };
     }
     if (view.data.status === "expired") {
-      return { ok: false, message: "Gateway tidak mengambil permintaan" };
+      return { ok: false, message: "Koneksi PLC tidak mengambil permintaan" };
     }
   }
-  return { ok: false, message: "Gateway tidak merespons" };
+  return { ok: false, message: "Koneksi PLC tidak merespons" };
 }
 
-/** Queue a raw request, then poll until the gateway answers. */
+/** Queue a raw request, then poll until the PLC loop answers. */
 export async function runIo(input: IoInput): Promise<IoResult> {
   try {
     const response = await fetch("/api/system/io", {

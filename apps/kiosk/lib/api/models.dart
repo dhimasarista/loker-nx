@@ -44,21 +44,16 @@ class Locker {
 }
 
 @immutable
-class GatewayStatus {
-  const GatewayStatus({required this.online, required this.plcOnline});
+class PlcStatus {
+  const PlcStatus({required this.online});
 
-  factory GatewayStatus.fromJson(Object? raw) {
-    final json = asObject(raw, 'gateway');
-    return GatewayStatus(
-      online: readBool(json, 'online'),
-      plcOnline: readBool(json, 'plcOnline'),
-    );
+  factory PlcStatus.fromJson(Object? raw) {
+    final json = asObject(raw, 'plc');
+    return PlcStatus(online: readBool(json, 'online'));
   }
 
+  /// The PLC answers and the server's PLC loop runs.
   final bool online;
-  final bool plcOnline;
-
-  bool get isHealthy => online && plcOnline;
 }
 
 /// `GET /api/kiosk/lockers` and SSE `event: snapshot`.
@@ -66,7 +61,7 @@ class GatewayStatus {
 class Snapshot {
   const Snapshot({
     required this.lockers,
-    required this.gateway,
+    required this.plc,
     required this.wifiName,
     required this.generatedAt,
   });
@@ -77,14 +72,14 @@ class Snapshot {
       lockers: List.unmodifiable(
         readList(json, 'lockers').map(Locker.fromJson),
       ),
-      gateway: GatewayStatus.fromJson(json['gateway']),
+      plc: PlcStatus.fromJson(json['plc']),
       wifiName: readNullableString(json, 'wifiName') ?? '',
       generatedAt: readTimestamp(json, 'generatedAt'),
     );
   }
 
   final List<Locker> lockers;
-  final GatewayStatus gateway;
+  final PlcStatus plc;
   final String wifiName;
   final DateTime generatedAt;
 

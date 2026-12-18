@@ -15,16 +15,15 @@ type AttentionItem = {
 };
 
 function systemItems(system: MonitorData["system"]): AttentionItem[] {
-  if (!system.gatewayOnline) {
+  if (!system.plcKnown) {
     return [
       {
-        key: "gateway",
+        key: "plc",
         tone: "alert",
-        title: "Gateway",
-        detail: system.gatewaySeen
-          ? `Terakhir terlihat ${system.gatewaySeen}. Pintu tidak bisa dibuka dari web.`
-          : "Belum pernah terhubung. Pintu tidak bisa dibuka dari web.",
-        chip: "Offline",
+        title: "PLC",
+        detail:
+          "Status tidak terbaca, koneksi PLC di service web tidak berjalan. Pintu tidak bisa dibuka dari web.",
+        chip: "Tidak diketahui",
       },
     ];
   }
@@ -46,7 +45,7 @@ function systemItems(system: MonitorData["system"]): AttentionItem[] {
 
 /** Action first: the system, then open doors, then rentals about to end. */
 function attentionItems(data: MonitorData): AttentionItem[] {
-  // While the gateway or PLC is down the stored door states are stale.
+  // While the PLC is down the stored door states are stale.
   const doorsKnown = data.attention !== "system";
   const doors = data.tiles
     .filter((t) => doorsKnown && t.door === "open")
@@ -110,8 +109,8 @@ export function AttentionList({
               Tidak ada yang perlu ditindak
             </span>
             <span className="block text-sm text-muted-foreground">
-              Gateway dan PLC online, tidak ada pintu terbuka, dan tidak ada
-              masa pakai yang habis dalam 24 jam.
+              PLC online, tidak ada pintu terbuka, dan tidak ada masa pakai yang
+              habis dalam 24 jam.
             </span>
           </span>
         </p>

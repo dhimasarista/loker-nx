@@ -298,20 +298,20 @@ function PulseCoilPanel({
 
 export function IoTools({
   mapped,
-  gatewayOnline,
+  loopRunning,
 }: {
   mapped: readonly MappedLocker[];
-  gatewayOnline: boolean;
+  loopRunning: boolean;
 }) {
   return (
     <div className="space-y-4">
-      {!gatewayOnline ? (
+      {!loopRunning ? (
         <p className="rounded-xl border border-alert-ink/25 bg-alert px-4 py-3 text-sm text-alert-ink">
-          Gateway offline. Alat uji butuh service loker-gateway berjalan.
+          Koneksi PLC tidak berjalan. Cek log service web, lalu restart.
         </p>
       ) : null}
-      <ReadInputsPanel mapped={mapped} disabled={!gatewayOnline} />
-      <PulseCoilPanel mapped={mapped} disabled={!gatewayOnline} />
+      <ReadInputsPanel mapped={mapped} disabled={!loopRunning} />
+      <PulseCoilPanel mapped={mapped} disabled={!loopRunning} />
     </div>
   );
 }

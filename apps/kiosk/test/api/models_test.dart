@@ -14,7 +14,7 @@ void main() {
       expect(s.lockers.first.status, LockerStatus.available);
       expect(s.lockers[1].status, LockerStatus.assigned);
       expect(s.lockers[2].door, DoorState.unknown);
-      expect(s.gateway.isHealthy, isTrue);
+      expect(s.plc.online, isTrue);
       expect(s.wifiName, 'LOKER-WIFI');
       expect(s.generatedAt, t0);
       expect(s.availableCount, 1);
@@ -26,10 +26,10 @@ void main() {
       expect(() => s.lockers.add(s.lockers.first), throwsUnsupportedError);
     });
 
-    test('reports an unhealthy gateway when the PLC is offline', () {
+    test('reports the PLC offline', () {
       final s = Snapshot.fromJson(snapshotJson(plcOnline: false));
 
-      expect(s.gateway.isHealthy, isFalse);
+      expect(s.plc.online, isFalse);
     });
 
     final badInputs = <String, Object?>{
@@ -41,10 +41,10 @@ void main() {
       ),
       'unknown door': snapshotJson(lockers: [lockerJson('A01', door: 'ajar')]),
       'empty id': snapshotJson(lockers: [lockerJson('')]),
-      'gateway missing': {...snapshotJson()}..remove('gateway'),
-      'gateway flag not bool': {
+      'plc missing': {...snapshotJson()}..remove('plc'),
+      'plc flag not bool': {
         ...snapshotJson(),
-        'gateway': {'online': 'yes', 'plcOnline': true},
+        'plc': {'online': 'yes'},
       },
       'bad timestamp': {...snapshotJson(), 'generatedAt': 'yesterday'},
     };

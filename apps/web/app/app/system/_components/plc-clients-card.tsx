@@ -96,7 +96,7 @@ export function PlcClientsCard({ clients }: { clients: readonly PlcClient[] }) {
         </h2>
         <p className="text-sm text-muted-foreground">
           Modbus TCP tidak punya login, jadi satu-satunya kontrol adalah alamat
-          IP client. Gateway tidak menjawab IP yang belum disetujui.
+          IP client. IP yang belum disetujui tidak dijawab.
         </p>
       </div>
       <Group
@@ -114,7 +114,7 @@ export function PlcClientsCard({ clients }: { clients: readonly PlcClient[] }) {
               confirm={{
                 title: `Setujui ${client.ip}?`,
                 description:
-                  "Gateway akan menjawab client ini dan menerima status pintu darinya. Pastikan alamat ini memang PLC loker.",
+                  "Loker akan menjawab client ini dan menerima status pintu darinya. Pastikan alamat ini memang PLC loker.",
                 confirmLabel: "Setujui",
                 tone: "default",
               }}

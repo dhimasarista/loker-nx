@@ -23,7 +23,7 @@ const LOST_AFTER_MS = 2500;
  *
  * `refreshOnConnect` also refreshes on the first snapshot. The wall monitor
  * uses it: a change between the server render and the stream opening (the
- * gateway coming up, say) would otherwise stay hidden until the next change.
+ * PLC coming up, say) would otherwise stay hidden until the next change.
  */
 export function useLiveUpdates({
   refreshOnConnect = false,

@@ -7,7 +7,7 @@ import {
 import { z } from "zod";
 
 const POLL_INTERVAL_MS = 500;
-/** Gateway TTL is 15 s; give it a little more before giving up. */
+/** Command TTL is 15 s; give it a little more before giving up. */
 const POLL_TIMEOUT_MS = 20_000;
 
 const commandViewSchema = z.object({

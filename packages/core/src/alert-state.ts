@@ -2,8 +2,8 @@ import type { Database } from "./database.js";
 import { iso } from "./result.js";
 
 /**
- * Remembers an ongoing outage across restarts, so a web restart during a
- * gateway outage neither resends the alert nor forgets to send the recovery.
+ * Remembers an ongoing outage across restarts, so a web restart during an
+ * outage neither resends the alert nor forgets to send the recovery.
  */
 export type AlertState = {
   readonly key: string;

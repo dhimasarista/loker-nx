@@ -4,7 +4,7 @@ import '../state/kiosk_state.dart';
 import 'labels.dart';
 import 'palette.dart';
 
-/// Red full-width banner shown while the gateway or PLC is offline.
+/// Red full-width banner shown while the PLC is offline.
 class OfflineBanner extends StatelessWidget {
   const OfflineBanner({super.key});
 

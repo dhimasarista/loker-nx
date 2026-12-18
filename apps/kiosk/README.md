@@ -53,7 +53,7 @@ Saat `flutter run`, exe ada di `build\windows\x64\runner\Debug\`, jadi `kiosk.js
 - SSE putus: sambung ulang dengan backoff 1, 2, 4, 8, lalu 10 detik, mengirim `Last-Event-ID`. Selama putus, snapshot diambil ulang tiap 15 detik. Tidak ada data sama sekali selama 45 detik (ping server tiap 15 detik) dianggap koneksi mati.
 - QR: `GET /api/kiosk/qr` tiap `refreshSeconds`, atau lebih awal bila `expiresAt` lebih dekat. Bila refresh gagal sampai QR kedaluwarsa, QR disembunyikan sampai berhasil lagi. Bila jam PC kiosk jauh berbeda dengan server, kiosk memakai `refreshSeconds` saja.
 - Server tidak terjangkau: data terakhir tetap tampil, status bar menunjukkan "Tidak terhubung ke server".
-- Banner merah "Perangkat loker offline" saat `gateway.online` atau `gateway.plcOnline` bernilai false.
+- Banner merah "Perangkat loker offline" saat `plc.online` bernilai false.
 
 ## Instalasi di PC lokasi
 

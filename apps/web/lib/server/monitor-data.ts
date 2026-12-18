@@ -1,7 +1,7 @@
 import {
   countRegisteredUsers,
   dataSince,
-  getGatewayStatus,
+  getPlcStatus,
   lastPlcOfflineAt,
   listLockerActivity,
   listMonitorLockers,
@@ -56,10 +56,12 @@ export type MonitorTrends = {
 };
 
 export type SystemState = {
-  readonly gatewayOnline: boolean;
   readonly plcOnline: boolean;
-  /** HH:MM:SS of the last gateway heartbeat, null if it never connected. */
-  readonly gatewaySeen: string | null;
+  /**
+   * false when the PLC loop of this web process is not beating (it did not
+   * start, see the service log): the PLC state is then unknown.
+   */
+  readonly plcKnown: boolean;
   /** HH:MM of the last plc_offline event, only while the PLC is offline. */
   readonly plcOfflineSince: string | null;
 };
@@ -96,14 +98,13 @@ export type MonitorData = {
 };
 
 function systemState(db: Database, now: Date, timeZone?: string): SystemState {
-  const gateway = getGatewayStatus(db, now);
-  const offlineAt = gateway.plcOnline ? null : lastPlcOfflineAt(db);
+  const plc = getPlcStatus(db, now);
+  const offlineAt = plc.online ? null : lastPlcOfflineAt(db);
   return {
-    gatewayOnline: gateway.online,
-    plcOnline: gateway.plcOnline,
-    gatewaySeen: gateway.seenAt ? formatClock(gateway.seenAt, timeZone) : null,
+    plcOnline: plc.online,
+    plcKnown: plc.loopRunning,
     plcOfflineSince:
-      gateway.online && offlineAt
+      plc.loopRunning && offlineAt
         ? formatShortTime(offlineAt, now, timeZone)
         : null,
   };
@@ -182,7 +183,7 @@ export function loadMonitor(
   }));
   const counts = countsOf(db, lockers);
   const system = systemState(db, now, timeZone);
-  const systemDown = !system.gatewayOnline || !system.plcOnline;
+  const systemDown = !system.plcOnline;
   const attention: Attention =
     lockers.length > 0 && systemDown
       ? "system"

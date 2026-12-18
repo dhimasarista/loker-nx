@@ -41,7 +41,7 @@ export function addUser(
   return { user: created.value, token: session.token };
 }
 
-export function gatewayUp(db: Database): void {
+export function plcUp(db: Database): void {
   recordHeartbeat(db, true, new Date());
 }
 

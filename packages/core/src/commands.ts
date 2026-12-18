@@ -3,7 +3,7 @@ import type { CommandStatus } from "@loker/contracts";
 import { getActiveAssignment } from "./assignments.js";
 import { appendAudit } from "./audit.js";
 import { transaction, type Database } from "./database.js";
-import { getGatewayStatus } from "./gateway-status.js";
+import { getPlcStatus } from "./plc-status.js";
 import { getLocker } from "./lockers.js";
 import { fail, iso, ok, type Result } from "./result.js";
 import type { User } from "./users.js";
@@ -45,7 +45,7 @@ function toCommand(r: CommandRow): StoredCommand {
 
 /**
  * The only way a door opens. Checks ownership (admins may open any enabled
- * locker), refuses when the gateway is down, de-duplicates double taps, and
+ * locker), refuses while the PLC loop is not running, de-duplicates double taps, and
  * writes command + audit in one transaction. Presence (QR scan) and rate
  * limiting are checked by the caller before this.
  */
@@ -83,7 +83,7 @@ export function requestUnlock(
         return deny("forbidden", "Loker ini bukan milikmu");
       }
     }
-    if (!getGatewayStatus(db, now).online) {
+    if (!getPlcStatus(db, now).loopRunning) {
       return deny("device_offline", "Perangkat loker sedang offline");
     }
     const inFlight = db
@@ -131,7 +131,7 @@ export function getCommand(db: Database, id: string): StoredCommand | null {
 }
 
 /**
- * Gateway side. Expires stale pending commands, then returns the rest oldest
+ * PLC loop side. Expires stale pending commands, then returns the rest oldest
  * first. Expired ones are never executed late.
  */
 export function takePendingCommands(
@@ -152,7 +152,7 @@ export function takePendingCommands(
       appendAudit(
         db,
         {
-          actor: "gateway",
+          actor: "plc",
           action: "unlock_expired",
           lockerId: c.locker_id,
           result: "failed",
@@ -202,7 +202,7 @@ export function finishCommand(
     appendAudit(
       db,
       {
-        actor: "gateway",
+        actor: "plc",
         action: outcome.ok ? "unlock_done" : "unlock_failed",
         lockerId: command.lockerId,
         result: outcome.ok ? "ok" : "failed",
@@ -215,7 +215,8 @@ export function finishCommand(
 }
 
 /**
- * On gateway start: a command left in 'sent' means the gateway died mid-write.
+ * On PLC runtime start: a command left in 'sent' means the process died
+ * mid-write.
  * Its outcome is unknown, so it is closed as failed; the door state read that
  * follows shows what really happened.
  */

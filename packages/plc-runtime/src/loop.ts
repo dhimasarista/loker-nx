@@ -6,25 +6,28 @@ import {
   markCommandSent,
   markPlcOffline,
   pruneIoRequests,
-  recordGatewayInfo,
   recordHeartbeat,
+  recordPlcLinkInfo,
+  releasePlcRuntime,
   takePendingCommands,
   takePendingIoRequests,
   type CommandOutcome,
   type Database,
-  type GatewayInfo,
+  type PlcLinkInfo,
   type IoOutcome,
   type IoRequest,
   type StoredCommand,
 } from "@loker/core";
+import { randomUUID } from "node:crypto";
+import { hostname } from "node:os";
 import type { LockerDriver } from "@loker/drivers";
 import { describeError, type Logger } from "./logger.js";
 import type { PlcConfig, ModbusServerConfig } from "./config.js";
 import type { RawIo } from "./raw-io.js";
 import { realScheduler, type Scheduler } from "./scheduler.js";
 
-/** What the loop reports about itself; the rest of GatewayInfo it tracks. */
-export type PlcIdentity = Pick<GatewayInfo, "driver" | "endpoint" | "unitId">;
+/** What the loop reports about itself; the rest of PlcLinkInfo it tracks. */
+export type PlcIdentity = Pick<PlcLinkInfo, "driver" | "endpoint" | "unitId">;
 
 /** Human-readable connection summary from the loop config. */
 export function describeIdentity(
@@ -70,6 +73,11 @@ export type PlcLoopOptions = {
   readonly refreshIndicators?: () => void;
   /** Modbus server mode: the PLC client's address, stored with the info. */
   readonly lastClient?: () => string | null;
+  /**
+   * Who holds the one-loop-per-database slot. Default: host, pid and a
+   * random suffix, unique per loop.
+   */
+  readonly owner?: string;
   /** Told the PLC link state after every read, e.g. to send alert emails. */
   readonly onPlcState?: (
     online: boolean,
@@ -106,23 +114,25 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
   /** Unlocks of a waitsForAck driver, running beside the loop. */
   let waiting: ReadonlySet<Promise<void>> = new Set();
   let indicatorsFailing = false;
+  const owner =
+    options.owner ?? `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`;
+  /** Whether this loop wrote the last heartbeat; false = standing by. */
+  let owning: boolean | null = null;
+  /** Set by start(): the first owned tick reconciles, then writes the info. */
+  let needsReconcile = false;
 
   const writeInfo = (): void => {
     if (!options.identity) return;
     reportedLockers = options.lockersLoaded?.() ?? 0;
-    recordGatewayInfo(
-      db,
-      {
-        ...options.identity,
-        pollMs,
-        startedAt,
-        lockersLoaded: reportedLockers,
-        lastError: lastError?.message ?? null,
-        lastErrorAt: lastError?.at ?? null,
-        ...(options.lastClient ? { lastClient: options.lastClient() } : {}),
-      },
-      now(),
-    );
+    recordPlcLinkInfo(db, {
+      ...options.identity,
+      pollMs,
+      startedAt,
+      lockersLoaded: reportedLockers,
+      lastError: lastError?.message ?? null,
+      lastErrorAt: lastError?.at ?? null,
+      ...(options.lastClient ? { lastClient: options.lastClient() } : {}),
+    });
   };
 
   const refreshIndicators = (): void => {
@@ -281,9 +291,14 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
 
   const runTick = async (): Promise<void> => {
     try {
+      if (!claim()) return;
+      if (needsReconcile) {
+        needsReconcile = false;
+        await reconcile();
+        writeInfo();
+      }
       const driver = await getDriver();
       refreshIndicators();
-      recordHeartbeat(db, plcOnline === true, now());
       if ((options.lockersLoaded?.() ?? 0) !== reportedLockers) writeInfo();
       if (driver) {
         await syncDoors(driver);
@@ -297,6 +312,26 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
     } catch (error) {
       log.error("tick failed", { error: describeError(error) });
     }
+  };
+
+  /**
+   * Heartbeat, unless another runtime beats on this database: then this
+   * one touches nothing (no doors, commands, info) until that one stops.
+   */
+  const claim = (): boolean => {
+    const owned = recordHeartbeat(db, plcOnline === true, now(), owner);
+    if (owned !== owning) {
+      if (!owned) {
+        log.error(
+          "another PLC runtime is active on this database, standing by",
+          { owner },
+        );
+      } else if (owning === false) {
+        log.info("PLC runtime took over the database", { owner });
+      }
+      owning = owned;
+    }
+    return owned;
   };
 
   const tick = (): Promise<void> => {
@@ -329,8 +364,7 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
     async start() {
       if (running) return;
       running = true;
-      await reconcile();
-      writeInfo();
+      needsReconcile = true;
       log.info("PLC loop started", { pollMs });
       await loop();
     },
@@ -339,6 +373,16 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
       cancelTimer?.();
       cancelTimer = null;
       await inFlight;
+      if (owning) {
+        try {
+          releasePlcRuntime(db, owner);
+        } catch (error) {
+          log.warn("cannot release the PLC loop slot", {
+            error: describeError(error),
+          });
+        }
+        owning = null;
+      }
       log.info("PLC loop stopped");
     },
     async drain() {

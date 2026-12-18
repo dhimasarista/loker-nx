@@ -1,11 +1,6 @@
 import { verifySignedToken } from "@loker/signed-token";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  KIOSK_TOKEN,
-  gatewayUp,
-  makeRequest,
-  useMemoryDb,
-} from "@/test/helpers";
+import { KIOSK_TOKEN, plcUp, makeRequest, useMemoryDb } from "@/test/helpers";
 import { setDb } from "./db";
 import { getEnv } from "./env";
 import {
@@ -19,7 +14,7 @@ const AUTH = { authorization: `Bearer ${KIOSK_TOKEN}` };
 
 describe("kiosk endpoints", () => {
   beforeEach(() => {
-    gatewayUp(useMemoryDb());
+    plcUp(useMemoryDb());
   });
   afterEach(() => {
     setDb(undefined);
@@ -78,6 +73,7 @@ describe("kiosk endpoints", () => {
       makeRequest("/api/kiosk/lockers", { headers: AUTH }),
     );
     const body = await response.json();
+    expect(body.plc).toEqual({ online: true });
     expect(body.gateway).toEqual({ online: true, plcOnline: true });
     expect(body.wifiName).toBe("LOKER-TEST");
     expect(typeof body.generatedAt).toBe("string");

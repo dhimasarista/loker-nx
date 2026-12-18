@@ -1,6 +1,6 @@
 import { assignLocker } from "@loker/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { addUser, gatewayUp, useMemoryDb } from "@/test/helpers";
+import { addUser, plcUp, useMemoryDb } from "@/test/helpers";
 import { setDb } from "./db";
 import { buildSnapshot, snapshotKey } from "./snapshot";
 
@@ -25,14 +25,23 @@ describe("buildSnapshot", () => {
     );
   });
 
-  it("reports the gateway offline without a heartbeat", () => {
+  it("reports the PLC offline without a heartbeat", () => {
     const snapshot = buildSnapshot(useMemoryDb(), new Date(), "");
+    expect(snapshot.plc).toEqual({ online: false });
     expect(snapshot.gateway).toEqual({ online: false, plcOnline: false });
+  });
+
+  it("keeps the old kiosk shape beside plc", () => {
+    const db = useMemoryDb();
+    plcUp(db);
+    const snapshot = buildSnapshot(db, new Date(), "");
+    expect(snapshot.plc).toEqual({ online: true });
+    expect(snapshot.gateway).toEqual({ online: true, plcOnline: true });
   });
 
   it("change key ignores generatedAt", () => {
     const db = useMemoryDb();
-    gatewayUp(db);
+    plcUp(db);
     const now = new Date();
     const a = buildSnapshot(db, now, "W");
     const b = buildSnapshot(db, new Date(now.getTime() + 100), "W");

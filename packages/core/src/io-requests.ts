@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { appendAudit } from "./audit.js";
 import { transaction, type Database } from "./database.js";
-import { getGatewayStatus } from "./gateway-status.js";
+import { getPlcStatus } from "./plc-status.js";
 import { fail, iso, ok, type Failure, type Result } from "./result.js";
 import type { User } from "./users.js";
 
@@ -115,7 +115,7 @@ export function requestIo(
       input.kind === "write_coil"
         ? `coil ${input.address}`
         : `input ${input.address}+${count}`;
-    if (!getGatewayStatus(db, now).online) {
+    if (!getPlcStatus(db, now).loopRunning) {
       appendAudit(
         db,
         {
@@ -126,7 +126,7 @@ export function requestIo(
         },
         now,
       );
-      return fail("device_offline", "Gateway sedang offline");
+      return fail("device_offline", "PLC runtime tidak berjalan");
     }
     const id = randomUUID();
     db.prepare(
@@ -152,7 +152,7 @@ export function requestIo(
   });
 }
 
-/** A pending request past its expiry reads as expired before the gateway marks it. */
+/** A pending request past its expiry reads as expired before the PLC loop marks it. */
 export function getIoRequest(
   db: Database,
   id: string,
@@ -166,7 +166,7 @@ export function getIoRequest(
   return late ? { ...request, status: "expired" } : request;
 }
 
-/** Gateway side: expires stale requests, returns the rest oldest first. */
+/** PLC loop side: expires stale requests, returns the rest oldest first. */
 export function takePendingIoRequests(
   db: Database,
   now: Date,

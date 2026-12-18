@@ -1,7 +1,8 @@
 import {
-  getGatewayInfo,
+  getPlcLinkInfo,
   getIoRequest,
   recordHeartbeat,
+  releasePlcRuntime,
   requestIo,
   type Database,
 } from "@loker/core";
@@ -63,7 +64,8 @@ function queue(
   address: number,
   count?: number,
 ) {
-  recordHeartbeat(db, true, now);
+  recordHeartbeat(db, true, now, "test");
+  releasePlcRuntime(db, "test");
   const result = requestIo(
     db,
     ADMIN,
@@ -147,7 +149,7 @@ describe("loop info", () => {
     const t = setup({ driver });
     await t.loop.start();
     await t.loop.stop();
-    expect(getGatewayInfo(t.db)).toMatchObject({
+    expect(getPlcLinkInfo(t.db)).toMatchObject({
       driver: "modbus",
       endpoint: "tcp 10.0.0.5:502",
       unitId: 1,
@@ -158,22 +160,22 @@ describe("loop info", () => {
     online = false;
     t.clock.advance(1000);
     await t.loop.tick();
-    expect(getGatewayInfo(t.db)).toMatchObject({
+    expect(getPlcLinkInfo(t.db)).toMatchObject({
       lastError: "offline: connect ETIMEDOUT",
       lastErrorAt: t.clock.now().toISOString(),
     });
     online = true;
     await t.loop.tick();
-    expect(getGatewayInfo(t.db)?.lastError).toBe("offline: connect ETIMEDOUT");
+    expect(getPlcLinkInfo(t.db)?.lastError).toBe("offline: connect ETIMEDOUT");
   });
 
   it("rewrites info when the locker map size changes", async () => {
     const t = setup();
     await t.loop.tick();
-    expect(getGatewayInfo(t.db)?.lockersLoaded).toBe(3);
+    expect(getPlcLinkInfo(t.db)?.lockersLoaded).toBe(3);
     t.setLockers(5);
     await t.loop.tick();
-    expect(getGatewayInfo(t.db)?.lockersLoaded).toBe(5);
+    expect(getPlcLinkInfo(t.db)?.lockersLoaded).toBe(5);
   });
 });
 

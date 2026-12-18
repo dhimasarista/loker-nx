@@ -71,34 +71,6 @@ export function plcOnlineEmail(input: {
   };
 }
 
-export function gatewayOfflineEmail(input: {
-  readonly lastSeen: Date | null;
-}): EmailContent {
-  const seen = input.lastSeen
-    ? `Heartbeat terakhir ${formatWhen(input.lastSeen)}.`
-    : "Gateway belum pernah melapor sejak web berjalan.";
-  return {
-    subject: "[Loker] Gateway mati",
-    text:
-      `Service loker-gateway tidak mengirim heartbeat. ${seen}\n\n` +
-      `Selama gateway mati, pintu tidak bisa dibuka dari HP dan status pintu tidak diperbarui. ` +
-      `Cek di PC lokasi: Get-Service loker-gateway, dan log di data\\logs.` +
-      SIGNATURE,
-  };
-}
-
-export function gatewayOnlineEmail(input: {
-  readonly downForMs: number;
-}): EmailContent {
-  return {
-    subject: "[Loker] Gateway hidup kembali",
-    text:
-      `Service loker-gateway mengirim heartbeat lagi setelah mati sekitar ` +
-      `${formatDuration(input.downForMs)}. Loker bisa dibuka seperti biasa.` +
-      SIGNATURE,
-  };
-}
-
 export function rentalEndingEmail(input: {
   readonly name: string;
   readonly lockerLabel: string;
@@ -128,8 +100,8 @@ export function plcClientPendingEmail(input: {
   return {
     subject: `[Loker] Client PLC baru menunggu persetujuan: ${input.ip}`,
     text:
-      `Ada client Modbus dari ${input.ip}${unit} yang mencoba terhubung ke gateway. ` +
-      `Gateway tidak menjawabnya sampai ada yang menyetujui.\n\n` +
+      `Ada client Modbus dari ${input.ip}${unit} yang mencoba terhubung ke server Modbus loker. ` +
+      `Loker tidak menjawabnya sampai ada yang menyetujui.\n\n` +
       `Kalau ini PLC loker kamu, setujui di halaman Sistem, bagian Permintaan koneksi PLC. ` +
       `Kalau kamu tidak mengenal alamat ini, tolak, dan cek apakah ada perangkat lain di jaringan PLC.` +
       link +

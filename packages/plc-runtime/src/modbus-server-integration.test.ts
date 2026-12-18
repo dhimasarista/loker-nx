@@ -2,7 +2,7 @@ import net from "node:net";
 import {
   approvePlcClient,
   assignLocker,
-  getGatewayStatus,
+  getPlcStatus,
   listLockers,
   listPlcClients,
   recordAttempt,
@@ -201,13 +201,13 @@ describe("Modbus server mode over real TCP", () => {
     };
     await plc.readCoils(0, 1);
     await twoTicks();
-    expect(getGatewayStatus(t.db, t.now()).plcOnline).toBe(true);
+    expect(getPlcStatus(t.db, t.now()).online).toBe(true);
     await sleep(350);
     await twoTicks();
-    expect(getGatewayStatus(t.db, t.now()).plcOnline).toBe(false);
+    expect(getPlcStatus(t.db, t.now()).online).toBe(false);
     await plc.readCoils(0, 1);
     await twoTicks();
-    expect(getGatewayStatus(t.db, t.now()).plcOnline).toBe(true);
+    expect(getPlcStatus(t.db, t.now()).online).toBe(true);
   });
 
   it("answers 0 for unknown addresses and accepts writes there", async () => {

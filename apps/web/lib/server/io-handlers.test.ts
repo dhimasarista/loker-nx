@@ -1,7 +1,7 @@
 import {
   finishIoRequest,
-  getGatewayInfo,
-  recordGatewayInfo,
+  getPlcLinkInfo,
+  recordPlcLinkInfo,
   updateLockerAddress,
   type Database,
 } from "@loker/core";
@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   BASE_URL,
   addUser,
-  gatewayUp,
+  plcUp,
   makeRequest,
   sessionCookie,
   useMemoryDb,
@@ -41,7 +41,7 @@ describe("POST /api/system/io", () => {
   beforeEach(() => {
     db = useMemoryDb();
     admin = addUser(db, "admin@example.com", "admin");
-    gatewayUp(db);
+    plcUp(db);
   });
 
   it("queues a coil pulse and returns its id", async () => {
@@ -58,7 +58,7 @@ describe("POST /api/system/io", () => {
     });
   });
 
-  it("returns read values once the gateway answers", async () => {
+  it("returns read values once the PLC loop answers", async () => {
     const response = await handleCreateIo(
       post(admin, { kind: "read_inputs", address: 0, count: 2 }),
     );
@@ -100,29 +100,25 @@ describe("POST /api/system/io", () => {
 describe("system data", () => {
   it("loads status, info, lockers and no warnings for a healthy map", () => {
     const db = useMemoryDb(2);
-    gatewayUp(db);
-    recordGatewayInfo(
-      db,
-      {
-        driver: "simulated",
-        endpoint: "simulator",
-        unitId: null,
-        pollMs: 200,
-        startedAt: new Date().toISOString(),
-        lockersLoaded: 2,
-        lastError: null,
-        lastErrorAt: null,
-      },
-      new Date(),
-    );
+    plcUp(db);
+    recordPlcLinkInfo(db, {
+      driver: "simulated",
+      endpoint: "simulator",
+      unitId: null,
+      pollMs: 200,
+      startedAt: new Date().toISOString(),
+      lockersLoaded: 2,
+      lastError: null,
+      lastErrorAt: null,
+    });
     const data = loadSystem(db, new Date());
-    expect(data.gateway.online).toBe(true);
-    expect(data.info).toEqual(getGatewayInfo(db));
+    expect(data.plc.loopRunning).toBe(true);
+    expect(data.info).toEqual(getPlcLinkInfo(db));
     expect(data.lockers).toHaveLength(2);
     expect(data.warnings).toEqual([]);
   });
 
-  it("warns about an empty map, a wide input span and a stale gateway map", () => {
+  it("warns about an empty map, a wide input span and a stale PLC loop map", () => {
     expect(mappingWarnings([], null)[0]).toContain("Belum ada loker");
     const db = useMemoryDb(2);
     updateLockerAddress(
@@ -145,7 +141,7 @@ describe("system data", () => {
     });
     expect(warnings).toHaveLength(2);
     expect(warnings[0]).toContain("5001");
-    expect(warnings[1]).toContain("Gateway memuat 1 loker");
+    expect(warnings[1]).toContain("Koneksi PLC memuat 1 loker");
   });
 });
 

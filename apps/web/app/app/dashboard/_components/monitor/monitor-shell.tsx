@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { useLiveUpdates } from "../live-updates";
 import { useFullscreen } from "./use-fullscreen";
 
-/** Keeps "sisa 5 jam" and the gateway time current between SSE changes. */
+/** Keeps "sisa 5 jam" and the clock current between SSE changes. */
 const REFRESH_MS = 30_000;
 const WALL_URL = "/app/dashboard?wall=1";
 const NORMAL_URL = "/app/dashboard";

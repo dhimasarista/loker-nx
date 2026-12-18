@@ -21,22 +21,14 @@ export function PresenceBanner({ expiresAt }: { expiresAt: string | null }) {
   );
 }
 
-export function GatewayWarning({
-  online,
-  plcOnline,
-}: {
-  online: boolean;
-  plcOnline: boolean;
-}) {
-  if (online && plcOnline) return null;
+export function PlcWarning({ online }: { online: boolean }) {
+  if (online) return null;
   return (
     <Alert variant="destructive">
       <WifiOff />
       <AlertTitle>Perangkat offline</AlertTitle>
       <AlertDescription>
-        {online
-          ? "PLC tidak menjawab. Pintu belum bisa dibuka."
-          : "Gateway loker tidak terhubung. Pintu belum bisa dibuka."}
+        PLC loker tidak menjawab. Pintu belum bisa dibuka.
       </AlertDescription>
     </Alert>
   );

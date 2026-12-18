@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   BASE_URL,
   addUser,
-  gatewayUp,
+  plcUp,
   makeRequest,
   presenceToken,
   sessionCookie,
@@ -132,7 +132,7 @@ describe("temporary password blocks the APIs", () => {
     db = useMemoryDb();
     const admin = addUser(db, "admin@contoh.com", "admin");
     updatePasswordHash(db, admin.user.id, "x", true);
-    gatewayUp(db);
+    plcUp(db);
     assignLocker(
       db,
       { userId: admin.user.id, lockerId: "A01", days: 1, actor: admin.user.id },
@@ -167,7 +167,7 @@ describe("event streams", () => {
   let db: Database;
   beforeEach(() => {
     db = useMemoryDb();
-    gatewayUp(db);
+    plcUp(db);
   });
   afterEach(() => setDb(undefined));
 

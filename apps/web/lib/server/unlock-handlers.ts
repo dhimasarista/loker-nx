@@ -66,7 +66,7 @@ export type CommandView = {
 /**
  * Own commands only (or any command for the user's current locker, since
  * double taps are de-duplicated); admins see all. A pending command past its
- * expiry is reported as expired even before the gateway marks it.
+ * expiry is reported as expired even before the PLC loop marks it.
  */
 export function handleGetCommand(request: NextRequest, id: string): Response {
   const user = userFromCookies(request.cookies);

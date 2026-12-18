@@ -20,7 +20,7 @@ export const MAX_INPUT_SPAN = 2000;
  * `modbus-serial` (TCP or RTU); tests pass a fake.
  *
  * The adapter owns the request timeout: every call must settle (resolve or
- * reject) within a bounded time, or the gateway loop stalls.
+ * reject) within a bounded time, or the PLC loop stalls.
  */
 export interface ModbusClient {
   writeCoil(address: number, value: boolean): Promise<void>;
@@ -45,7 +45,7 @@ export type ModbusDriverOptions = {
  *
  * An `io_error` from unlock means the outcome is unknown, not that the door
  * stayed shut: the write may have reached the PLC before the reply was lost.
- * The gateway confirms with readState before closing the command.
+ * The PLC loop confirms with readState before closing the command.
  */
 export class ModbusDriver implements LockerDriver {
   private readonly client: ModbusClient;

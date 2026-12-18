@@ -37,7 +37,7 @@ class KioskState {
   /// Locker ids with a recent door event, shown briefly highlighted.
   final Set<String> highlighted;
 
-  bool get deviceOffline => snapshot != null && !snapshot!.gateway.isHealthy;
+  bool get deviceOffline => snapshot != null && !snapshot!.plc.online;
 
   KioskState copyWith({
     Snapshot? snapshot,

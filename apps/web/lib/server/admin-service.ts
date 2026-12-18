@@ -148,7 +148,7 @@ export function adminRewire(
   );
   return result.ok
     ? okState(
-        `${input.lockerId}: coil ${input.coil}, input ${input.doorInput}. Gateway memuat dalam 5 detik.`,
+        `${input.lockerId}: coil ${input.coil}, input ${input.doorInput}. Koneksi PLC memuat dalam 5 detik.`,
       )
     : errorState(result.message);
 }

@@ -1,6 +1,6 @@
 import { appendEvent, type Database } from "@loker/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { gatewayUp, useMemoryDb } from "@/test/helpers";
+import { plcUp, useMemoryDb } from "@/test/helpers";
 import { setDb } from "./db";
 import { createEventStream, formatSse, parseLastEventId } from "./sse";
 
@@ -61,7 +61,7 @@ describe("createEventStream", () => {
 
   beforeEach(() => {
     db = useMemoryDb();
-    gatewayUp(db);
+    plcUp(db);
   });
   afterEach(() => setDb(undefined));
 

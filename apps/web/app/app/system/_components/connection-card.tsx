@@ -1,4 +1,4 @@
-import type { GatewayInfo, GatewayStatus } from "@loker/core";
+import type { PlcLinkInfo, PlcStatus } from "@loker/core";
 import { CircleCheck, CircleX } from "lucide-react";
 import { PanelHeader } from "@/components/app/panel";
 import { StatusChip } from "@/components/app/status-chip";
@@ -25,13 +25,13 @@ function Row({ term, value }: { term: string; value: React.ReactNode }) {
   );
 }
 
-const DRIVER_LABELS: Record<GatewayInfo["driver"], string> = {
+const DRIVER_LABELS: Record<PlcLinkInfo["driver"], string> = {
   modbus: "Modbus",
   "modbus-server": "Modbus server (PLC sebagai client)",
   simulated: "Simulator (tanpa PLC)",
 };
 
-function LastError({ info }: { info: GatewayInfo }) {
+function LastError({ info }: { info: PlcLinkInfo }) {
   if (!info.lastError) return "-";
   return (
     <>
@@ -45,11 +45,11 @@ function LastError({ info }: { info: GatewayInfo }) {
 }
 
 export function ConnectionCard({
-  gateway,
+  plc,
   info,
 }: {
-  gateway: GatewayStatus;
-  info: GatewayInfo | null;
+  plc: PlcStatus;
+  info: PlcLinkInfo | null;
 }) {
   return (
     <section
@@ -59,13 +59,8 @@ export function ConnectionCard({
       <PanelHeader
         titleId="system-connection"
         title="Koneksi PLC"
-        description="Yang dilaporkan gateway terakhir kali."
-        actions={
-          <>
-            <StatusBadge ok={gateway.online} label="Gateway" />
-            <StatusBadge ok={gateway.plcOnline} label="PLC" />
-          </>
-        }
+        description="Yang dilaporkan koneksi PLC terakhir kali."
+        actions={<StatusBadge ok={plc.online} label="PLC" />}
       />
       {info ? (
         <dl className="grid divide-y lg:grid-cols-2 lg:divide-y-0 lg:[&>div]:border-b">
@@ -83,17 +78,14 @@ export function ConnectionCard({
           ) : null}
           <Row term="Interval baca" value={`${info.pollMs} ms`} />
           <Row term="Loker dimuat" value={info.lockersLoaded} />
-          <Row
-            term="Heartbeat terakhir"
-            value={formatDateTime(gateway.seenAt)}
-          />
-          <Row term="Gateway mulai" value={formatDateTime(info.startedAt)} />
+          <Row term="Heartbeat terakhir" value={formatDateTime(plc.seenAt)} />
+          <Row term="Berjalan sejak" value={formatDateTime(info.startedAt)} />
           <Row term="Error terakhir" value={<LastError info={info} />} />
         </dl>
       ) : (
         <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">
-          Gateway belum melapor. Pastikan service <code>loker-gateway</code>{" "}
-          berjalan.
+          Koneksi PLC belum melapor. Cek log service <code>loker-web</code>:
+          pengaturan PLC yang salah ditulis di sana saat start.
         </p>
       )}
       <p className="border-t bg-inset px-4 py-3 text-xs leading-relaxed text-muted-foreground sm:px-5">
@@ -101,14 +93,15 @@ export function ConnectionCard({
         <code>MODBUS_HOST</code>, <code>MODBUS_PORT</code>,{" "}
         <code>MODBUS_SERIAL_PATH</code>, <code>MODBUS_BAUD</code>,{" "}
         <code>MODBUS_UNIT_ID</code>, <code>MODBUS_SERVER_*</code>) diatur di{" "}
-        <code>apps/gateway/.env</code>. Setelah diubah, jalankan{" "}
-        <code>Restart-Service loker-gateway</code>.
+        <code>apps/web/.env</code>. Setelah diubah, restart service web:{" "}
+        <code>Restart-Service loker-web</code>.
       </p>
       {info?.driver === "modbus-server" ? (
         <p className="bg-inset px-4 pb-3 text-xs leading-relaxed text-muted-foreground sm:px-5">
-          Gateway hanya menjawab client PLC yang sudah kamu setujui di bagian
-          Permintaan koneksi PLC. Kalau <code>MODBUS_SERVER_ALLOW</code> diisi,
-          daftar itu dipakai sendiri dan persetujuan di sini tidak berlaku.
+          Server Modbus hanya menjawab client PLC yang sudah kamu setujui di
+          bagian Permintaan koneksi PLC. Kalau <code>MODBUS_SERVER_ALLOW</code>{" "}
+          diisi, daftar itu dipakai sendiri dan persetujuan di sini tidak
+          berlaku.
         </p>
       ) : null}
     </section>

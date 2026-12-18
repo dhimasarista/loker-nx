@@ -12,7 +12,7 @@ export type AuditEntry = {
 };
 
 export type NewAuditEntry = {
-  /** User id, "gateway", "system" or "anonymous". */
+  /** User id, "plc", "system" or "anonymous". */
   readonly actor: string;
   readonly action: string;
   readonly lockerId?: string | null;

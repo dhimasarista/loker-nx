@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BASE_URL,
   addUser,
-  gatewayUp,
+  plcUp,
   makeRequest,
   presenceToken,
   sessionCookie,
@@ -60,7 +60,7 @@ describe("POST /api/lockers/{id}/unlock", () => {
     db = useMemoryDb();
     owner = addUser(db, "owner@contoh.com");
     book(db, owner);
-    gatewayUp(db);
+    plcUp(db);
   });
   afterEach(() => setDb(undefined));
 
@@ -112,7 +112,7 @@ describe("POST /api/lockers/{id}/unlock", () => {
     expect(handleUnlock(unlockRequest(owner), "A 01").status).toBe(400);
   });
 
-  it("reports device_offline when the gateway is silent", () => {
+  it("reports device_offline when the PLC loop is silent", () => {
     const fresh = useMemoryDb();
     const user = addUser(fresh, "u@contoh.com");
     book(fresh, user);
@@ -146,7 +146,7 @@ describe("GET /api/commands/{id}", () => {
     db = useMemoryDb();
     owner = addUser(db, "owner@contoh.com");
     book(db, owner);
-    gatewayUp(db);
+    plcUp(db);
     const response = handleUnlock(unlockRequest(owner), "A01");
     commandId = unlockResponseSchema.parse(await response.json()).commandId;
   });

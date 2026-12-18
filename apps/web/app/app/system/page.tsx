@@ -27,7 +27,7 @@ export default async function SystemPage() {
         title="Sistem"
         description="Koneksi PLC, peta register Modbus, dan alat uji untuk commissioning."
       />
-      <ConnectionCard gateway={data.gateway} info={data.info} />
+      <ConnectionCard plc={data.plc} info={data.info} />
       {data.info?.driver === "modbus-server" || data.plcClients.length > 0 ? (
         <PlcClientsCard clients={data.plcClients} />
       ) : null}
@@ -55,7 +55,7 @@ export default async function SystemPage() {
               Untuk commissioning: baca input pintu dan kirim pulse ke coil.
             </p>
           </div>
-          <IoTools mapped={mapped} gatewayOnline={data.gateway.online} />
+          <IoTools mapped={mapped} loopRunning={data.plc.loopRunning} />
         </section>
       </div>
     </div>

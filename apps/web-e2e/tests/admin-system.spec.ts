@@ -7,9 +7,9 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL(/\/app\/system/);
 });
 
-test("shows the gateway and the simulator connection", async ({ page }) => {
-  await expect(page.getByText("Gateway: online")).toBeVisible();
+test("shows the PLC link and the simulator connection", async ({ page }) => {
   await expect(page.getByText("PLC: online")).toBeVisible();
+  await expect(page.getByText(/^Gateway/)).toHaveCount(0);
   await expect(page.getByText("Simulator (tanpa PLC)")).toBeVisible();
 });
 

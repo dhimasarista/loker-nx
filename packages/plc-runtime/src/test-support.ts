@@ -5,6 +5,7 @@ import {
   listEventsAfter,
   openDatabase,
   recordHeartbeat,
+  releasePlcRuntime,
   requestUnlock,
   seedLockers,
   type Database,
@@ -71,9 +72,13 @@ export function fixture(now: Date, lockers = 3): Fixture {
   return { db, userId: user.value.id };
 }
 
-/** Writes a fresh heartbeat (web refuses unlocks otherwise), then requests. */
+/**
+ * Writes a fresh heartbeat (web refuses unlocks otherwise) and frees the
+ * loop slot for the loop under test, then requests.
+ */
 export function requestA01(f: Fixture, now: Date): string {
-  recordHeartbeat(f.db, true, now);
+  recordHeartbeat(f.db, true, now, "test");
+  releasePlcRuntime(f.db, "test");
   const result = requestUnlock(
     f.db,
     { id: f.userId, role: "user" },

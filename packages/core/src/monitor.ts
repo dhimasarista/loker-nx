@@ -154,7 +154,7 @@ export function lockersInUseByHour(
   });
 }
 
-/** When the gateway last reported the PLC going silent, or null. */
+/** When the PLC loop last reported the PLC going silent, or null. */
 export function lastPlcOfflineAt(db: Database): string | null {
   const row = db
     .prepare(

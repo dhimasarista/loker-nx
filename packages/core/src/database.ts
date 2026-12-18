@@ -7,8 +7,9 @@ export type Database = DatabaseSync;
 const BUSY_TIMEOUT_MS = 5000;
 
 /**
- * Opens the shared SQLite file. Web and gateway each hold one connection.
- * WAL lets the gateway poll while web writes; busy_timeout absorbs the short
+ * Opens the SQLite file. The web process holds one connection, shared by
+ * its routes and its PLC runtime.
+ * WAL lets readers run while the PLC loop writes; busy_timeout absorbs the short
  * overlap when both write at once.
  */
 export function openDatabase(path: string): Database {
@@ -51,7 +52,7 @@ export function transaction<T>(db: Database, fn: () => T): T {
   }
 }
 
-/** Online copy for the nightly backup; safe while web and gateway run. */
+/** Online copy for the nightly backup; safe while the web runs. */
 export function backupTo(db: Database, targetPath: string): void {
   db.exec(`VACUUM INTO '${targetPath.replaceAll("'", "''")}'`);
 }

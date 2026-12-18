@@ -75,17 +75,17 @@ const realSchedule = (fn: () => void, ms: number) => {
  * the client. Nothing is pushed to the PLC; the PLC polls us:
  * - coil `locker.coil` is the unlock request. unlock() raises it and waits
  *   until the PLC writes it back to 0 (the ack), or clears it itself at the
- *   deadline and answers io_error (the gateway then checks the door).
+ *   deadline and answers io_error (the PLC loop then checks the door).
  * - the PLC writes door state to coil `doorOffset + locker.doorInput`,
  *   ON = open. Unknown until the PLC wrote it.
  * - coil `ledOffset + locker.coil` is 1 while the locker is in use; the
- *   gateway feeds it with setInUse(), the PLC copies it to the locker LED.
+ *   PLC loop feeds it with setInUse(), the PLC copies it to the locker LED.
  *   Writes from the PLC there are ignored.
  * - the PLC is online while a request arrived within `onlineMs`.
- * The network side (ServerTCP, allow list, bind retries) is the gateway's.
+ * The network side (ServerTCP, allow list, bind retries) is @loker/plc-runtime's.
  */
 export class ModbusServerDriver implements LockerDriver, ModbusClient {
-  /** unlock() resolves on the PLC's ack, so the gateway must not await it in line. */
+  /** unlock() resolves on the PLC's ack, so the PLC loop must not await it in line. */
   readonly waitsForAck = true;
   readonly vector: ModbusServerVector;
   private readonly doorOffset: number;

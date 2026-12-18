@@ -3,18 +3,18 @@ import {
   IO_REQUEST_TTL_MS,
   MAX_IO_READ_COUNT,
   finishIoRequest,
-  getGatewayInfo,
+  getPlcLinkInfo,
   getIoRequest,
   listAudit,
   listLockers,
   pruneIoRequests,
-  recordGatewayInfo,
+  recordPlcLinkInfo,
   requestIo,
   takePendingIoRequests,
   updateLockerAddress,
-  type GatewayInfo,
+  type PlcLinkInfo,
 } from "./index.js";
-import { addUser, at, freshDb, gatewayUp, T0 } from "./test-helpers.js";
+import { addUser, at, freshDb, plcUp, T0 } from "./test-helpers.js";
 
 const ADMIN = { id: "admin-1", role: "admin" as const };
 
@@ -26,7 +26,7 @@ function queued(result: ReturnType<typeof requestIo>): string {
 describe("io requests", () => {
   it("queues a coil pulse for an admin and audits it", () => {
     const db = freshDb(1);
-    gatewayUp(db);
+    plcUp(db);
     const id = queued(
       requestIo(db, ADMIN, { kind: "write_coil", address: 7 }, T0),
     );
@@ -46,7 +46,7 @@ describe("io requests", () => {
 
   it("does not audit reads", () => {
     const db = freshDb(1);
-    gatewayUp(db);
+    plcUp(db);
     const before = listAudit(db, 100).length;
     queued(
       requestIo(db, ADMIN, { kind: "read_inputs", address: 0, count: 8 }, T0),
@@ -54,7 +54,7 @@ describe("io requests", () => {
     expect(listAudit(db, 100)).toHaveLength(before);
   });
 
-  it("refuses non-admins, bad ranges and an offline gateway", () => {
+  it("refuses non-admins, bad ranges and a stopped PLC loop", () => {
     const db = freshDb(1);
     const user = addUser(db, "budi@example.com");
     expect(
@@ -63,7 +63,7 @@ describe("io requests", () => {
     expect(
       requestIo(db, ADMIN, { kind: "write_coil", address: 1 }, T0),
     ).toMatchObject({ ok: false, code: "device_offline" });
-    gatewayUp(db);
+    plcUp(db);
     expect(
       requestIo(db, ADMIN, { kind: "write_coil", address: -1 }, T0),
     ).toMatchObject({ ok: false, code: "validation_failed" });
@@ -88,9 +88,9 @@ describe("io requests", () => {
     ).toMatchObject({ ok: false, code: "validation_failed" });
   });
 
-  it("hands pending requests to the gateway and stores read results", () => {
+  it("hands pending requests to the PLC loop and stores read results", () => {
     const db = freshDb(1);
-    gatewayUp(db);
+    plcUp(db);
     const id = queued(
       requestIo(db, ADMIN, { kind: "read_inputs", address: 4, count: 3 }, T0),
     );
@@ -112,7 +112,7 @@ describe("io requests", () => {
 
   it("records failures", () => {
     const db = freshDb(1);
-    gatewayUp(db);
+    plcUp(db);
     const id = queued(
       requestIo(db, ADMIN, { kind: "write_coil", address: 2 }, T0),
     );
@@ -124,9 +124,9 @@ describe("io requests", () => {
     });
   });
 
-  it("expires requests the gateway did not pick up in time", () => {
+  it("expires requests the PLC loop did not pick up in time", () => {
     const db = freshDb(1);
-    gatewayUp(db);
+    plcUp(db);
     const id = queued(
       requestIo(db, ADMIN, { kind: "write_coil", address: 2 }, T0),
     );
@@ -139,12 +139,12 @@ describe("io requests", () => {
 
   it("prunes finished requests older than the cutoff", () => {
     const db = freshDb(1);
-    gatewayUp(db);
+    plcUp(db);
     const old = queued(
       requestIo(db, ADMIN, { kind: "write_coil", address: 1 }, T0),
     );
     finishIoRequest(db, old, { ok: true }, T0);
-    gatewayUp(db, at(60_000));
+    plcUp(db, at(60_000));
     const fresh = queued(
       requestIo(db, ADMIN, { kind: "write_coil", address: 1 }, at(60_000)),
     );
@@ -154,8 +154,8 @@ describe("io requests", () => {
   });
 });
 
-describe("gateway info", () => {
-  const info: GatewayInfo = {
+describe("PLC link info", () => {
+  const info: PlcLinkInfo = {
     driver: "modbus",
     endpoint: "tcp 192.168.10.5:502",
     unitId: 1,
@@ -166,29 +166,29 @@ describe("gateway info", () => {
     lastErrorAt: null,
   };
 
-  it("is null until the gateway writes it, then round-trips", () => {
+  it("is null until the PLC loop writes it, then round-trips", () => {
     const db = freshDb(1);
-    expect(getGatewayInfo(db)).toBeNull();
-    recordGatewayInfo(db, info, T0);
-    expect(getGatewayInfo(db)).toEqual(info);
+    expect(getPlcLinkInfo(db)).toBeNull();
+    recordPlcLinkInfo(db, info);
+    expect(getPlcLinkInfo(db)).toEqual(info);
   });
 
   it("keeps the heartbeat when info changes", () => {
     const db = freshDb(1);
-    gatewayUp(db);
-    recordGatewayInfo(db, { ...info, lastError: "offline: timeout" }, at(10));
-    expect(getGatewayInfo(db)?.lastError).toBe("offline: timeout");
+    plcUp(db);
+    recordPlcLinkInfo(db, { ...info, lastError: "offline: timeout" });
+    expect(getPlcLinkInfo(db)?.lastError).toBe("offline: timeout");
     const row = db
-      .prepare("SELECT plc_online FROM gateway_status WHERE id = 1")
+      .prepare("SELECT plc_online FROM plc_status WHERE id = 1")
       .get() as { plc_online: number };
     expect(row.plc_online).toBe(1);
   });
 
   it("ignores a corrupt info column", () => {
     const db = freshDb(1);
-    gatewayUp(db);
-    db.prepare("UPDATE gateway_status SET info = '{nope'").run();
-    expect(getGatewayInfo(db)).toBeNull();
+    plcUp(db);
+    db.prepare("UPDATE plc_status SET info = '{nope'").run();
+    expect(getPlcLinkInfo(db)).toBeNull();
   });
 });
 

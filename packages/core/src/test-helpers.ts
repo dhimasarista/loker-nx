@@ -1,5 +1,5 @@
 import { openDatabase, type Database } from "./database.js";
-import { recordHeartbeat } from "./gateway-status.js";
+import { recordHeartbeat } from "./plc-status.js";
 import { seedLockers } from "./lockers.js";
 import { createUser, type Role, type User } from "./users.js";
 
@@ -27,6 +27,6 @@ export function addUser(
   return result.value;
 }
 
-export function gatewayUp(db: Database, now = T0): void {
+export function plcUp(db: Database, now = T0): void {
   recordHeartbeat(db, true, now);
 }

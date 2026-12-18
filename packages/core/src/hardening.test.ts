@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY, addUser, at, freshDb, gatewayUp, T0 } from "./test-helpers.js";
+import { DAY, addUser, at, freshDb, plcUp, T0 } from "./test-helpers.js";
 import {
   RATE_LIMITS,
   assignLocker,
@@ -21,7 +21,7 @@ function holdAndRequest(db: ReturnType<typeof freshDb>) {
     { userId: budi.id, lockerId: "A01", days: 1, actor: budi.id },
     T0,
   );
-  gatewayUp(db);
+  plcUp(db);
   const result = requestUnlock(db, budi, "A01", T0);
   if (!result.ok) throw new Error(result.message);
   return { budi, commandId: result.value.commandId };

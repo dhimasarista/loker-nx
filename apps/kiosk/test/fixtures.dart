@@ -22,7 +22,7 @@ Map<String, dynamic> snapshotJson({
         lockerJson('A02', status: 'assigned'),
         lockerJson('A03', status: 'disabled', door: 'unknown'),
       ],
-  'gateway': {'online': online, 'plcOnline': plcOnline},
+  'plc': {'online': online && plcOnline},
   'wifiName': wifiName,
   'generatedAt': (generatedAt ?? t0).toIso8601String(),
 };

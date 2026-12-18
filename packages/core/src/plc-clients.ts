@@ -3,7 +3,7 @@ import { transaction, type Database } from "./database.js";
 import { fail, iso, ok, type Result } from "./result.js";
 
 /**
- * Which client IPs may talk to the gateway's Modbus server. Modbus TCP has no
+ * Which client IPs may talk to the Modbus server of the PLC runtime. Modbus TCP has no
  * login, so the IP is the only handle there is. A new IP lands as "pending"
  * and gets no answer until an admin approves it.
  */
@@ -97,7 +97,7 @@ export function isAllowed(db: Database, ip: string): boolean {
   );
 }
 
-/** Every approved IP, for the gateway's periodic re-read. */
+/** Every approved IP, for the PLC runtime's periodic re-read. */
 export function listApprovedIps(db: Database): string[] {
   const rows = db
     .prepare("SELECT ip FROM plc_clients WHERE status = 'approved'")

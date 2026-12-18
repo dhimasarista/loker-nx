@@ -10,8 +10,10 @@ import {
   failInterruptedCommands,
   finishCommand,
   getCommand,
-  getGatewayStatus,
-  GATEWAY_STALE_MS,
+  getPlcStatus,
+  recordPlcLinkInfo,
+  releasePlcRuntime,
+  HEARTBEAT_STALE_MS,
   latestEventId,
   listAudit,
   listEventsAfter,
@@ -24,7 +26,7 @@ import {
   takePendingCommands,
   transaction,
 } from "./index.js";
-import { addUser, at, freshDb, gatewayUp, T0 } from "./test-helpers.js";
+import { addUser, at, freshDb, plcUp, T0 } from "./test-helpers.js";
 
 function bookedDb() {
   const db = freshDb();
@@ -34,7 +36,7 @@ function bookedDb() {
     { userId: user.id, lockerId: "A01", days: 1, actor: user.id },
     T0,
   );
-  gatewayUp(db);
+  plcUp(db);
   return { db, user };
 }
 
@@ -87,15 +89,17 @@ describe("requestUnlock", () => {
     expect(requestUnlock(db, admin, "A02", T0)).toMatchObject({ ok: true });
   });
 
-  it("refuses when the gateway heartbeat is stale", () => {
+  it("refuses when the PLC loop heartbeat is stale", () => {
     const { db, user } = bookedDb();
-    expect(requestUnlock(db, user, "A01", at(GATEWAY_STALE_MS))).toMatchObject({
+    expect(
+      requestUnlock(db, user, "A01", at(HEARTBEAT_STALE_MS)),
+    ).toMatchObject({
       code: "device_offline",
     });
   });
 });
 
-describe("gateway command lifecycle", () => {
+describe("PLC loop command lifecycle", () => {
   it("takes pending, marks sent once, finishes once", () => {
     const { db, user } = bookedDb();
     const r = requestUnlock(db, user, "A01", T0);
@@ -174,21 +178,68 @@ describe("door states, events and heartbeat", () => {
     });
   });
 
-  it("reports the gateway online only while its heartbeat is fresh", () => {
+  it("reports the PLC online only while the loop beats and the link is up", () => {
     const db = freshDb(1);
-    expect(getGatewayStatus(db, T0)).toEqual({
+    expect(getPlcStatus(db, T0)).toEqual({
       online: false,
-      plcOnline: false,
+      loopRunning: false,
       seenAt: null,
     });
     recordHeartbeat(db, false, T0);
-    expect(getGatewayStatus(db, at(1))).toMatchObject({
-      online: true,
-      plcOnline: false,
+    expect(getPlcStatus(db, at(1))).toMatchObject({
+      online: false,
+      loopRunning: true,
     });
     recordHeartbeat(db, true, at(2));
-    expect(getGatewayStatus(db, at(3)).plcOnline).toBe(true);
-    expect(getGatewayStatus(db, at(2 + GATEWAY_STALE_MS)).online).toBe(false);
+    expect(getPlcStatus(db, at(3)).online).toBe(true);
+    expect(getPlcStatus(db, at(2 + HEARTBEAT_STALE_MS))).toMatchObject({
+      online: false,
+      loopRunning: false,
+    });
+  });
+
+  it("lets one PLC loop own the heartbeat at a time", () => {
+    const db = freshDb(1);
+    expect(recordHeartbeat(db, true, T0, "web-a")).toBe(true);
+    // A second runtime on the same database stands by while A beats.
+    expect(recordHeartbeat(db, false, at(100), "web-b")).toBe(false);
+    expect(getPlcStatus(db, at(100)).online).toBe(true);
+    expect(recordHeartbeat(db, true, at(200), "web-a")).toBe(true);
+    // A goes silent: B takes over once the heartbeat is stale.
+    expect(
+      recordHeartbeat(db, false, at(200 + HEARTBEAT_STALE_MS), "web-b"),
+    ).toBe(true);
+    expect(recordHeartbeat(db, true, at(5300), "web-a")).toBe(false);
+  });
+
+  it("frees the slot at once on release", () => {
+    const db = freshDb(1);
+    recordHeartbeat(db, true, T0, "web-a");
+    releasePlcRuntime(db, "web-b");
+    expect(getPlcStatus(db, at(1)).online).toBe(true);
+    releasePlcRuntime(db, "web-a");
+    expect(getPlcStatus(db, at(1))).toMatchObject({ online: false });
+    expect(recordHeartbeat(db, true, at(2), "web-b")).toBe(true);
+  });
+
+  it("keeps the slot free when only the link info was written", () => {
+    const db = freshDb(1);
+    recordPlcLinkInfo(db, {
+      driver: "simulated",
+      endpoint: "simulator",
+      unitId: null,
+      pollMs: 200,
+      startedAt: T0.toISOString(),
+      lockersLoaded: 1,
+      lastError: null,
+      lastErrorAt: null,
+    });
+    expect(getPlcStatus(db, T0)).toEqual({
+      online: false,
+      loopRunning: false,
+      seenAt: null,
+    });
+    expect(recordHeartbeat(db, true, T0, "web-a")).toBe(true);
   });
 });
 

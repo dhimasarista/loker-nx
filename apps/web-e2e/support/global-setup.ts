@@ -42,10 +42,8 @@ async function waitForPlc(): Promise<void> {
         headers: { authorization: `Bearer ${KIOSK_TOKEN}` },
       });
       if (response.ok) {
-        const body = (await response.json()) as {
-          gateway: { online: boolean; plcOnline: boolean };
-        };
-        if (body.gateway.online && body.gateway.plcOnline) return;
+        const body = (await response.json()) as { plc: { online: boolean } };
+        if (body.plc.online) return;
       }
     } catch {
       // Web still starting.
