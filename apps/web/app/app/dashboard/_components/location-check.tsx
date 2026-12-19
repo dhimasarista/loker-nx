@@ -2,7 +2,7 @@
 
 import { LocateFixed } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { reportLocationAction } from "@/lib/actions/presence-actions";
 
@@ -12,17 +12,29 @@ type Phase =
   | { readonly kind: "failed"; readonly message: string };
 
 const GEO_ERRORS: Readonly<Record<number, string>> = {
-  1: "Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini di pengaturan browser.",
+  1: "Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini di pengaturan browser, lalu tekan Coba lagi.",
   2: "Lokasi tidak terbaca. Pastikan GPS menyala.",
   3: "Pembacaan lokasi terlalu lama. Coba lagi.",
 };
 
-/** Asks the browser for the real position and lets the server judge it. */
+const INSECURE =
+  "Browser hanya memberi akses GPS di halaman HTTPS. Buka situs ini lewat alamat https://.";
+
+/**
+ * Asks the browser for the real position as soon as the page opens (that is
+ * what raises the permission prompt) and lets the server judge it. The
+ * button is the retry after a refusal or a weak signal.
+ */
 export function LocationCheck() {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  const asked = useRef(false);
 
-  const check = () => {
+  const check = useCallback(() => {
+    if (!window.isSecureContext) {
+      setPhase({ kind: "failed", message: INSECURE });
+      return;
+    }
     if (!("geolocation" in navigator)) {
       setPhase({ kind: "failed", message: "Browser ini tidak punya GPS." });
       return;
@@ -52,7 +64,13 @@ export function LocationCheck() {
         }),
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
     );
-  };
+  }, [router]);
+
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    check();
+  }, [check]);
 
   return (
     <div className="mt-2 flex flex-col items-start gap-2">
@@ -63,7 +81,11 @@ export function LocationCheck() {
         disabled={phase.kind === "working"}
       >
         <LocateFixed />
-        {phase.kind === "working" ? "Membaca lokasi..." : "Izinkan lokasi"}
+        {phase.kind === "working"
+          ? "Membaca lokasi..."
+          : phase.kind === "failed"
+            ? "Coba lagi"
+            : "Izinkan lokasi"}
       </Button>
       {phase.kind === "failed" ? (
         <p role="status" className="text-sm text-destructive">
