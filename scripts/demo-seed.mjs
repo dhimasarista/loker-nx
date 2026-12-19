@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
-const DEMO_PASSWORD = "demo-12345";
+// DEMO_PASSWORD overrides it, for a demo that is reachable from the internet.
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? "demo-12345";
 // Explicit override of the site default (6): the demo rentals below use
 // lockers up to A10. SEED_LOCKERS still wins when set.
 const DEFAULT_LOCKERS = 12;
