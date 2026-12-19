@@ -1,3 +1,5 @@
+Note (2026-12-19): the kiosk and the QR presence check were removed; see git history.
+
 # loker-nx: Kontrak runtime
 
 Tanggal: 2026-12-05. Pelengkap `2026-11-23-loker-nx-design.md`. Dokumen ini mengikat `apps/web` (termasuk `packages/plc-runtime` yang berjalan di dalam proses web) dan `apps/kiosk`.

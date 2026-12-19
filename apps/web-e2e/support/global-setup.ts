@@ -1,7 +1,8 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { getPlcStatus, openDatabase } from "@loker/core";
 import { SMTPServer } from "smtp-server";
-import { BASE_URL, KIOSK_TOKEN, MAIL_DIR, SMTP_PORT } from "./env";
+import { DB_PATH, MAIL_DIR, SMTP_PORT } from "./env";
 
 const PLC_READY_TIMEOUT_MS = 30_000;
 
@@ -30,6 +31,17 @@ function startMailSink(): Promise<SMTPServer> {
   });
 }
 
+/** True once the PLC runtime's heartbeat in the e2e database says online. */
+function plcOnline(): boolean {
+  if (!existsSync(DB_PATH)) return false;
+  const db = openDatabase(DB_PATH);
+  try {
+    return getPlcStatus(db, new Date()).online;
+  } finally {
+    db.close();
+  }
+}
+
 /**
  * The web runs the PLC runtime (simulator) in its own process; unlocks are
  * refused until its first heartbeat reports the PLC online.
@@ -38,15 +50,9 @@ async function waitForPlc(): Promise<void> {
   const deadline = Date.now() + PLC_READY_TIMEOUT_MS;
   while (Date.now() < deadline) {
     try {
-      const response = await fetch(`${BASE_URL}/api/kiosk/lockers`, {
-        headers: { authorization: `Bearer ${KIOSK_TOKEN}` },
-      });
-      if (response.ok) {
-        const body = (await response.json()) as { plc: { online: boolean } };
-        if (body.plc.online) return;
-      }
+      if (plcOnline()) return;
     } catch {
-      // Web still starting.
+      // Database busy or still being created by the web.
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }

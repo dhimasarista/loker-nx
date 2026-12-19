@@ -1,37 +1,33 @@
 import { DEFAULT_PRESENCE, type PresenceSettings } from "@loker/core";
+import { createSignedToken } from "@loker/signed-token";
 import { describe, expect, it } from "vitest";
-import { KIOSK_ID, createGeoToken, createPresenceToken } from "./presence";
+import { getEnv } from "./env";
+import { createGeoToken } from "./presence";
 import { evaluatePresence, judgePosition } from "./presence-policy";
 
 const NOW = new Date("2026-12-19T10:00:00Z");
 const LAN = "192.168.1.40";
-const none: PresenceSettings = { ...DEFAULT_PRESENCE, qr: false };
+const none: PresenceSettings = DEFAULT_PRESENCE;
 const input = (over: Partial<Parameters<typeof evaluatePresence>[1]> = {}) => ({
-  qrToken: undefined,
   geoToken: undefined,
   ip: "203.0.113.9",
   now: NOW,
   ...over,
 });
 const all: PresenceSettings = {
-  qr: true,
   network: { enabled: true, cidrs: ["192.168.1.0/24"] },
   gps: { enabled: true, lat: 1.1, lon: 104, radiusM: 100 },
 };
+const gpsOnly: PresenceSettings = {
+  ...all,
+  network: { enabled: false, cidrs: [] },
+};
 
 describe("evaluatePresence", () => {
-  it("requires nothing when every check is off", () => {
+  it("requires nothing by default", () => {
     const status = evaluatePresence(none, input());
     expect(status.required).toEqual([]);
     expect(status.ok).toBe(true);
-  });
-
-  it("QR only is the default", () => {
-    expect(evaluatePresence(DEFAULT_PRESENCE, input()).missing).toEqual(["qr"]);
-    const token = createPresenceToken(KIOSK_ID, NOW);
-    expect(
-      evaluatePresence(DEFAULT_PRESENCE, input({ qrToken: token })).ok,
-    ).toBe(true);
   });
 
   it("network passes only from the site subnet", () => {
@@ -46,43 +42,35 @@ describe("evaluatePresence", () => {
   });
 
   it("gps needs a fresh geo token", () => {
-    const settings: PresenceSettings = {
-      ...all,
-      qr: false,
-      network: { enabled: false, cidrs: [] },
-    };
-    expect(evaluatePresence(settings, input()).missing).toEqual(["gps"]);
+    expect(evaluatePresence(gpsOnly, input()).missing).toEqual(["gps"]);
     const geoToken = createGeoToken(NOW);
-    expect(evaluatePresence(settings, input({ geoToken })).ok).toBe(true);
+    expect(evaluatePresence(gpsOnly, input({ geoToken })).ok).toBe(true);
     const later = new Date(NOW.getTime() + 6 * 60 * 1000);
-    expect(evaluatePresence(settings, input({ geoToken, now: later })).ok).toBe(
+    expect(evaluatePresence(gpsOnly, input({ geoToken, now: later })).ok).toBe(
       false,
     );
   });
 
   it("every enabled check must pass", () => {
     const status = evaluatePresence(all, input({ ip: LAN }));
-    expect(status.required).toEqual(["qr", "network", "gps"]);
-    expect(status.missing).toEqual(["qr", "gps"]);
+    expect(status.required).toEqual(["network", "gps"]);
+    expect(status.missing).toEqual(["gps"]);
     const full = evaluatePresence(
       all,
-      input({
-        ip: LAN,
-        qrToken: createPresenceToken(KIOSK_ID, NOW),
-        geoToken: createGeoToken(NOW),
-      }),
+      input({ ip: LAN, geoToken: createGeoToken(NOW) }),
     );
     expect(full.ok).toBe(true);
   });
 
-  it("a QR token is not accepted as a geo token", () => {
-    const settings: PresenceSettings = {
-      ...all,
-      qr: false,
-      network: { enabled: false, cidrs: [] },
-    };
-    const token = createPresenceToken(KIOSK_ID, NOW);
-    expect(evaluatePresence(settings, input({ geoToken: token })).ok).toBe(
+  it("a token signed for another purpose is not accepted as a geo token", () => {
+    const token = createSignedToken({
+      purpose: "other",
+      subject: "near",
+      secret: getEnv().PRESENCE_SECRET,
+      now: NOW,
+      ttlSeconds: 60,
+    });
+    expect(evaluatePresence(gpsOnly, input({ geoToken: token })).ok).toBe(
       false,
     );
   });

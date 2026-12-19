@@ -1,6 +1,6 @@
 # Panduan teks
 
-Aturan suara untuk semua teks yang dilihat pengguna (web, kiosk, email).
+Aturan suara untuk semua teks yang dilihat pengguna (web, email).
 
 1. Kalimat Indonesia biasa. Istilah teknis tetap Inggris (PLC, coil, heartbeat, log).
 2. Sapa pengguna dengan "kamu". Suara netral, tanpa seru, tanpa emoji, tanpa tanda pisah panjang.
@@ -18,6 +18,4 @@ Aturan suara untuk semua teks yang dilihat pengguna (web, kiosk, email).
 | That page is not in the repo. | Halaman tidak ditemukan. Alamatnya mungkin salah ketik, atau halamannya sudah dihapus. |
 | Back to the home page | Ke halaman masuk |
 | Loker (judul di bawah logo Loker) | Masuk atau daftar |
-| QR kedaluwarsa, pindai ulang | QR sudah kedaluwarsa. Pindai ulang QR di kiosk. |
 | Gagal (alat uji I/O) | PLC menolak perintah tanpa keterangan |
-| Pintu: ? (kiosk) | Pintu: Belum terbaca |

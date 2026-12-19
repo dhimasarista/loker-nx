@@ -1,18 +1,17 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /**
- * kiosk_qr: shown on the kiosk screen, lives ~45 s.
- * presence: cookie set after a scan, proves the user stood at the kiosk.
- * The purpose is signed, so one kind can never pass as the other.
+ * Short-lived HMAC-signed tokens. The purpose (any non-empty string the
+ * caller picks) is signed, so a token made for one purpose never passes as
+ * another.
  */
-export type TokenPurpose = "kiosk_qr" | "presence" | "geo";
 
 export const MIN_SECRET_LENGTH = 32;
 const VERSION = 1;
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
 
 export type CreateSignedTokenOptions = {
-  readonly purpose: TokenPurpose;
+  readonly purpose: string;
   readonly subject: string;
   readonly secret: string;
   readonly now: Date;
@@ -20,7 +19,7 @@ export type CreateSignedTokenOptions = {
 };
 
 export type VerifySignedTokenOptions = {
-  readonly purpose: TokenPurpose;
+  readonly purpose: string;
   readonly secret: string;
   readonly now: Date;
 };
@@ -32,12 +31,15 @@ export type VerifyResult =
   | { readonly ok: true; readonly subject: string; readonly expiresAt: string }
   | { readonly ok: false; readonly reason: VerifyFailureReason };
 
-type Payload = { v: number; p: TokenPurpose; s: string; exp: number };
+type Payload = { v: number; p: string; s: string; exp: number };
 
 export function createSignedToken(options: CreateSignedTokenOptions): string {
   assertSecret(options.secret);
   if (!Number.isFinite(options.ttlSeconds) || options.ttlSeconds <= 0) {
     throw new RangeError(`ttlSeconds must be > 0, got ${options.ttlSeconds}`);
+  }
+  if (options.purpose.length === 0) {
+    throw new RangeError("purpose must not be empty");
   }
   if (options.subject.length === 0) {
     throw new RangeError("subject must not be empty");
@@ -111,7 +113,8 @@ function isPayload(value: unknown): value is Payload {
   const v = value as Record<string, unknown>;
   return (
     v.v === VERSION &&
-    (v.p === "kiosk_qr" || v.p === "presence" || v.p === "geo") &&
+    typeof v.p === "string" &&
+    v.p.length > 0 &&
     typeof v.s === "string" &&
     v.s.length > 0 &&
     typeof v.exp === "number" &&

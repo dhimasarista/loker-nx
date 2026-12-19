@@ -7,15 +7,8 @@ import {
   hashPassword,
   openDatabase,
 } from "@loker/core";
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import {
-  ADMIN,
-  BASE_URL,
-  DB_PATH,
-  KIOSK_TOKEN,
-  MAIL_DIR,
-  SESSION_COOKIE,
-} from "./env";
+import { expect, type Page } from "@playwright/test";
+import { ADMIN, BASE_URL, DB_PATH, MAIL_DIR, SESSION_COOKIE } from "./env";
 
 let counter = 0;
 
@@ -114,23 +107,6 @@ export async function loginAsAdmin(page: Page): Promise<void> {
 export async function logout(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Keluar" }).click();
   await expect(page).toHaveURL(/\/login/);
-}
-
-/**
- * What a phone does at the kiosk: fetch the current QR link with the kiosk
- * token, then open it, which sets the presence cookie.
- */
-export async function scanKioskQr(
-  page: Page,
-  request: APIRequestContext,
-): Promise<void> {
-  const response = await request.get("/api/kiosk/qr", {
-    headers: { authorization: `Bearer ${KIOSK_TOKEN}` },
-  });
-  expect(response.ok()).toBe(true);
-  const { url } = (await response.json()) as { url: string };
-  await page.goto(url);
-  await expect(page).toHaveURL(/\/app\/dashboard/);
 }
 
 function decodeQuotedPrintable(text: string): string {

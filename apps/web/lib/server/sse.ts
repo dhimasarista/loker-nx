@@ -5,7 +5,6 @@ import {
   type StoredEvent,
 } from "@loker/core";
 import { getDb } from "./db";
-import { getEnv } from "./env";
 import { apiError } from "./http";
 import { buildSnapshot, snapshotKey } from "./snapshot";
 
@@ -26,7 +25,6 @@ export const SSE_HEADERS = {
 
 export type EventStreamOptions = {
   readonly db: Database;
-  readonly wifiName: string;
   /** Door-event cursor from Last-Event-ID; null starts at the newest event. */
   readonly lastEventId: number | null;
   readonly signal: AbortSignal;
@@ -63,7 +61,7 @@ export function parseLastEventId(headers: Headers): number | null {
 export function createEventStream(
   options: EventStreamOptions,
 ): ReadableStream<Uint8Array> {
-  const { db, wifiName, signal } = options;
+  const { db, signal } = options;
   const now = options.now ?? (() => new Date());
   const encoder = new TextEncoder();
   let stop = () => {};
@@ -79,7 +77,7 @@ export function createEventStream(
       };
       const tick = () => {
         try {
-          const snapshot = buildSnapshot(db, now(), wifiName);
+          const snapshot = buildSnapshot(db, now());
           const key = snapshotKey(snapshot);
           if (key !== lastKey) {
             lastKey = key;
@@ -148,9 +146,9 @@ export function acquireStream(client: string): (() => void) | null {
 }
 
 export type StreamAccess = {
-  /** Who the per-client cap counts against: a user id or "kiosk". */
+  /** Who the per-client cap counts against: the user id. */
   readonly client: string;
-  /** Admins and the kiosk may resume from Last-Event-ID; users start now. */
+  /** Admins may resume from Last-Event-ID; users start now. */
   readonly mayReplay: boolean;
   readonly redact: boolean;
 };
@@ -165,7 +163,6 @@ export function eventStreamResponse(
   }
   const stream = createEventStream({
     db: getDb(),
-    wifiName: getEnv().WIFI_NAME,
     lastEventId: access.mayReplay ? parseLastEventId(request.headers) : null,
     signal: request.signal,
     redact: access.redact,

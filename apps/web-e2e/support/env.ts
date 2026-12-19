@@ -17,7 +17,6 @@ export const BASE_URL = `http://127.0.0.1:${PORT}`;
 /** Name of the session cookie, as set by apps/web/lib/server/session.ts. */
 export const SESSION_COOKIE = "loker_session";
 
-export const KIOSK_TOKEN = "e2e-kiosk-token-0123456789abcdefghijkl";
 export const ADMIN = {
   email: "admin@e2e.local",
   password: "admin-e2e-123",
@@ -27,10 +26,8 @@ export const ADMIN = {
 /** Environment of the web server, PLC runtime settings included. */
 export const SERVER_ENV: Record<string, string> = {
   LOKER_DB_PATH: DB_PATH,
-  QR_SECRET: "e2e-qr-secret-0123456789abcdefghijklmnop",
-  KIOSK_TOKEN,
+  PRESENCE_SECRET: "e2e-presence-secret-0123456789abcdefghij",
   PUBLIC_BASE_URL: BASE_URL,
-  WIFI_NAME: "LOKER-E2E",
   ADMIN_EMAIL: ADMIN.email,
   ADMIN_PASSWORD: ADMIN.password,
   ADMIN_NAME: ADMIN.name,

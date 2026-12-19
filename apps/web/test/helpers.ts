@@ -10,11 +10,10 @@ import {
 } from "@loker/core";
 import { NextRequest } from "next/server";
 import { setDb } from "@/lib/server/db";
-import { createPresenceToken, KIOSK_ID } from "@/lib/server/presence";
+import { createGeoToken } from "@/lib/server/presence";
 import { SESSION_COOKIE } from "@/lib/server/session";
 
 export const BASE_URL = "http://192.168.1.10:3000";
-export const KIOSK_TOKEN = "test-kiosk-token-0123456789abcdefghijklmn";
 
 /** Fresh in-memory database with three lockers, injected into getDb(). */
 export function useMemoryDb(lockers = 3): Database {
@@ -45,8 +44,8 @@ export function plcUp(db: Database): void {
   recordHeartbeat(db, true, new Date());
 }
 
-export function presenceToken(now = new Date()): string {
-  return createPresenceToken(KIOSK_ID, now);
+export function geoToken(now = new Date()): string {
+  return createGeoToken(now);
 }
 
 type RequestOptions = {

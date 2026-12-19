@@ -7,7 +7,6 @@ Untuk operator di lokasi dan untuk serah terima. Semua perintah dijalankan dari 
 | Proses | Bentuk | Tugas |
 |---|---|---|
 | `loker-web` | Windows service (WinSW) | Satu proses: web di port 3000 (login, dashboard, API, SSE) dan PLC runtime di dalamnya (ambil perintah dari SQLite, kirim ke PLC lewat Modbus, baca sensor pintu, backup malam) |
-| Kiosk | Aplikasi Flutter, auto-start saat login | Layar status loker dan QR |
 | `data\loker.db` | File SQLite (WAL) | Satu-satunya database, juga jalur perintah antara web dan PLC loop |
 
 PLC adalah satu-satunya perangkat luar. Cek status service: `Get-Service loker-web`. Log ada di `data\logs\loker-web*.log`. Saat start, log menulis baris `PLC runtime starting` berisi driver, endpoint, alamat listen (`none` bila tidak ada port yang dibuka), dan `pollMs`. Pengaturan PLC yang tidak valid dicatat di log, web tetap jalan, dan PLC tampil "status tidak terbaca".
@@ -17,13 +16,16 @@ PLC adalah satu-satunya perangkat luar. Cek status service: `Get-Service loker-w
 1. Pasang Node.js 24 LTS, lalu `corepack enable` (pnpm 12).
 2. Salin repo ke PC, misalnya `C:\loker-nx`.
 3. Isi `apps\web\.env` dari `apps\web\.env.example`. Semua pengaturan, termasuk PLC, ada di file ini:
-   - `QR_SECRET` dan `KIOSK_TOKEN`: string acak minimal 32 karakter. Buat dengan `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+   - `PRESENCE_SECRET`: string acak minimal 32 karakter, untuk menandatangani cookie GPS. Buat dengan `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
    - `PUBLIC_BASE_URL`: alamat PC di Wi-Fi lokasi, misalnya `http://192.168.1.10:3000`. Beri PC IP statis atau reservasi DHCP.
    - `ADMIN_EMAIL`, `ADMIN_PASSWORD`: admin pertama.
    - PLC: `DRIVER=modbus` dan `MODBUS_*` sesuai PLC (loker-nx membaca PLC sebagai Modbus master, TCP atau RTU/RS485), atau `DRIVER=modbus-server` bila PLC yang menyambung ke PC (lihat Mode server Modbus). `DRIVER=simulated` untuk uji tanpa perangkat keras.
 4. PowerShell sebagai Administrator: `.\deploy\windows\harden.ps1` (tambah `-ModbusServerPort 502 -PlcAddress <IP PLC>` bila `DRIVER=modbus-server`), lalu `.\deploy\windows\install.ps1`. `install.ps1` membangun web dengan `pnpm nx run @loker/web:build` dan mendaftarkan service `loker-web`.
-5. Kiosk: salin hasil `flutter build windows --release` (`apps\kiosk\build\windows\x64\runner\Release\`) ke `C:\loker-kiosk`, isi `kiosk.json` di sebelah exe (`LOKER_API_BASE`, `KIOSK_TOKEN`), buat shortcut di `shell:startup`.
-6. Auto-login akun kiosk (`netplwiz`). BIOS: nyala otomatis setelah listrik kembali.
+5. BIOS: nyala otomatis setelah listrik kembali.
+
+### Upgrade lokasi yang masih memakai kiosk
+
+Kiosk dan pemeriksaan QR sudah dihapus. Di `apps\web\.env`, ganti nama `QR_SECRET` menjadi `PRESENCE_SECRET` (nilainya boleh tetap), lalu hapus `KIOSK_TOKEN` dan `WIFI_NAME`. Tanpa `PRESENCE_SECRET` web menolak start di production. Hapus shortcut kiosk di `shell:startup`, folder `C:\loker-kiosk`, dan auto-login akun kiosk bila tidak dipakai lagi. Pengaturan kehadiran yang tersimpan tetap berlaku untuk Network dan GPS; isian QR lama diabaikan.
 
 ### Upgrade lokasi lama yang masih memakai dua service
 
@@ -42,9 +44,9 @@ Tabel status lama diganti nama menjadi `plc_status` otomatis saat service start,
 
 - [ ] `Get-Service loker-web` Running, startup Automatic.
 - [ ] HP di Wi-Fi lokasi bisa membuka `PUBLIC_BASE_URL`.
-- [ ] Kiosk menampilkan loker dan QR. Pindai QR dari HP, login, Pakai, Buka: pintu terbuka.
-- [ ] Cabut kabel PLC: kiosk dan dashboard menampilkan "perangkat offline" dalam 5 detik. Colok lagi: pulih tanpa restart.
-- [ ] Restart PC: semua hidup lagi tanpa disentuh, kiosk tampil layar penuh.
+- [ ] Dari HP: login, Pakai, Buka: pintu terbuka.
+- [ ] Cabut kabel PLC: dashboard menampilkan "perangkat offline" dalam 5 detik. Colok lagi: pulih tanpa restart.
+- [ ] Restart PC: service hidup lagi tanpa disentuh.
 - [ ] `data\backups\` berisi file setelah jam 02:00, atau jalankan backup manual sekali.
 - [ ] Tidak ada file `.env` di repo git (`git status` bersih).
 - [ ] Wi-Fi loker memakai client isolation, atau web sudah HTTPS (lihat Keamanan jaringan).
@@ -55,7 +57,7 @@ Tabel status lama diganti nama menjadi `plc_status` otomatis saat service start,
 
 - **HTTP polos bisa disadap.** Tanpa HTTPS, cookie sesi dan password lewat di Wi-Fi tanpa enkripsi. Siapa pun yang tersambung ke Wi-Fi yang sama (PSK bersama) bisa mencurinya dan memakai akun korban, termasuk akun admin. Minimal: nyalakan **client isolation** di access point dan pakai Wi-Fi khusus loker dengan password sendiri. Lebih baik: pasang HTTPS dan isi `PUBLIC_BASE_URL` dengan `https://...`; cookie otomatis jadi `Secure`.
 - Web dijalankan lewat `apps\web\server.mjs`, bukan `next start`, supaya IP klien untuk rate limit diambil dari koneksi dan tidak bisa dipalsukan lewat header `X-Forwarded-For`. Kalau ada reverse proxy di mesin yang sama (misalnya nginx di belakang tunnel), isi `TRUST_PROXY=true`: `X-Forwarded-For` hanya dipercaya dari koneksi loopback, dan proxy wajib mengisinya dari header yang dipercaya (misalnya `CF-Connecting-IP`). Tanpa itu semua klien terlihat sebagai IP proxy.
-- Web menolak start di production bila `QR_SECRET`, `KIOSK_TOKEN`, atau `ADMIN_PASSWORD` masih berisi contoh.
+- Web menolak start di production bila `PRESENCE_SECRET` atau `ADMIN_PASSWORD` masih berisi contoh.
 - Service berjalan sebagai LocalSystem (bawaan WinSW). Untuk lokasi yang menuntut lebih, buat akun lokal tanpa hak admin, beri hak tulis hanya ke `data\`, lalu isi `<serviceaccount>` di `deploy\windows\loker-web.xml`.
 - `install.ps1` memeriksa SHA256 WinSW sebelum memakainya.
 - Mode `DRIVER=modbus-server` membuka port Modbus TCP (default 502) di PC. Modbus tidak punya autentikasi: siapa pun yang bisa menjangkau port itu bisa membuka loker. Port harus tetap di LAN/VLAN PLC, tidak terjangkau dari Wi-Fi pengguna, dan dibatasi firewall. PLC runtime hanya menjawab IP yang disetujui admin di halaman Sistem (atau `MODBUS_SERVER_ALLOW` bila diisi), tetapi IP bisa dipalsukan di segmen yang sama; lihat Keamanan port Modbus dan Persetujuan client PLC. `DRIVER=simulated` dan `DRIVER=modbus` tidak membuka port apa pun.
@@ -66,7 +68,7 @@ Tabel status lama diganti nama menjadi `plc_status` otomatis saat service start,
 
 - Service: `Restart-Service loker-web`. Web dan PLC runtime restart bersama.
 - Restart aman: perintah yang sedang dikirim ditutup sebagai gagal, lalu status pintu dibaca ulang dari PLC. Perintah yang menunggu lebih dari 15 detik kedaluwarsa dan tidak dieksekusi belakangan. Saat berhenti, PLC runtime melepas port Modbus.
-- Restart PC: service dan kiosk hidup sendiri.
+- Restart PC: service hidup sendiri.
 
 ### Backup dan restore
 
@@ -234,14 +236,13 @@ Alamat di atas alamat protokol mulai dari 0. Bila UWP IDE menampilkan alamat gay
 | PLC loop berhenti, web masih jalan | Web menolak Buka dan alat uji I/O dengan "perangkat offline" (heartbeat lebih dari 5 detik). | Cek log `loker-web`, lalu `Restart-Service loker-web`. |
 | Dua proses memakai database yang sama (misalnya dev server yang lupa dimatikan) | Proses kedua tidak menjalankan PLC loop dan menulis log `another PLC runtime is active on this database, standing by` sampai proses pertama berhenti atau diam 5 detik. | Matikan proses yang tidak dipakai. |
 | PLC tercabut atau mati | Event `plc_offline`, semua pintu tampil "?", Buka ditolak. Admin menerima email setelah `ALERT_AFTER_MS` bila SMTP aktif. | Colok lagi, PLC runtime menyambung ulang sendiri. |
-| Kiosk tertutup | Loker tetap bisa dipakai oleh yang presence-nya masih berlaku (10 menit). | Jalankan ulang dari shortcut atau login ulang akun kiosk. |
 | Disk penuh | SQLite gagal menulis, web menjawab error. | Hapus backup lama dan log di `data\`. |
 | SMTP mati | Lupa password menampilkan "Email gagal dikirim", alert PLC hanya tercatat di log. Fungsi loker tidak terpengaruh. | Cek server SMTP dan isian `SMTP_*`. |
-| Jam PC salah | Token QR dan sesi kedaluwarsa terlalu cepat atau lambat. | Cek `w32tm /query /status`. |
+| Jam PC salah | Cookie GPS dan sesi kedaluwarsa terlalu cepat atau lambat. | Cek `w32tm /query /status`. |
 
 ## Mode demo tanpa perangkat keras
 
-Di laptop pengembang: `pnpm install`, lalu `pnpm demo`. Satu proses jalan: web di `http://localhost:3000` dengan PLC runtime memakai simulator: pintu terbuka saat Buka ditekan dan tertutup sendiri setelah 5 detik. Admin demo `admin@loker.local` / `admin12345`. Jalankan kiosk dengan `pnpm nx run kiosk:run -- --dart-define=KIOSK_TOKEN=dev-only-kiosk-token-not-for-production-01` (token default development dari web).
+Di laptop pengembang: `pnpm install`, lalu `pnpm demo`. Satu proses jalan: web di `http://localhost:3000` dengan PLC runtime memakai simulator: pintu terbuka saat Buka ditekan dan tertutup sendiri setelah 5 detik. Admin demo `admin@loker.local` / `admin12345`.
 
 ### Koneksi PLC
 
@@ -249,9 +250,8 @@ Parameter koneksi (mode, alamat, port, unit ID, interval baca) diubah di halaman
 
 ### Bukti kehadiran (syarat tombol Buka)
 
-Halaman Sistem, kartu Bukti kehadiran. Tiga pemeriksaan, masing-masing bisa dinyalakan atau dimatikan; semua yang menyala harus terpenuhi. Kalau gagal, user tetap bisa memakai web, hanya tombol Buka yang ditolak.
+Halaman Sistem, kartu Bukti kehadiran. Dua pemeriksaan, Network dan GPS, masing-masing bisa dinyalakan atau dimatikan (default keduanya mati); semua yang menyala harus terpenuhi. Kalau gagal, user tetap bisa memakai web, hanya tombol Buka yang ditolak.
 
-- **Pindai QR di kiosk** (default menyala): QR di layar kiosk dipindai dengan kamera HP, berlaku 10 menit.
 - **Satu jaringan dengan lokasi**: permintaan harus datang langsung dari subnet Wi-Fi lokasi (isi misalnya `192.168.1.0/24`). Lewat internet atau tunnel, alamatnya publik sehingga ditolak. Tidak bisa dipalsukan dari luar, tapi butuh `TRUST_PROXY` mati atau proxy yang mengisi `X-Forwarded-For` dengan benar.
-- **Dekat dengan lokasi (GPS)**: HP melaporkan posisinya, server membandingkan dengan titik lokasi dan radius (default 100 m, 10 sampai 5000 m). Butuh HTTPS dan izin lokasi di browser; pembacaan yang kurang tepat dari radius ditolak. Posisi dikirim oleh HP, jadi aplikasi lokasi palsu bisa mengelabuinya: anggap ini penghalang, bukan bukti.
+- **Dekat dengan lokasi (GPS)**: HP melaporkan posisinya, server membandingkan dengan titik lokasi dan radius (default 100 m, 10 sampai 5000 m). Bila lolos, server memasang cookie bertanda tangan `PRESENCE_SECRET` yang berlaku 5 menit. Butuh HTTPS dan izin lokasi di browser; pembacaan yang kurang tepat dari radius ditolak. Posisi dikirim oleh HP, jadi aplikasi lokasi palsu bisa mengelabuinya: anggap ini penghalang, bukan bukti.
 - Semua mati: siapa pun yang memegang loker bisa membukanya dari mana saja. Dicatat di audit setiap kali pengaturan disimpan.

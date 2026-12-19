@@ -15,7 +15,7 @@ function derive(password: string, salt: Buffer): Promise<Buffer> {
 }
 
 /**
- * scrypt from node:crypto: no native addon to build on the kiosk PC and no
+ * scrypt from node:crypto: no native addon to build on the server PC and no
  * 72-byte input limit like bcrypt. Format: scrypt$N$r$p$salt$hash (base64url).
  */
 export async function hashPassword(password: string): Promise<string> {

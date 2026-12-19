@@ -64,7 +64,6 @@ export function PresenceCard({
     savePresenceSettingsAction,
     IDLE_STATE,
   );
-  const [qr, setQr] = useState(settings.qr);
   const [network, setNetwork] = useState(settings.network.enabled);
   const [gps, setGps] = useState(settings.gps.enabled);
   const [cidrs, setCidrs] = useState(settings.network.cidrs.join("\n"));
@@ -107,14 +106,6 @@ export function PresenceCard({
       />
       <form action={formAction}>
         <div className="grid gap-5 px-4 py-4 sm:px-5">
-          <Toggle
-            name="qr"
-            label="Scan the kiosk QR"
-            hint="The user scans the QR on the kiosk screen; valid for 10 minutes."
-            checked={qr}
-            onChange={setQr}
-          />
-
           <div className="grid gap-3">
             <Toggle
               name="networkEnabled"
@@ -222,7 +213,7 @@ export function PresenceCard({
             {pending ? "Saving..." : "Save"}
           </Button>
           <ActionMessage state={state} />
-          {!qr && !network && !gps ? (
+          {!network && !gps ? (
             <p className="text-xs text-muted-foreground">
               All checks are off: any user who holds a locker can open it from
               anywhere.

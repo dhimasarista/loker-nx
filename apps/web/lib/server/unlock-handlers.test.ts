@@ -2,6 +2,7 @@ import { unlockResponseSchema } from "@loker/contracts";
 import {
   COMMAND_TTL_MS,
   assignLocker,
+  savePresenceSettings,
   getCommand,
   type Database,
 } from "@loker/core";
@@ -11,30 +12,25 @@ import {
   addUser,
   plcUp,
   makeRequest,
-  presenceToken,
+  geoToken,
   sessionCookie,
   useMemoryDb,
   type TestUser,
 } from "@/test/helpers";
 import { setDb } from "./db";
-import { PRESENCE_COOKIE } from "./presence";
-import {
-  NO_PRESENCE_MESSAGE,
-  handleGetCommand,
-  handleUnlock,
-} from "./unlock-handlers";
+import { GEO_COOKIE } from "./presence";
+import { PRESENCE_MESSAGE } from "./presence-policy";
+import { handleGetCommand, handleUnlock } from "./unlock-handlers";
 
 const ORIGIN = { origin: BASE_URL };
 
 function unlockRequest(
   user: TestUser | null,
-  options: { presence?: boolean; headers?: Record<string, string> } = {},
+  options: { geo?: string; headers?: Record<string, string> } = {},
 ) {
   const cookies = {
     ...(user ? sessionCookie(user.token) : {}),
-    ...(options.presence === false
-      ? {}
-      : { [PRESENCE_COOKIE]: presenceToken() }),
+    ...(options.geo === undefined ? {} : { [GEO_COOKIE]: options.geo }),
   };
   return makeRequest("/api/lockers/A01/unlock", {
     method: "POST",
@@ -82,23 +78,42 @@ describe("POST /api/lockers/{id}/unlock", () => {
     expect(response.status).toBe(403);
   });
 
-  it("asks for a QR scan when presence is missing", async () => {
-    const response = handleUnlock(
-      unlockRequest(owner, { presence: false }),
-      "A01",
-    );
-    expect(response.status).toBe(403);
-    expect((await response.json()).error.message).toBe(NO_PRESENCE_MESSAGE);
-  });
-
-  it("rejects an expired presence cookie", () => {
-    const stale = presenceToken(new Date(Date.now() - 11 * 60 * 1000));
-    const request = makeRequest("/api/lockers/A01/unlock", {
-      method: "POST",
-      cookies: { ...sessionCookie(owner.token), [PRESENCE_COOKIE]: stale },
-      headers: ORIGIN,
+  describe("with the GPS check on", () => {
+    beforeEach(() => {
+      const saved = savePresenceSettings(
+        db,
+        {
+          network: { enabled: false, cidrs: [] },
+          gps: { enabled: true, lat: 1.1, lon: 104, radiusM: 100 },
+        },
+        "admin",
+        new Date(),
+      );
+      if (!saved.ok) throw new Error(saved.message);
     });
-    expect(handleUnlock(request, "A01").status).toBe(403);
+
+    it("asks for the location when no geo cookie is present", async () => {
+      const response = handleUnlock(unlockRequest(owner), "A01");
+      expect(response.status).toBe(403);
+      expect((await response.json()).error.message).toBe(PRESENCE_MESSAGE.gps);
+    });
+
+    it("rejects an expired geo cookie", () => {
+      const stale = geoToken(new Date(Date.now() - 6 * 60 * 1000));
+      const response = handleUnlock(
+        unlockRequest(owner, { geo: stale }),
+        "A01",
+      );
+      expect(response.status).toBe(403);
+    });
+
+    it("accepts a fresh geo cookie", () => {
+      const response = handleUnlock(
+        unlockRequest(owner, { geo: geoToken() }),
+        "A01",
+      );
+      expect(response.status).toBe(202);
+    });
   });
 
   it("refuses a user who does not own the locker", async () => {

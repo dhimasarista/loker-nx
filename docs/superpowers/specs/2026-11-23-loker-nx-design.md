@@ -1,3 +1,5 @@
+Note (2026-12-19): the kiosk and the QR presence check were removed; see git history.
+
 # loker-nx: Desain Sistem Loker IoT
 
 Status: DRAFT, belum disetujui. Tanggal: 2026-11-23.

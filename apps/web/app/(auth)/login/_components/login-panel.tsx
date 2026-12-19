@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { LoginForm } from "./login-form";
 import { RegisterForm } from "./register-form";
 
@@ -26,13 +25,7 @@ const COPY: Record<
   },
 };
 
-export function LoginPanel({
-  next,
-  qrExpired,
-}: {
-  next: string;
-  qrExpired: boolean;
-}) {
+export function LoginPanel({ next }: { next: string }) {
   const [mode, setMode] = useState<Mode>("login");
   const copy = COPY[mode];
 
@@ -52,13 +45,6 @@ export function LoginPanel({
         </>
       }
     >
-      {qrExpired ? (
-        <Alert variant="destructive" className="mb-4">
-          <AlertDescription>
-            QR sudah kedaluwarsa. Pindai ulang QR di kiosk.
-          </AlertDescription>
-        </Alert>
-      ) : null}
       {mode === "login" ? (
         <LoginForm next={next} />
       ) : (

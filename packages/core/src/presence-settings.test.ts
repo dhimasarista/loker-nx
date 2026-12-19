@@ -9,7 +9,6 @@ import { freshDb } from "./test-helpers.js";
 
 const NOW = new Date("2026-12-19T10:00:00Z");
 const base: PresenceSettings = {
-  qr: false,
   network: { enabled: true, cidrs: ["192.168.1.0/24"] },
   gps: { enabled: true, lat: 1.1, lon: 104, radiusM: 100 },
 };
@@ -21,8 +20,29 @@ const gps = (lat: number | null, lon: number | null, radiusM: number) => ({
 });
 
 describe("presence settings", () => {
-  it("defaults to QR only", () => {
+  it("defaults to every check off", () => {
     expect(getPresenceSettings(freshDb(0))).toEqual(DEFAULT_PRESENCE);
+    expect(DEFAULT_PRESENCE.network.enabled).toBe(false);
+    expect(DEFAULT_PRESENCE.gps.enabled).toBe(false);
+  });
+
+  it("ignores the qr field of a row saved before it was removed", () => {
+    const db = freshDb(0);
+    db.prepare(
+      "INSERT INTO app_settings (key, value, updated_at) VALUES ('presence', ?, 'x')",
+    ).run(JSON.stringify({ qr: true, ...base }));
+    const settings = getPresenceSettings(db);
+    expect(settings).toEqual(base);
+    expect(settings).not.toHaveProperty("qr");
+  });
+
+  it("audits all off when no check is on", () => {
+    const db = freshDb(0);
+    expect(savePresenceSettings(db, DEFAULT_PRESENCE, "a", NOW).ok).toBe(true);
+    const row = db.prepare("SELECT detail FROM audit_log").get() as {
+      detail: string;
+    };
+    expect(row.detail).toBe("all off");
   });
 
   it("saves, reads back and audits", () => {
@@ -54,7 +74,7 @@ describe("presence settings", () => {
     expect(getPresenceSettings(db)).toEqual(DEFAULT_PRESENCE);
   });
 
-  it("a damaged row falls back to the strict default", () => {
+  it("a damaged row falls back to the default", () => {
     const db = freshDb(0);
     db.prepare(
       "INSERT INTO app_settings (key, value, updated_at) VALUES ('presence', '{oops', 'x')",

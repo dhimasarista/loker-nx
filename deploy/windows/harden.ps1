@@ -39,7 +39,7 @@ Start-Service w32time
 w32tm /config /manualpeerlist:"time.windows.com,0x9 id.pool.ntp.org,0x9" /syncfromflags:manual /update | Out-Null
 w32tm /resync /nowait | Out-Null
 
-Write-Host "3. Daya: tidak tidur, layar kiosk tetap menyala, nyala lagi setelah listrik kembali (atur juga di BIOS)"
+Write-Host "3. Daya: tidak tidur, layar monitor tetap menyala, nyala lagi setelah listrik kembali (atur juga di BIOS)"
 powercfg /change standby-timeout-ac 0
 powercfg /change monitor-timeout-ac 0
 powercfg /change hibernate-timeout-ac 0
@@ -83,6 +83,5 @@ Get-NetConnectionProfile | Format-Table Name, InterfaceAlias, NetworkCategory
 
 Write-Host ""
 Write-Host "Langkah manual (lihat docs/operasional.md bagian Deployment):"
-Write-Host "- Auto-login akun kiosk (netplwiz) dan kiosk Flutter di Startup."
 Write-Host "- BIOS: Restore on AC power loss = Power On."
 Write-Host "- PLC di NIC atau subnet terpisah, tidak terjangkau dari Wi-Fi pengguna."

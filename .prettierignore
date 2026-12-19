@@ -6,7 +6,6 @@ public
 docs
 dist
 coverage
-apps/kiosk
 apps/web-e2e/.tmp
 apps/web-e2e/test-results
 apps/web-e2e/playwright-report

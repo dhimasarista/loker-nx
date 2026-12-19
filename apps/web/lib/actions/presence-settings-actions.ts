@@ -32,7 +32,6 @@ export async function savePresenceSettingsAction(
   }
   const checked = (name: string) => formData.get(name) === "on";
   const input: PresenceSettings = {
-    qr: checked("qr"),
     network: {
       enabled: checked("networkEnabled"),
       cidrs: formText(formData, "cidrs")

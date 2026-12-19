@@ -15,7 +15,6 @@ import {
   addUser,
   plcUp,
   makeRequest,
-  presenceToken,
   sessionCookie,
   useMemoryDb,
 } from "@/test/helpers";
@@ -23,7 +22,6 @@ import { performLogin } from "./auth-service";
 import { setDb } from "./db";
 import { getEnv, placeholderSecrets } from "./env";
 import { handleCreateIo } from "./io-handlers";
-import { PRESENCE_COOKIE } from "./presence";
 import { SESSION_COOKIE } from "./session";
 import {
   MAX_STREAMS_PER_CLIENT,
@@ -91,35 +89,34 @@ describe("login rate limits", () => {
 describe("production secrets", () => {
   const base = {
     NODE_ENV: "production",
-    QR_SECRET: SECRET,
-    KIOSK_TOKEN: SECRET,
+    PRESENCE_SECRET: SECRET,
   };
 
   it("refuses values copied from the example or dev defaults", () => {
     expect(() =>
       getEnv({
         ...base,
-        QR_SECRET: "replace-with-at-least-32-random-characters",
+        PRESENCE_SECRET: "replace-with-at-least-32-random-characters",
       }),
-    ).toThrow(/QR_SECRET masih berisi contoh/);
+    ).toThrow(/PRESENCE_SECRET masih berisi contoh/);
     expect(() =>
       getEnv({
         ...base,
-        KIOSK_TOKEN: "dev-only-kiosk-token-not-for-production-01",
+        PRESENCE_SECRET: "dev-only-presence-secret-not-for-production",
       }),
-    ).toThrow(/KIOSK_TOKEN/);
+    ).toThrow(/PRESENCE_SECRET/);
     expect(() =>
       getEnv({ ...base, ADMIN_PASSWORD: "replace-me-min-8-chars" }),
     ).toThrow(/ADMIN_PASSWORD/);
-    expect(getEnv(base).QR_SECRET).toBe(SECRET);
+    expect(getEnv(base).PRESENCE_SECRET).toBe(SECRET);
   });
 
   it("allows dev placeholders outside production", () => {
-    expect(placeholderSecrets({ QR_SECRET: "change-me-0123456789" })).toEqual([
-      "QR_SECRET",
-    ]);
+    expect(
+      placeholderSecrets({ PRESENCE_SECRET: "change-me-0123456789" }),
+    ).toEqual(["PRESENCE_SECRET"]);
     expect(() =>
-      getEnv({ QR_SECRET: "replace-with-at-least-32-random-characters" }),
+      getEnv({ PRESENCE_SECRET: "replace-with-at-least-32-random-characters" }),
     ).not.toThrow();
   });
 });
@@ -138,10 +135,7 @@ describe("temporary password blocks the APIs", () => {
       { userId: admin.user.id, lockerId: "A01", days: 1, actor: admin.user.id },
       new Date(),
     );
-    const cookies = {
-      ...sessionCookie(admin.token),
-      [PRESENCE_COOKIE]: presenceToken(),
-    };
+    const cookies = sessionCookie(admin.token);
     const unlock = handleUnlock(
       makeRequest("/api/lockers/A01/unlock", {
         method: "POST",
@@ -229,7 +223,6 @@ describe("event streams", () => {
     const controller = new AbortController();
     const stream = createEventStream({
       db,
-      wifiName: "",
       lastEventId: 0,
       signal: controller.signal,
       redact: true,

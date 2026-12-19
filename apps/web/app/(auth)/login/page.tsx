@@ -16,11 +16,10 @@ function first(value: string | string[] | undefined): string | undefined {
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
   const next = safeNextPath(first(params.next));
-  const qrExpired = first(params.qr) === "expired";
 
   if (await getCurrentUser()) {
-    redirect(qrExpired ? "/app/dashboard?qr=expired" : next);
+    redirect(next);
   }
 
-  return <LoginPanel next={next} qrExpired={qrExpired} />;
+  return <LoginPanel next={next} />;
 }

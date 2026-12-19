@@ -1,10 +1,9 @@
 import { distanceMeters, ipInCidrs, type PresenceSettings } from "@loker/core";
-import { verifyGeoToken, verifyPresence } from "./presence";
+import { verifyGeoToken } from "./presence";
 
-export type Check = "qr" | "network" | "gps";
+export type Check = "network" | "gps";
 
 export type PresenceInput = {
-  readonly qrToken: string | undefined;
   readonly geoToken: string | undefined;
   /** The client address the server saw (the TCP peer, or the proxy's header). */
   readonly ip: string;
@@ -17,7 +16,6 @@ export type PresenceStatus = {
   /** Required checks that have not passed. */
   readonly missing: readonly Check[];
   readonly ok: boolean;
-  readonly qrExpiresAt: string | null;
   readonly geoExpiresAt: string | null;
 };
 
@@ -26,15 +24,12 @@ export function evaluatePresence(
   settings: PresenceSettings,
   input: PresenceInput,
 ): PresenceStatus {
-  const qr = verifyPresence(input.qrToken, input.now);
   const geoExpiresAt = verifyGeoToken(input.geoToken, input.now);
   const passed: Record<Check, boolean> = {
-    qr: qr !== null,
     network: ipInCidrs(input.ip, settings.network.cidrs),
     gps: geoExpiresAt !== null,
   };
   const required: Check[] = [];
-  if (settings.qr) required.push("qr");
   if (settings.network.enabled) required.push("network");
   if (settings.gps.enabled) required.push("gps");
   const missing = required.filter((check) => !passed[check]);
@@ -42,13 +37,11 @@ export function evaluatePresence(
     required,
     missing,
     ok: missing.length === 0,
-    qrExpiresAt: qr?.expiresAt ?? null,
     geoExpiresAt,
   };
 }
 
 export const PRESENCE_MESSAGE: Readonly<Record<Check, string>> = {
-  qr: "Pindai QR di kiosk dulu",
   network: "Sambungkan HP ke Wi-Fi lokasi dulu",
   gps: "Izinkan lokasi dan dekati loker dulu",
 };

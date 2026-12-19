@@ -1,16 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  DEV_KIOSK_TOKEN,
-  DEV_QR_SECRET,
-  getEnv,
-  isSecureDeployment,
-} from "./env";
-import {
-  createKioskQrToken,
-  createPresenceToken,
-  presenceCookieOptions,
-  verifyPresence,
-} from "./presence";
+import { DEV_PRESENCE_SECRET, getEnv, isSecureDeployment } from "./env";
+import { createGeoToken, geoCookieOptions, verifyGeoToken } from "./presence";
 
 const SECRET = "s".repeat(32);
 
@@ -19,22 +9,19 @@ describe("getEnv", () => {
 
   it("uses marked dev defaults outside production", () => {
     const env = getEnv({ NODE_ENV: "development" });
-    expect(env.QR_SECRET).toBe(DEV_QR_SECRET);
-    expect(env.KIOSK_TOKEN).toBe(DEV_KIOSK_TOKEN);
+    expect(env.PRESENCE_SECRET).toBe(DEV_PRESENCE_SECRET);
     expect(env.SEED_LOCKERS).toBe(6);
-    expect(env.WIFI_NAME).toBe("");
   });
 
   it("refuses to start in production without secrets", () => {
-    expect(() => getEnv({ NODE_ENV: "production" })).toThrow(/QR_SECRET/);
+    expect(() => getEnv({ NODE_ENV: "production" })).toThrow(/PRESENCE_SECRET/);
   });
 
   it("rejects secrets shorter than 32 characters", () => {
     expect(() =>
       getEnv({
         NODE_ENV: "production",
-        QR_SECRET: "short",
-        KIOSK_TOKEN: SECRET,
+        PRESENCE_SECRET: "short",
       }),
     ).toThrow(/minimal 32/);
   });
@@ -42,8 +29,7 @@ describe("getEnv", () => {
   it("parses optional values and treats blanks as unset", () => {
     const env = getEnv({
       NODE_ENV: "production",
-      QR_SECRET: SECRET,
-      KIOSK_TOKEN: SECRET,
+      PRESENCE_SECRET: SECRET,
       SEED_LOCKERS: "4",
       PUBLIC_BASE_URL: "",
       ADMIN_EMAIL: "  ",
@@ -56,15 +42,14 @@ describe("getEnv", () => {
   it("rejects an invalid PUBLIC_BASE_URL", () => {
     expect(() =>
       getEnv({
-        QR_SECRET: SECRET,
-        KIOSK_TOKEN: SECRET,
+        PRESENCE_SECRET: SECRET,
         PUBLIC_BASE_URL: "nope",
       }),
     ).toThrow(/PUBLIC_BASE_URL/);
   });
 
   it("marks cookies Secure only behind https", () => {
-    const base = { QR_SECRET: SECRET, KIOSK_TOKEN: SECRET };
+    const base = { PRESENCE_SECRET: SECRET };
     expect(isSecureDeployment(getEnv(base))).toBe(false);
     expect(
       isSecureDeployment(
@@ -72,22 +57,22 @@ describe("getEnv", () => {
       ),
     ).toBe(true);
     vi.stubEnv("PUBLIC_BASE_URL", "https://loker.example");
-    expect(presenceCookieOptions().secure).toBe(true);
+    expect(geoCookieOptions().secure).toBe(true);
   });
 });
 
-describe("verifyPresence", () => {
+describe("verifyGeoToken", () => {
   it("ignores missing and malformed cookies", () => {
-    expect(verifyPresence(undefined, new Date())).toBeNull();
-    expect(verifyPresence("garbage", new Date())).toBeNull();
+    expect(verifyGeoToken(undefined, new Date())).toBeNull();
+    expect(verifyGeoToken("garbage", new Date())).toBeNull();
   });
 
-  it("never accepts a kiosk QR token as presence", () => {
+  it("accepts a fresh geo token until it expires", () => {
     const now = new Date();
-    expect(verifyPresence(createKioskQrToken(now).token, now)).toBeNull();
-    expect(verifyPresence(createPresenceToken("kiosk-1", now), now)).toEqual({
-      kioskId: "kiosk-1",
-      expiresAt: new Date(now.getTime() + 600_000).toISOString(),
-    });
+    expect(verifyGeoToken(createGeoToken(now), now)).toBe(
+      new Date(now.getTime() + 300_000).toISOString(),
+    );
+    const later = new Date(now.getTime() + 300_000);
+    expect(verifyGeoToken(createGeoToken(now), later)).toBeNull();
   });
 });

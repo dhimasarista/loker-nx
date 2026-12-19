@@ -29,7 +29,6 @@ function open(db: Database, lastEventId: number | null, pingMs = 60_000) {
   const controller = new AbortController();
   const stream = createEventStream({
     db,
-    wifiName: "LOKER-TEST",
     lastEventId,
     signal: controller.signal,
     pollMs: 10,
@@ -69,7 +68,7 @@ describe("createEventStream", () => {
     const { stream, controller } = open(db, null);
     const first = await readUntil(stream, (t) => t.includes("event: snapshot"));
     expect(first).toContain("retry: 3000");
-    expect(first).toContain('"wifiName":"LOKER-TEST"');
+    expect(first).toContain('"lockers":[');
     expect(first).not.toContain("plcAddress");
 
     const id = appendEvent(
@@ -123,7 +122,6 @@ describe("createEventStream", () => {
     controller.abort();
     const stream = createEventStream({
       db,
-      wifiName: "",
       lastEventId: 0,
       signal: controller.signal,
     });

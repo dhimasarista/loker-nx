@@ -15,7 +15,6 @@ flowchart LR
     subgraph Lokasi["PC di lokasi"]
         WEB["Aplikasi loker-nx (satu proses)<br/>login, pemesanan, tombol Buka,<br/>koneksi PLC"]
         DB[("Database")]
-        KIOSK["Layar kiosk<br/>status loker + QR"]
     end
 
     subgraph Loker["Lemari loker"]
@@ -28,7 +27,6 @@ flowchart LR
     MAIL["Server email"]
 
     HP -- "Wi-Fi lokasi" --> WEB
-    KIOSK --> WEB
     WEB <--> DB
     WEB <-- "Modbus" --> PLC
     PLC --> SOL
@@ -49,8 +47,7 @@ flowchart TD
     E --> F[Pilih loker yang tersedia<br/>dan lama pakai]
     F --> G[Loker tercatat<br/>atas nama pengguna]
     G --> H[Datang ke lokasi]
-    H --> I[Pindai QR di layar kiosk]
-    I --> J[Tekan Buka di HP]
+    H --> J[Tekan Buka di HP]
     J --> K[Pintu terbuka<br/>beberapa detik]
     K --> L[Simpan atau ambil barang,<br/>tutup pintu]
     L --> M{Masih dipakai?}
@@ -63,21 +60,18 @@ flowchart TD
 
 ## 3. Saat tombol Buka ditekan
 
-Pintu hanya terbuka bila semua pemeriksaan lolos. Pemindaian QR membuktikan pengguna benar-benar berada di depan loker.
+Pintu hanya terbuka bila semua pemeriksaan lolos. Admin bisa menyalakan bukti kehadiran: HP harus tersambung ke Wi-Fi lokasi, atau posisi GPS HP harus dekat lokasi.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor U as Pengguna
-    participant K as Layar kiosk
     participant W as Aplikasi web
     participant G as Koneksi PLC<br/>(di aplikasi yang sama)
     participant P as PLC dan loker
 
-    U->>K: Pindai QR dengan HP
-    K-->>U: Tanda "di lokasi" berlaku 10 menit
     U->>W: Tekan Buka
-    W->>W: Periksa login, tanda di lokasi,<br/>pemilik loker, perangkat online
+    W->>W: Periksa login, bukti kehadiran<br/>(Wi-Fi atau GPS bila dinyalakan),<br/>pemilik loker, perangkat online
     alt Ada pemeriksaan yang gagal
         W-->>U: Ditolak beserta alasannya
     else Semua lolos

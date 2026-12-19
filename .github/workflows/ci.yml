@@ -41,20 +41,3 @@ jobs:
             apps/web-e2e/playwright-report
             apps/web-e2e/test-results
           retention-days: 7
-
-  kiosk:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/kiosk
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: 3.47.7
-          cache: true
-      - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed .
-      - run: flutter analyze
-      - run: flutter test

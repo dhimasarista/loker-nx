@@ -15,7 +15,7 @@ describe("buildSnapshot", () => {
       { userId: user.id, actor: user.id, lockerId: "A02", days: 1 },
       new Date(),
     );
-    const snapshot = buildSnapshot(db, new Date(), "WIFI");
+    const snapshot = buildSnapshot(db, new Date());
     const json = JSON.stringify(snapshot);
     expect(json).not.toContain("plcAddress");
     expect(json).not.toContain("coil");
@@ -26,27 +26,32 @@ describe("buildSnapshot", () => {
   });
 
   it("reports the PLC offline without a heartbeat", () => {
-    const snapshot = buildSnapshot(useMemoryDb(), new Date(), "");
+    const snapshot = buildSnapshot(useMemoryDb(), new Date());
     expect(snapshot.plc).toEqual({ online: false });
-    expect(snapshot.gateway).toEqual({ online: false, plcOnline: false });
   });
 
-  it("keeps the old kiosk shape beside plc", () => {
+  it("reports the PLC online after a heartbeat", () => {
     const db = useMemoryDb();
     plcUp(db);
-    const snapshot = buildSnapshot(db, new Date(), "");
+    const snapshot = buildSnapshot(db, new Date());
     expect(snapshot.plc).toEqual({ online: true });
-    expect(snapshot.gateway).toEqual({ online: true, plcOnline: true });
+    expect(snapshot).not.toHaveProperty("gateway");
   });
 
   it("change key ignores generatedAt", () => {
     const db = useMemoryDb();
     plcUp(db);
     const now = new Date();
-    const a = buildSnapshot(db, now, "W");
-    const b = buildSnapshot(db, new Date(now.getTime() + 100), "W");
+    const a = buildSnapshot(db, now);
+    const b = buildSnapshot(db, new Date(now.getTime() + 100));
     expect(a.generatedAt).not.toBe(b.generatedAt);
     expect(snapshotKey(a)).toBe(snapshotKey(b));
-    expect(snapshotKey(a)).not.toBe(snapshotKey(buildSnapshot(db, now, "X")));
+    const { user } = addUser(db, "holder@contoh.com");
+    assignLocker(
+      db,
+      { userId: user.id, actor: user.id, lockerId: "A01", days: 1 },
+      now,
+    );
+    expect(snapshotKey(a)).not.toBe(snapshotKey(buildSnapshot(db, now)));
   });
 });

@@ -11,7 +11,6 @@ const env = {
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD ?? "admin12345",
   ADMIN_NAME: process.env.ADMIN_NAME ?? "Admin Demo",
   DRIVER: process.env.DRIVER ?? "simulated",
-  WIFI_NAME: process.env.WIFI_NAME ?? "LOKER-DEMO",
 };
 
 console.log(

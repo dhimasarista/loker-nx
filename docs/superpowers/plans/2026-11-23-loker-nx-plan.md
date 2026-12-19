@@ -1,3 +1,5 @@
+Note (2026-12-19): the kiosk and the QR presence check were removed; see git history.
+
 # loker-nx: Rencana Implementasi
 
 Status: Fase 0 sampai 9 terimplementasi (2026-12-05) di atas simulator. Sisa Fase 7: peta register final dan uji dengan PLC asli. Sisa Fase 8: uji kegagalan fisik di lokasi (daftar periksa di `docs/operasional.md`).

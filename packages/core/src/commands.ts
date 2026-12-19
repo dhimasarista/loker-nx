@@ -46,7 +46,7 @@ function toCommand(r: CommandRow): StoredCommand {
 /**
  * The only way a door opens. Checks ownership (admins may open any enabled
  * locker), refuses while the PLC loop is not running, de-duplicates double taps, and
- * writes command + audit in one transaction. Presence (QR scan) and rate
+ * writes command + audit in one transaction. Presence checks and rate
  * limiting are checked by the caller before this.
  */
 export function requestUnlock(

@@ -6,8 +6,8 @@ import { z } from "zod";
  * Development-only fallbacks so `pnpm dev` works without a .env file.
  * Never used when NODE_ENV is "production".
  */
-export const DEV_QR_SECRET = "dev-only-qr-secret-not-for-production-0001";
-export const DEV_KIOSK_TOKEN = "dev-only-kiosk-token-not-for-production-01";
+export const DEV_PRESENCE_SECRET =
+  "dev-only-presence-secret-not-for-production";
 
 /** The site has 6 lockers: A01..A06 on coils and door inputs 0..5. */
 const DEFAULT_SEED_LOCKERS = 6;
@@ -15,14 +15,10 @@ const DEFAULT_SEED_LOCKERS = 6;
 /**
  * Values copied from .env.example or the dev fallbacks pass the length
  * check, yet are public. In production they would give anyone the admin
- * account, the kiosk API, or forged presence cookies.
+ * account or forged presence cookies.
  */
 const PLACEHOLDER = /replace|change[-_ ]?me|example|placeholder|dev-only/i;
-const PRODUCTION_SECRETS = [
-  "QR_SECRET",
-  "KIOSK_TOKEN",
-  "ADMIN_PASSWORD",
-] as const;
+const PRODUCTION_SECRETS = ["PRESENCE_SECRET", "ADMIN_PASSWORD"] as const;
 
 export function placeholderSecrets(env: Readonly<Record<string, unknown>>) {
   return PRODUCTION_SECRETS.filter((name) => {
@@ -39,17 +35,13 @@ const optionalText = z
 
 const envSchema = z.object({
   LOKER_DB_PATH: optionalText,
-  QR_SECRET: z
-    .string()
-    .min(MIN_SECRET_LENGTH, `QR_SECRET minimal ${MIN_SECRET_LENGTH} karakter`),
-  KIOSK_TOKEN: z
+  PRESENCE_SECRET: z
     .string()
     .min(
       MIN_SECRET_LENGTH,
-      `KIOSK_TOKEN minimal ${MIN_SECRET_LENGTH} karakter`,
+      `PRESENCE_SECRET minimal ${MIN_SECRET_LENGTH} karakter`,
     ),
   PUBLIC_BASE_URL: optionalText.pipe(z.url().optional()),
-  WIFI_NAME: z.string().trim().default(""),
   ADMIN_EMAIL: optionalText,
   ADMIN_PASSWORD: optionalText,
   ADMIN_NAME: optionalText,
@@ -69,8 +61,7 @@ function withDevDefaults(raw: RawEnv): RawEnv {
   if (raw.NODE_ENV === "production") return raw;
   return {
     ...raw,
-    QR_SECRET: raw.QR_SECRET || DEV_QR_SECRET,
-    KIOSK_TOKEN: raw.KIOSK_TOKEN || DEV_KIOSK_TOKEN,
+    PRESENCE_SECRET: raw.PRESENCE_SECRET || DEV_PRESENCE_SECRET,
   };
 }
 

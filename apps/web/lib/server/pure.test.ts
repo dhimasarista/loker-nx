@@ -7,7 +7,6 @@ import {
   isSameOrigin,
   rateLimitedResponse,
 } from "./http";
-import { isKioskAuthorized, tokensMatch } from "./kiosk-auth";
 import { DEFAULT_AFTER_LOGIN, safeNextPath } from "./safe-next";
 
 describe("safeNextPath", () => {
@@ -76,28 +75,6 @@ describe("http helpers", () => {
       clientIp(new Headers({ "x-forwarded-for": "10.0.0.2, 10.0.0.1" })),
     ).toBe("10.0.0.2");
     expect(clientIp(new Headers())).toBe("local");
-  });
-});
-
-describe("kiosk auth", () => {
-  const expected = "k".repeat(40);
-
-  it("compares tokens of any length", () => {
-    expect(tokensMatch(expected, expected)).toBe(true);
-    expect(tokensMatch(expected, "short")).toBe(false);
-  });
-
-  it("needs an exact Bearer header", () => {
-    const check = (value?: string) =>
-      isKioskAuthorized(
-        new Headers(value ? { authorization: value } : {}),
-        expected,
-      );
-    expect(check(`Bearer ${expected}`)).toBe(true);
-    expect(check(`bearer ${expected}`)).toBe(false);
-    expect(check(expected)).toBe(false);
-    expect(check("Bearer ")).toBe(false);
-    expect(check()).toBe(false);
   });
 });
 

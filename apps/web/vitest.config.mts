@@ -12,9 +12,7 @@ export default defineConfig({
     include: ["**/*.test.ts"],
     exclude: ["node_modules/**", ".next/**"],
     env: {
-      QR_SECRET: "test-qr-secret-0123456789abcdefghijklmnop",
-      KIOSK_TOKEN: "test-kiosk-token-0123456789abcdefghijklmn",
-      WIFI_NAME: "LOKER-TEST",
+      PRESENCE_SECRET: "test-presence-secret-0123456789abcdefghij",
     },
     testTimeout: 20_000,
     coverage: {

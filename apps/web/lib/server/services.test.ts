@@ -1,12 +1,7 @@
 import { listAudit, listLockers, type Database } from "@loker/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { okState } from "@/lib/action-state";
-import {
-  addUser,
-  presenceToken,
-  useMemoryDb,
-  type TestUser,
-} from "@/test/helpers";
+import { addUser, useMemoryDb, type TestUser } from "@/test/helpers";
 import {
   adminAssign,
   adminCreateLocker,
@@ -171,17 +166,12 @@ describe("admin-service", () => {
 describe("loadDashboard", () => {
   afterEach(() => setDb(undefined));
 
-  it("reads presence, own assignment and the snapshot", () => {
+  it("reads access, own assignment and the snapshot", () => {
     const db = useMemoryDb();
-    const admin = addUser(db, "admin@contoh.com", "admin").user;
     const user = addUser(db, "u@contoh.com").user;
-    const forUser = loadDashboard(db, user, undefined, "W", now());
-    expect(forUser.presence).toBeNull();
-    expect(forUser.assignment).toBeNull();
-    expect(forUser.snapshot.lockers).toHaveLength(3);
-
-    const forAdmin = loadDashboard(db, admin, presenceToken(), "W", now());
-    expect(forAdmin.presence?.kioskId).toBe("kiosk-1");
-    expect(forAdmin.snapshot.lockers).toHaveLength(3);
+    const data = loadDashboard(db, user, now());
+    expect(data.access).toMatchObject({ required: [], ok: true });
+    expect(data.assignment).toBeNull();
+    expect(data.snapshot.lockers).toHaveLength(3);
   });
 });

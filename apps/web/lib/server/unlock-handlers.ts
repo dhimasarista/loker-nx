@@ -21,12 +21,11 @@ import {
   isSameOrigin,
   rateLimitedResponse,
 } from "./http";
-import { GEO_COOKIE, PRESENCE_COOKIE } from "./presence";
+import { GEO_COOKIE } from "./presence";
 import { PRESENCE_MESSAGE, evaluatePresence } from "./presence-policy";
 import { MUST_CHANGE_MESSAGE, userFromCookies } from "./session";
 
 const UNAUTHORIZED_MESSAGE = "Silakan masuk dulu";
-export const NO_PRESENCE_MESSAGE = PRESENCE_MESSAGE.qr;
 
 /**
  * Order: session (and no pending temporary password), same origin,
@@ -43,7 +42,6 @@ export function handleUnlock(request: NextRequest, rawId: string): Response {
   const now = new Date();
   const db = getDb();
   const presence = evaluatePresence(getPresenceSettings(db), {
-    qrToken: request.cookies.get(PRESENCE_COOKIE)?.value,
     geoToken: request.cookies.get(GEO_COOKIE)?.value,
     ip: clientIp(request.headers),
     now,

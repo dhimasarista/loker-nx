@@ -9,8 +9,6 @@ import { fail, iso, ok, type Result } from "./result.js";
  * A failed check never blocks the web, only the unlock.
  */
 export type PresenceSettings = {
-  /** Scan the QR on the kiosk screen (a 10 minute cookie). */
-  readonly qr: boolean;
   /** The request must come straight from the site's own network. */
   readonly network: { readonly enabled: boolean; readonly cidrs: string[] };
   /** The phone's reported position must be near the site. */
@@ -29,7 +27,6 @@ const MAX_CIDRS = 20;
 const KEY = "presence";
 
 export const DEFAULT_PRESENCE: PresenceSettings = {
-  qr: true,
   network: { enabled: false, cidrs: [] },
   gps: { enabled: false, lat: null, lon: null, radiusM: DEFAULT_RADIUS_M },
 };
@@ -40,14 +37,15 @@ export function getPresenceSettings(db: Database): PresenceSettings {
     .get(KEY) as { value: string } | undefined;
   if (!row) return DEFAULT_PRESENCE;
   try {
+    // Rows saved before the QR check was removed still carry `qr`; only the
+    // known fields are read, so it is ignored.
     const parsed = JSON.parse(row.value) as Partial<PresenceSettings>;
     return {
-      qr: parsed.qr ?? DEFAULT_PRESENCE.qr,
       network: { ...DEFAULT_PRESENCE.network, ...parsed.network },
       gps: { ...DEFAULT_PRESENCE.gps, ...parsed.gps },
     };
   } catch {
-    // A damaged row must not open everything: fall back to the strict default.
+    // A damaged row falls back to the default; the admin saves it again.
     return DEFAULT_PRESENCE;
   }
 }
@@ -96,7 +94,6 @@ export function savePresenceSettings(
      ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
   ).run(KEY, JSON.stringify(input), iso(now));
   const on = [
-    input.qr ? "qr" : null,
     input.network.enabled ? "network" : null,
     input.gps.enabled ? "gps" : null,
   ].filter(Boolean);
