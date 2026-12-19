@@ -91,15 +91,3 @@ describe("verifyPresence", () => {
     });
   });
 });
-
-describe("DEMO_KIOSK", () => {
-  it("is off unless set to true", () => {
-    expect(getEnv({ NODE_ENV: "test" }).DEMO_KIOSK).toBe(false);
-    expect(getEnv({ NODE_ENV: "test", DEMO_KIOSK: "yes" }).DEMO_KIOSK).toBe(
-      false,
-    );
-    expect(getEnv({ NODE_ENV: "test", DEMO_KIOSK: "true" }).DEMO_KIOSK).toBe(
-      true,
-    );
-  });
-});

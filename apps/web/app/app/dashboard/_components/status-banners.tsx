@@ -1,16 +1,8 @@
 import { MapPin, QrCode, TriangleAlert } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { formatTime } from "@/lib/labels";
-import { SimulateScanButton } from "./simulate-scan-button";
 
-export function PresenceBanner({
-  expiresAt,
-  demoScan = false,
-}: {
-  expiresAt: string | null;
-  /** Preview without a kiosk: offer a stand-in for scanning its QR. */
-  demoScan?: boolean;
-}) {
+export function PresenceBanner({ expiresAt }: { expiresAt: string | null }) {
   if (expiresAt) {
     return (
       <Alert variant="ok">
@@ -25,11 +17,6 @@ export function PresenceBanner({
     <Alert>
       <QrCode />
       <AlertTitle>Pindai QR di layar kiosk untuk bisa membuka loker</AlertTitle>
-      {demoScan ? (
-        <AlertDescription>
-          <SimulateScanButton />
-        </AlertDescription>
-      ) : null}
     </Alert>
   );
 }
