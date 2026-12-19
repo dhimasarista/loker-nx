@@ -53,6 +53,11 @@ const envSchema = z.object({
   ADMIN_EMAIL: optionalText,
   ADMIN_PASSWORD: optionalText,
   ADMIN_NAME: optionalText,
+  /** Preview without a kiosk: the dashboard offers a button that stands in for scanning its QR. */
+  DEMO_KIOSK: z
+    .string()
+    .optional()
+    .transform((v) => v?.trim().toLowerCase() === "true"),
   SEED_LOCKERS: z.coerce
     .number()
     .int()

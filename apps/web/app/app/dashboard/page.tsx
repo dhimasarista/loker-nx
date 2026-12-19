@@ -50,7 +50,10 @@ async function PersonalView({
       />
       <div className="space-y-3">
         {params.qr === "expired" ? <QrExpiredNotice /> : null}
-        <PresenceBanner expiresAt={data.presence?.expiresAt ?? null} />
+        <PresenceBanner
+          expiresAt={data.presence?.expiresAt ?? null}
+          demoScan={getEnv().DEMO_KIOSK}
+        />
       </div>
       {data.assignment ? (
         <MyLockerCard assignment={data.assignment} now={now} />
