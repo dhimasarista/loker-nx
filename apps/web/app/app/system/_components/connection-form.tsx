@@ -1,31 +1,50 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { IDLE_STATE } from "@/lib/action-state";
 import { savePlcSettingsAction } from "@/lib/actions/plc-settings-actions";
 import { ActionMessage } from "@/app/app/dashboard/_components/action-message";
+import {
+  DRIVER_HINTS,
+  isDriver,
+  isTransport,
+  visibleConnectionFields,
+  type Driver,
+  type Transport,
+} from "./connection-fields";
 
 export type ConnectionValues = Readonly<Record<string, string>>;
 
 const SELECT =
   "h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-10 md:text-sm";
 
+/**
+ * A field the current mode does not use is hidden, not removed: it still
+ * submits, so values saved for another mode survive flipping between modes.
+ */
 function Field({
   name,
   label,
   hint,
+  shown,
+  className,
   children,
 }: {
   name: string;
   label: string;
   hint?: string;
+  shown: boolean;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid content-start gap-2">
+    <div
+      hidden={!shown}
+      className={`grid content-start gap-2 ${className ?? ""}`}
+    >
       <Label htmlFor={`plc-${name}`}>{label}</Label>
       {children}
       {hint ? (
@@ -39,6 +58,7 @@ function Text({
   name,
   label,
   values,
+  shown,
   hint,
   type = "text",
   placeholder,
@@ -46,12 +66,13 @@ function Text({
   name: string;
   label: string;
   values: ConnectionValues;
+  shown: ReadonlySet<string>;
   hint?: string;
   type?: "text" | "number";
   placeholder?: string;
 }) {
   return (
-    <Field name={name} label={label} hint={hint}>
+    <Field name={name} label={label} hint={hint} shown={shown.has(name)}>
       <Input
         id={`plc-${name}`}
         name={name}
@@ -64,75 +85,76 @@ function Text({
   );
 }
 
-function Choice({
-  name,
-  label,
-  values,
-  options,
-  hint,
-}: {
-  name: string;
-  label: string;
-  values: ConnectionValues;
-  options: readonly (readonly [string, string])[];
-  hint?: string;
-}) {
-  return (
-    <Field name={name} label={label} hint={hint}>
-      <select
-        id={`plc-${name}`}
-        name={name}
-        defaultValue={values[name]}
-        className={SELECT}
-      >
-        {options.map(([value, text]) => (
-          <option key={value} value={value}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </Field>
-  );
-}
-
 /** Saved in the database; saving restarts the PLC connection in place. */
 export function ConnectionForm({ values }: { values: ConnectionValues }) {
   const [state, formAction, pending] = useActionState(
     savePlcSettingsAction,
     IDLE_STATE,
   );
+  const [driver, setDriver] = useState<Driver>(
+    isDriver(values.DRIVER ?? "") ? (values.DRIVER as Driver) : "simulated",
+  );
+  const [transport, setTransport] = useState<Transport>(
+    isTransport(values.MODBUS_TRANSPORT ?? "")
+      ? (values.MODBUS_TRANSPORT as Transport)
+      : "tcp",
+  );
+  const shown = visibleConnectionFields(driver, transport);
+
   return (
     <form action={formAction} className="border-t">
       <div className="grid gap-4 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
-        <Choice
+        <Field
           name="DRIVER"
           label="Mode koneksi"
-          values={values}
-          options={[
-            ["simulated", "Simulator (tanpa PLC)"],
-            ["modbus-server", "Modbus server (PLC sebagai client)"],
-            ["modbus", "Modbus client (PLC sebagai server)"],
-          ]}
-        />
-        <Text
-          name="MODBUS_UNIT_ID"
-          label="Unit ID"
-          type="number"
-          values={values}
-        />
-        <Text
-          name="POLL_MS"
-          label="Interval baca (ms)"
-          type="number"
-          values={values}
-        />
-      </div>
-      <fieldset className="grid gap-4 border-t px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
-        <legend className="sr-only">Modbus server</legend>
+          hint={DRIVER_HINTS[driver]}
+          shown
+          className="sm:col-span-2"
+        >
+          <select
+            id="plc-DRIVER"
+            name="DRIVER"
+            value={driver}
+            onChange={(e) => {
+              if (isDriver(e.target.value)) setDriver(e.target.value);
+            }}
+            className={SELECT}
+          >
+            <option value="simulated">Simulator (tanpa PLC)</option>
+            <option value="modbus-server">
+              Modbus server (PLC sebagai client)
+            </option>
+            <option value="modbus">Modbus client (PLC sebagai server)</option>
+          </select>
+        </Field>
+        <Field
+          name="MODBUS_TRANSPORT"
+          label="Jalur"
+          hint={
+            transport === "tcp"
+              ? "Lewat jaringan. Port serial tidak dipakai."
+              : "Lewat kabel serial (RS-485 atau RS-232)."
+          }
+          shown={shown.has("MODBUS_TRANSPORT")}
+        >
+          <select
+            id="plc-MODBUS_TRANSPORT"
+            name="MODBUS_TRANSPORT"
+            value={transport}
+            onChange={(e) => {
+              if (isTransport(e.target.value)) setTransport(e.target.value);
+            }}
+            className={SELECT}
+          >
+            <option value="tcp">TCP</option>
+            <option value="rtu">Serial (RTU)</option>
+          </select>
+        </Field>
         <Text
           name="MODBUS_SERVER_HOST"
           label="Alamat dengar"
           values={values}
+          shown={shown}
           hint="0.0.0.0 menerima dari semua kartu jaringan."
         />
         <Text
@@ -140,23 +162,13 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           label="Port dengar"
           type="number"
           values={values}
-        />
-      </fieldset>
-      <fieldset className="grid gap-4 border-t px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
-        <legend className="sr-only">Modbus client</legend>
-        <Choice
-          name="MODBUS_TRANSPORT"
-          label="Jalur"
-          values={values}
-          options={[
-            ["tcp", "TCP"],
-            ["rtu", "Serial (RTU)"],
-          ]}
+          shown={shown}
         />
         <Text
           name="MODBUS_HOST"
           label="Alamat PLC"
           values={values}
+          shown={shown}
           placeholder="192.168.1.10"
         />
         <Text
@@ -164,15 +176,37 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           label="Port PLC"
           type="number"
           values={values}
+          shown={shown}
         />
         <Text
           name="MODBUS_SERIAL_PATH"
           label="Port serial"
           values={values}
+          shown={shown}
           placeholder="COM3"
         />
-        <Text name="MODBUS_BAUD" label="Baud" type="number" values={values} />
-      </fieldset>
+        <Text
+          name="MODBUS_BAUD"
+          label="Baud"
+          type="number"
+          values={values}
+          shown={shown}
+        />
+        <Text
+          name="MODBUS_UNIT_ID"
+          label="Unit ID"
+          type="number"
+          values={values}
+          shown={shown}
+        />
+        <Text
+          name="POLL_MS"
+          label="Interval baca (ms)"
+          type="number"
+          values={values}
+          shown={shown}
+        />
+      </div>
       <div className="flex flex-wrap items-center gap-3 border-t bg-inset px-4 py-3 sm:px-5">
         <Button type="submit" disabled={pending}>
           {pending ? "Menyimpan..." : "Simpan dan mulai ulang"}
