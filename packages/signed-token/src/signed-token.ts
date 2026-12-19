@@ -5,7 +5,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * presence: cookie set after a scan, proves the user stood at the kiosk.
  * The purpose is signed, so one kind can never pass as the other.
  */
-export type TokenPurpose = "kiosk_qr" | "presence";
+export type TokenPurpose = "kiosk_qr" | "presence" | "geo";
 
 export const MIN_SECRET_LENGTH = 32;
 const VERSION = 1;
@@ -111,7 +111,7 @@ function isPayload(value: unknown): value is Payload {
   const v = value as Record<string, unknown>;
   return (
     v.v === VERSION &&
-    (v.p === "kiosk_qr" || v.p === "presence") &&
+    (v.p === "kiosk_qr" || v.p === "presence" || v.p === "geo") &&
     typeof v.s === "string" &&
     v.s.length > 0 &&
     typeof v.exp === "number" &&

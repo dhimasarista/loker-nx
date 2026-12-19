@@ -25,9 +25,12 @@ const DOOR = {
 export function MyLockerCard({
   assignment,
   now,
+  canUnlock = true,
 }: {
   assignment: ActiveAssignment;
   now: Date;
+  /** False while a presence check an admin switched on has not passed. */
+  canUnlock?: boolean;
 }) {
   const door = DOOR[assignment.door];
   const endingSoon =
@@ -78,7 +81,12 @@ export function MyLockerCard({
         </dd>
       </dl>
       <div className="grid gap-3 border-t bg-inset px-4 py-4 sm:px-6">
-        <UnlockButton lockerId={assignment.lockerId} size="lg" fullWidth />
+        <UnlockButton
+          lockerId={assignment.lockerId}
+          size="lg"
+          fullWidth
+          disabled={!canUnlock}
+        />
         <div className="grid grid-cols-2 gap-3">
           <ExtendDialog lockerLabel={assignment.lockerLabel} fullWidth />
           <ActionButton

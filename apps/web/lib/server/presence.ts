@@ -74,3 +74,35 @@ export function presenceCookieOptions() {
     maxAge: PRESENCE_TTL_SECONDS,
   };
 }
+
+/** Proof that the phone reported a position near the site, kept briefly. */
+export const GEO_COOKIE = "loker_geo";
+export const GEO_TTL_SECONDS = 5 * 60;
+
+export function createGeoToken(now: Date): string {
+  return createSignedToken({
+    purpose: "geo",
+    subject: "near",
+    secret: getEnv().QR_SECRET,
+    now,
+    ttlSeconds: GEO_TTL_SECONDS,
+  });
+}
+
+/** The expiry of a valid geo token, or null. */
+export function verifyGeoToken(
+  token: string | undefined,
+  now: Date,
+): string | null {
+  if (!token) return null;
+  const result = verifySignedToken(token, {
+    purpose: "geo",
+    secret: getEnv().QR_SECRET,
+    now,
+  });
+  return result.ok ? result.expiresAt : null;
+}
+
+export function geoCookieOptions() {
+  return { ...presenceCookieOptions(), maxAge: GEO_TTL_SECONDS };
+}

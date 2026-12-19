@@ -1,10 +1,11 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { PageHeader } from "@/components/app/page-header";
 import { getDb } from "@/lib/server/db";
 import { getEnv } from "@/lib/server/env";
 import { loadDashboard } from "@/lib/server/dashboard-data";
 import { loadMonitor } from "@/lib/server/monitor-data";
-import { PRESENCE_COOKIE } from "@/lib/server/presence";
+import { clientIp } from "@/lib/server/http";
+import { GEO_COOKIE, PRESENCE_COOKIE } from "@/lib/server/presence";
 import { requireReadyUser } from "@/lib/server/session";
 import { AvailableLockers } from "./_components/available-lockers";
 import { LiveUpdates } from "./_components/live-updates";
@@ -36,6 +37,10 @@ async function PersonalView({
     store.get(PRESENCE_COOKIE)?.value,
     getEnv().WIFI_NAME,
     now,
+    {
+      geoToken: store.get(GEO_COOKIE)?.value,
+      ip: clientIp(await headers()),
+    },
   );
   const available = data.snapshot.lockers.filter(
     (locker) => locker.status === "available",
@@ -50,10 +55,14 @@ async function PersonalView({
       />
       <div className="space-y-3">
         {params.qr === "expired" ? <QrExpiredNotice /> : null}
-        <PresenceBanner expiresAt={data.presence?.expiresAt ?? null} />
+        <PresenceBanner access={data.access} />
       </div>
       {data.assignment ? (
-        <MyLockerCard assignment={data.assignment} now={now} />
+        <MyLockerCard
+          assignment={data.assignment}
+          now={now}
+          canUnlock={data.access.ok}
+        />
       ) : (
         <section aria-labelledby="available-heading" className="space-y-4">
           <h2

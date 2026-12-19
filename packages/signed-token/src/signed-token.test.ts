@@ -78,6 +78,26 @@ describe("signed tokens", () => {
     expect(result).toEqual({ ok: false, reason: "wrong_purpose" });
   });
 
+  it("round-trips a geo token and keeps it apart from the others", () => {
+    const geo = createSignedToken({
+      purpose: "geo",
+      subject: "near",
+      secret: SECRET,
+      now: NOW,
+      ttlSeconds: 300,
+    });
+    expect(
+      verifySignedToken(geo, { purpose: "geo", secret: SECRET, now: NOW }).ok,
+    ).toBe(true);
+    expect(
+      verifySignedToken(geo, {
+        purpose: "presence",
+        secret: SECRET,
+        now: NOW,
+      }),
+    ).toEqual({ ok: false, reason: "wrong_purpose" });
+  });
+
   it.each(["", "abc", "a.b.c", "!!!.???", ".", "a."])(
     "rejects malformed token %j",
     (token) => {

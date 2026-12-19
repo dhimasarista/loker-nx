@@ -18,6 +18,8 @@ type UnlockButtonProps = {
   label?: string;
   /** Full width and 44 px tall, for the phone view. */
   fullWidth?: boolean;
+  /** Presence not proven yet: the banner above says what is missing. */
+  disabled?: boolean;
 };
 
 export function UnlockButton({
@@ -25,6 +27,7 @@ export function UnlockButton({
   size = "default",
   label = "Buka",
   fullWidth = false,
+  disabled = false,
 }: UnlockButtonProps) {
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
 
@@ -45,7 +48,7 @@ export function UnlockButton({
         type="button"
         size={size}
         onClick={unlock}
-        disabled={phase.kind === "working"}
+        disabled={disabled || phase.kind === "working"}
         className={cn(fullWidth && "h-11 w-full", fullWidth && STRONG_FOCUS)}
       >
         <LockOpen className="h-4 w-4" />

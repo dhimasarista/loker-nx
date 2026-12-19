@@ -45,6 +45,7 @@ const AUDIT_ACTION_LABEL: Readonly<Record<string, string>> = {
   plc_client_reject: "Tolak client PLC",
   plc_client_revoke: "Cabut izin client PLC",
   plc_settings_save: "Ubah koneksi PLC",
+  presence_settings_save: "Ubah bukti kehadiran",
 };
 
 export function auditActionLabel(action: string): string {

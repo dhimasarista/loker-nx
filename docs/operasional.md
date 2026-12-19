@@ -246,3 +246,12 @@ Di laptop pengembang: `pnpm install`, lalu `pnpm demo`. Satu proses jalan: web d
 ### Koneksi PLC
 
 Parameter koneksi (mode, alamat, port, unit ID, interval baca) diubah di halaman Sistem, kartu Koneksi PLC, dan disimpan di database. Menyimpan memulai ulang koneksi PLC di dalam service web; koneksi putus sebentar. Nilai yang tersimpan menimpa isian di `apps/web/.env`. Status koneksi PLC hanya tampil di halaman Sistem; dashboard, layar dinding, dan sisi pengguna tidak menampilkannya.
+
+### Bukti kehadiran (syarat tombol Buka)
+
+Halaman Sistem, kartu Bukti kehadiran. Tiga pemeriksaan, masing-masing bisa dinyalakan atau dimatikan; semua yang menyala harus terpenuhi. Kalau gagal, user tetap bisa memakai web, hanya tombol Buka yang ditolak.
+
+- **Pindai QR di kiosk** (default menyala): QR di layar kiosk dipindai dengan kamera HP, berlaku 10 menit.
+- **Satu jaringan dengan lokasi**: permintaan harus datang langsung dari subnet Wi-Fi lokasi (isi misalnya `192.168.1.0/24`). Lewat internet atau tunnel, alamatnya publik sehingga ditolak. Tidak bisa dipalsukan dari luar, tapi butuh `TRUST_PROXY` mati atau proxy yang mengisi `X-Forwarded-For` dengan benar.
+- **Dekat dengan lokasi (GPS)**: HP melaporkan posisinya, server membandingkan dengan titik lokasi dan radius (default 100 m, 10 sampai 5000 m). Butuh HTTPS dan izin lokasi di browser; pembacaan yang kurang tepat dari radius ditolak. Posisi dikirim oleh HP, jadi aplikasi lokasi palsu bisa mengelabuinya: anggap ini penghalang, bukan bukti.
+- Semua mati: siapa pun yang memegang loker bisa membukanya dari mana saja. Dicatat di audit setiap kali pengaturan disimpan.

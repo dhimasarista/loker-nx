@@ -6,6 +6,7 @@ import {
 import {
   RATE_LIMITS,
   getActiveAssignment,
+  getPresenceSettings,
   getCommand,
   hitRateLimit,
   requestUnlock,
@@ -15,19 +16,21 @@ import { getDb } from "./db";
 import {
   NO_STORE,
   apiError,
+  clientIp,
   failureResponse,
   isSameOrigin,
   rateLimitedResponse,
 } from "./http";
-import { PRESENCE_COOKIE, verifyPresence } from "./presence";
+import { GEO_COOKIE, PRESENCE_COOKIE } from "./presence";
+import { PRESENCE_MESSAGE, evaluatePresence } from "./presence-policy";
 import { MUST_CHANGE_MESSAGE, userFromCookies } from "./session";
 
 const UNAUTHORIZED_MESSAGE = "Silakan masuk dulu";
-export const NO_PRESENCE_MESSAGE = "Pindai QR di kiosk dulu";
+export const NO_PRESENCE_MESSAGE = PRESENCE_MESSAGE.qr;
 
 /**
  * Order: session (and no pending temporary password), same origin,
- * presence, rate limit, then core.
+ * presence (every check an admin switched on), rate limit, then core.
  */
 export function handleUnlock(request: NextRequest, rawId: string): Response {
   const user = userFromCookies(request.cookies);
@@ -38,10 +41,15 @@ export function handleUnlock(request: NextRequest, rawId: string): Response {
     return apiError("forbidden", "Asal permintaan tidak sah");
   }
   const now = new Date();
-  if (!verifyPresence(request.cookies.get(PRESENCE_COOKIE)?.value, now)) {
-    return apiError("forbidden", NO_PRESENCE_MESSAGE);
-  }
   const db = getDb();
+  const presence = evaluatePresence(getPresenceSettings(db), {
+    qrToken: request.cookies.get(PRESENCE_COOKIE)?.value,
+    geoToken: request.cookies.get(GEO_COOKIE)?.value,
+    ip: clientIp(request.headers),
+    now,
+  });
+  const missing = presence.missing[0];
+  if (missing) return apiError("forbidden", PRESENCE_MESSAGE[missing]);
   const limit = hitRateLimit(db, `unlock:${user.id}`, RATE_LIMITS.unlock, now);
   if (!limit.allowed) return rateLimitedResponse(limit.retryAfterMs);
   const lockerId = lockerIdSchema.safeParse(rawId);
