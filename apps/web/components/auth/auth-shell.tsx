@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
-import { cn } from "@/lib/utils";
 
 type AuthShellProps = {
   title: string;
@@ -9,18 +8,7 @@ type AuthShellProps = {
 };
 
 /**
- * The colours of the wall map, so a first-time user learns them here. Each
- * is a real state with its word; no locker names or numbers are invented.
- */
-const LEGEND = [
-  { text: "Tersedia", cell: "bg-ok-cell" },
-  { text: "Dipakai", cell: "bg-use-cell" },
-  { text: "Segera berakhir", cell: "bg-warn-cell" },
-  { text: "Pintu terbuka", cell: "bg-alert-cell" },
-] as const;
-
-/**
- * Split screen: the dark hero half carries the product and the map legend,
+ * Split screen: the dark hero half carries the product,
  * the form sits on the page background. On phones the hero is a short band.
  */
 export function AuthShell({ title, description, children }: AuthShellProps) {
@@ -45,24 +33,6 @@ export function AuthShell({ title, description, children }: AuthShellProps) {
             kosong selama yang kamu perlukan.
           </p>
         </div>
-        <figure className="hidden sm:block">
-          <figcaption className="text-sm text-hero-muted">
-            Warna di layar loker
-          </figcaption>
-          <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:max-w-md">
-            {LEGEND.map((item) => (
-              <li
-                key={item.text}
-                className={cn(
-                  "flex min-h-16 items-end rounded-xl px-3 py-2 text-sm font-semibold text-cell-ink",
-                  item.cell,
-                )}
-              >
-                {item.text}
-              </li>
-            ))}
-          </ul>
-        </figure>
       </aside>
       <main className="flex items-start justify-center px-4 py-8 sm:px-8 sm:py-12 lg:items-center">
         <div className="w-full max-w-md">

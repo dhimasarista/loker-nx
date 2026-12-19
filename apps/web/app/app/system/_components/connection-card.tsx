@@ -3,6 +3,7 @@ import { CircleCheck, CircleX } from "lucide-react";
 import { PanelHeader } from "@/components/app/panel";
 import { StatusChip } from "@/components/app/status-chip";
 import { formatDateTime } from "@/lib/labels";
+import { ConnectionForm, type ConnectionValues } from "./connection-form";
 
 function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
   return (
@@ -47,9 +48,11 @@ function LastError({ info }: { info: PlcLinkInfo }) {
 export function ConnectionCard({
   plc,
   info,
+  values,
 }: {
   plc: PlcStatus;
   info: PlcLinkInfo | null;
+  values: ConnectionValues;
 }) {
   return (
     <section
@@ -59,7 +62,7 @@ export function ConnectionCard({
       <PanelHeader
         titleId="system-connection"
         title="Koneksi PLC"
-        description="Yang dilaporkan koneksi PLC terakhir kali."
+        description="Pengaturan koneksi disimpan di database. Status di bawahnya dilaporkan koneksi PLC terakhir kali."
         actions={<StatusBadge ok={plc.online} label="PLC" />}
       />
       {info ? (
@@ -84,18 +87,12 @@ export function ConnectionCard({
         </dl>
       ) : (
         <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">
-          Koneksi PLC belum melapor. Cek log service <code>loker-web</code>:
-          pengaturan PLC yang salah ditulis di sana saat start.
+          Koneksi PLC belum melapor. Kalau baru menyimpan pengaturan, tunggu
+          beberapa detik; kalau tetap kosong, cek log service{" "}
+          <code>loker-web</code>.
         </p>
       )}
-      <p className="border-t bg-inset px-4 py-3 text-xs leading-relaxed text-muted-foreground sm:px-5">
-        Parameter koneksi (<code>DRIVER</code>, <code>MODBUS_TRANSPORT</code>,{" "}
-        <code>MODBUS_HOST</code>, <code>MODBUS_PORT</code>,{" "}
-        <code>MODBUS_SERIAL_PATH</code>, <code>MODBUS_BAUD</code>,{" "}
-        <code>MODBUS_UNIT_ID</code>, <code>MODBUS_SERVER_*</code>) diatur di{" "}
-        <code>apps/web/.env</code>. Setelah diubah, restart service web:{" "}
-        <code>Restart-Service loker-web</code>.
-      </p>
+      <ConnectionForm values={values} />
       {info?.driver === "modbus-server" ? (
         <p className="bg-inset px-4 pb-3 text-xs leading-relaxed text-muted-foreground sm:px-5">
           Server Modbus hanya menjawab client PLC yang sudah kamu setujui di

@@ -25,7 +25,7 @@ export function CreateLockerForm() {
       <PanelHeader
         level={3}
         title="Tambah loker"
-        description="Coil dan input pintu harus belum dipakai loker lain. Cek alamatnya dulu di halaman Sistem."
+        description="Coil dan input pintu harus belum dipakai loker lain. Lihat alamat yang sudah terpakai di peta register."
       />
       <div className="grid gap-4 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
         <div className="grid gap-2">

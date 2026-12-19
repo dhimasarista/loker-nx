@@ -23,3 +23,4 @@ export * from "./users-query.js";
 export * from "./audit-query.js";
 export * from "./lockers-query.js";
 export * from "./plc-clients.js";
+export * from "./plc-settings.js";

@@ -60,22 +60,20 @@ The pastel palette is justified only by this mapping. It is used identically on 
 
 Contrast, measured with the antislop contrast checker (`contrast-check.py`):
 
-| Pair                                                | Ratio                                                      | Need                   |
-| --------------------------------------------------- | ---------------------------------------------------------- | ---------------------- |
-| ok ink on fill, light / dark                        | 8.61 / 9.07                                                | 4.5                    |
-| use ink on fill, light / dark                       | 8.37 / 9.01                                                | 4.5                    |
-| warn ink on fill, light / dark                      | 8.38 / 9.33                                                | 4.5                    |
-| alert ink on fill, light / dark                     | 7.32 / 9.28                                                | 4.5                    |
-| ink on panel (status text without fill), light      | ok 10.37, use 10.42, warn 9.82, alert 9.38                 | 4.5                    |
-| ink on panel, dark                                  | ok 13.45, use 11.66, warn 12.96, alert 10.98               | 4.5                    |
-| cell-ink on cell                                    | ok 10.47, use 8.25, warn 11.96, alert 7.42                 | 4.5                    |
-| cell on hero (light theme `#151515`)                | ok 10.21, use 8.04, warn 11.65, alert 7.23                 | 3 (UI edge)            |
-| cell on hero (dark theme `#000`)                    | ok 11.74, use 9.25, alert 8.32                             | 3                      |
-| off cell text / off edge on hero                    | 13.03 / 3.36 (3.87 on black)                               | 4.5 / 3                |
-| solid on panel, light                               | use 5.36, ok 4.36, warn 3.63, alert 5.42                   | 3 (bars, lines, icons) |
-| solid on panel, dark                                | use 7.97, ok 10.12, warn 11.55, alert 7.17                 | 3                      |
-| PLC dot: cell on rail, light / dark theme           | ok 10.21 / 11.74, alert 7.23 / 8.32                        | 3                      |
-| PLC dot: solid on page (phone header), light / dark | ok 3.89 / 10.94 (`#6AD6A0`), alert 4.84 / 7.75 (`#F28098`) | 3                      |
+| Pair                                           | Ratio                                        | Need                   |
+| ---------------------------------------------- | -------------------------------------------- | ---------------------- |
+| ok ink on fill, light / dark                   | 8.61 / 9.07                                  | 4.5                    |
+| use ink on fill, light / dark                  | 8.37 / 9.01                                  | 4.5                    |
+| warn ink on fill, light / dark                 | 8.38 / 9.33                                  | 4.5                    |
+| alert ink on fill, light / dark                | 7.32 / 9.28                                  | 4.5                    |
+| ink on panel (status text without fill), light | ok 10.37, use 10.42, warn 9.82, alert 9.38   | 4.5                    |
+| ink on panel, dark                             | ok 13.45, use 11.66, warn 12.96, alert 10.98 | 4.5                    |
+| cell-ink on cell                               | ok 10.47, use 8.25, warn 11.96, alert 7.42   | 4.5                    |
+| cell on hero (light theme `#151515`)           | ok 10.21, use 8.04, warn 11.65, alert 7.23   | 3 (UI edge)            |
+| cell on hero (dark theme `#000`)               | ok 11.74, use 9.25, alert 8.32               | 3                      |
+| off cell text / off edge on hero               | 13.03 / 3.36 (3.87 on black)                 | 4.5 / 3                |
+| solid on panel, light                          | use 5.36, ok 4.36, warn 3.63, alert 5.42     | 3 (bars, lines, icons) |
+| solid on panel, dark                           | use 7.97, ok 10.12, warn 11.55, alert 7.17   | 3                      |
 
 Fills against the panel are low (about 1.2:1 light), so a fill never stands alone as a boundary: chips and figure cards also carry their state in words, and figure cards keep a stroke.
 
@@ -101,11 +99,11 @@ Wordmark only, chosen by the owner: "LOKER" in Bricolage Grotesque ExtraBold (`f
 - **Panel** (`components/app/panel.tsx`): `card` background, 1px stroke, header with title, optional description and actions, then body. Header and body are split by a stroke so the structure reads at a glance.
 - **StatusChip** (`components/app/status-chip.tsx`): pill with the state fill, the state ink and an optional icon. Tones `ok`, `use`, `warn`, `alert`, `off`, `neutral`. The text is always the state in words.
 - **Figure card** (monitor): caption, big Doto numeral, optional change chip, caption line, optional sparkline at the base. Fill from the state family it counts (Loker dipakai = use, Loker kosong = ok, Pintu terbuka = alert while any door is open). Pengguna terdaftar is not a state, so its card stays neutral, and Pintu terbuka goes neutral while every door is closed. A change chip is neutral too, because a rise in use is neither good nor bad.
-- **Locker cell** (identity motif): a rounded rectangle with a locker label in Bricolage and its state in words, coloured by state. It repeats on the monitor map, the phone list of free lockers, the login legend and the 404 page. A rounded rectangle was chosen over the reference's hexagons because a locker door is a rectangle.
+- **Locker cell** (identity motif): a rounded rectangle with a locker label in Bricolage and its state in words, coloured by state. It repeats on the monitor map, the phone list of free lockers, and the 404 page. A rounded rectangle was chosen over the reference's hexagons because a locker door is a rectangle.
 - **Segmented control**: a track in `inset` (or `hero-raised` on the hero) with the active segment filled. Used for the map colouring (Status or Pintu), the Kelola tabs and the login tabs.
 - **DataTable**: search, sort and pages logic unchanged. Toolbar on `inset`, header row on `inset`, status columns use StatusChip, rows become stacked blocks below `md` (with the rail beside it a tablet has a phone-sized content column).
 - **Rail** (`components/app-sidebar.tsx`): a narrow dark rail on `md` and up, icon over label, the active item is a filled light block. On phones the same items move to a bottom bar, because there are at most four destinations and they should stay one thumb tap away. The header carries the compact profile (initials, name, role) and Keluar.
-- **PLC dot** (`components/plc-status.tsx`): purpose: marks a real state, the PLC link, so it is a solid dot (no glow, no pulse), green (`ok`) while the PLC answers and red (`alert`) while it is offline or unknown (the live stream lost), directly above Tema for every role and beside the theme button in the phone header; it replaced the "PLC tidak menjawab" banners. Words always go with it: "PLC online", "PLC offline" or "PLC tidak diketahui" on the expanded rail, "PLC" under the dot plus the same words for screen readers on the collapsed rail and the phone header (`role="status"`, polite). It reads `plc.online` from the one SSE stream the app layout opens per tab.
+- **No PLC status outside Sistem**: the PLC link state is shown only on the admin Sistem page (Koneksi PLC panel). The rail, phone header, dashboard and wall screen never show it, so users and the wall display carry no PLC wording.
 
 ## Icons
 
@@ -124,7 +122,7 @@ MOTION 1, honouring `prefers-reduced-motion` (all motion is behind `motion-safe:
 
 | Screen                                      | Focal element                           | Notes                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Login, daftar, lupa password, password baru | The form                                | Split layout: dark hero half with the logo, one sentence on what the account is for and the colour legend of the locker map (the real colours of the wall screen), form half on the page background. On phones the hero becomes a short band above the form.                                                                                                                                                                   |
+| Login, daftar, lupa password, password baru | The form                                | Split layout: dark hero half with the logo, one sentence on what the account is for, form half on the page background. On phones the hero becomes a short band above the form.                                                                                                                                                                                                                                                 |
 | Monitor (admin dashboard)                   | Peta loker on the dark hero panel       | Figure row on top, map, then Perlu perhatian, Sistem, Aktivitas terakhir and the 24-hour chart.                                                                                                                                                                                                                                                                                                                                |
 | Wall (`?wall=1`)                            | Peta loker                              | Fills the viewport height: figures on top, map left taking all remaining height, a side column with Perlu perhatian (3 rows, one line each), Sistem (one row, also while the PLC is down, since no banner repeats it) and Aktivitas (3 lines). The 24-hour chart stays on the desk view: on the wall the same series is the line on the Loker dipakai card, and the height goes to the map. No names or emails anywhere on it. |
 | Phone view (user dashboard)                 | Own locker card, or the free lockers    | One column, 44px controls, time remaining in words above the exact end date.                                                                                                                                                                                                                                                                                                                                                   |

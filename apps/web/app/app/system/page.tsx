@@ -5,6 +5,7 @@ import { loadSystem } from "@/lib/server/system-data";
 import { LiveUpdates } from "../dashboard/_components/live-updates";
 import { PlcClientsCard } from "./_components/plc-clients-card";
 import { ConnectionCard } from "./_components/connection-card";
+import { CreateLockerForm } from "./_components/create-locker-form";
 import { IoTools } from "./_components/io-tools";
 import { MappingTable } from "./_components/mapping-table";
 import { MappingWarnings } from "./_components/mapping-warnings";
@@ -25,9 +26,13 @@ export default async function SystemPage() {
       <LiveUpdates />
       <PageHeader
         title="Sistem"
-        description="Koneksi PLC, peta register Modbus, dan alat uji untuk commissioning."
+        description="Koneksi PLC, loker beserta alamat Modbus-nya, dan alat uji untuk commissioning."
       />
-      <ConnectionCard plc={data.plc} info={data.info} />
+      <ConnectionCard
+        plc={data.plc}
+        info={data.info}
+        values={data.connection}
+      />
       {data.info?.driver === "modbus-server" || data.plcClients.length > 0 ? (
         <PlcClientsCard clients={data.plcClients} />
       ) : null}
@@ -38,13 +43,15 @@ export default async function SystemPage() {
               Peta register
             </h2>
             <p className="text-sm text-muted-foreground">
-              Alamat Modbus tiap loker. Ubah di sini kalau kabel dipindah.
+              Alamat Modbus tiap loker. Tambah loker baru atau ubah alamat kalau
+              kabel dipindah.
             </p>
           </div>
           <MappingWarnings warnings={data.warnings} />
           <div className="overflow-hidden rounded-xl border bg-card">
             <MappingTable lockers={data.lockers} />
           </div>
+          <CreateLockerForm />
         </section>
         <section aria-labelledby="system-io" className="min-w-0 space-y-3">
           <div>

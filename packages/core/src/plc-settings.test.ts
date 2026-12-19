@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { getPlcSettings, savePlcSettings } from "./plc-settings.js";
+import { freshDb } from "./test-helpers.js";
+
+const NOW = new Date("2026-12-19T10:00:00Z");
+
+describe("plc settings", () => {
+  it("starts empty", () => {
+    expect(getPlcSettings(freshDb(0))).toEqual({});
+  });
+
+  it("saves, overwrites and removes blank values", () => {
+    const db = freshDb(0);
+    savePlcSettings(
+      db,
+      { DRIVER: "modbus", MODBUS_HOST: "10.0.0.5" },
+      "a",
+      NOW,
+    );
+    expect(getPlcSettings(db)).toEqual({
+      DRIVER: "modbus",
+      MODBUS_HOST: "10.0.0.5",
+    });
+    savePlcSettings(db, { DRIVER: "simulated", MODBUS_HOST: "  " }, "a", NOW);
+    expect(getPlcSettings(db)).toEqual({ DRIVER: "simulated" });
+  });
+
+  it("writes an audit row", () => {
+    const db = freshDb(0);
+    savePlcSettings(db, { DRIVER: "simulated" }, "admin-1", NOW);
+    const audit = db.prepare("SELECT actor, action FROM audit_log").all() as {
+      actor: string;
+      action: string;
+    }[];
+    expect(audit).toEqual([{ actor: "admin-1", action: "plc_settings_save" }]);
+  });
+});

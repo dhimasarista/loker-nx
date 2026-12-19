@@ -5,7 +5,6 @@ import { KeyFigures } from "./key-figures";
 import { LockerBoard } from "./locker-board";
 import { MonitorShell } from "./monitor-shell";
 import { AttentionList, RecentActivity } from "./side-lists";
-import { SystemStatus } from "./system-status";
 import { UsageChart } from "./usage-chart";
 
 function NoLockers() {
@@ -16,10 +15,10 @@ function NoLockers() {
       </h2>
       <p className="mt-2 max-w-prose">
         Monitor ini menampilkan loker dari database. Tambahkan loker beserta
-        alamat coil dan input pintunya di halaman Kelola, lalu kembali ke sini.
+        alamat coil dan input pintunya di halaman Sistem, lalu kembali ke sini.
       </p>
       <Button asChild className="mt-5">
-        <Link href="/app/admin">Tambah loker di Kelola</Link>
+        <Link href="/app/system">Tambah loker di Sistem</Link>
       </Button>
     </div>
   );
@@ -37,7 +36,6 @@ function PageLayout({ data }: { data: MonitorData }) {
       <div className="grid items-start gap-4 lg:gap-5 @4xl:grid-cols-2 @6xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <AttentionList data={data} />
         <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
-          <SystemStatus system={data.system} />
           <UsageChart usage={data.usage} />
         </div>
         <RecentActivity
@@ -68,7 +66,6 @@ function WallLayout({ data }: { data: MonitorData }) {
       />
       <div className="flex min-h-0 flex-col gap-3">
         <AttentionList data={data} wall />
-        <SystemStatus system={data.system} compact />
         <RecentActivity items={data.activity} wall className="flex-1" />
       </div>
     </div>

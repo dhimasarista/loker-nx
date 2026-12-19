@@ -9,6 +9,10 @@ import {
   type PlcLinkInfo,
   type PlcStatus,
 } from "@loker/core";
+import {
+  connectionFormValues,
+  effectivePlcConfig,
+} from "./plc-settings-service";
 
 /** FC02 reads at most 2000 inputs; the PLC loop reads all doors in one request. */
 export const MAX_DOOR_INPUT_SPAN = 2000;
@@ -19,6 +23,8 @@ export type SystemData = {
   readonly lockers: readonly LockerView[];
   readonly warnings: readonly string[];
   readonly plcClients: readonly PlcClient[];
+  /** What the connection form starts with: saved settings over .env over defaults. */
+  readonly connection: Readonly<Record<string, string>>;
 };
 
 /** Checks the map for problems the database constraints cannot catch. */
@@ -28,7 +34,7 @@ export function mappingWarnings(
 ): string[] {
   const warnings: string[] = [];
   if (lockers.length === 0) {
-    warnings.push("Belum ada loker. Tambahkan dari Dashboard, tab Loker.");
+    warnings.push("Belum ada loker. Tambahkan loker di bawah.");
     return warnings;
   }
   const inputs = lockers.map((l) => l.plcAddress.doorInput);
@@ -46,6 +52,15 @@ export function mappingWarnings(
   return warnings;
 }
 
+function loadConnectionValues(db: Database): Record<string, string> {
+  try {
+    return connectionFormValues(effectivePlcConfig(db));
+  } catch {
+    // A broken .env: show an empty form so the admin can overwrite it.
+    return {};
+  }
+}
+
 export function loadSystem(db: Database, now: Date): SystemData {
   const lockers = listLockers(db, now);
   const info = getPlcLinkInfo(db);
@@ -55,5 +70,6 @@ export function loadSystem(db: Database, now: Date): SystemData {
     lockers,
     warnings: mappingWarnings(lockers, info),
     plcClients: listPlcClients(db),
+    connection: loadConnectionValues(db),
   };
 }

@@ -151,4 +151,11 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE plc_status ADD COLUMN owner TEXT;
   DELETE FROM alert_state WHERE key = 'gateway';
   `,
+  `
+  CREATE TABLE plc_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  `,
 ];

@@ -1,7 +1,7 @@
 import type { PlcRuntime } from "@loker/plc-runtime";
 import { dbReady } from "./db";
-import { getPlcConfig } from "./env";
 import { getMailer } from "./mail";
+import { effectivePlcConfig } from "./plc-settings-service";
 
 type Holder = {
   /** The one runtime of this process; null when it could not start. */
@@ -16,8 +16,8 @@ export const STOP_TIMEOUT_MS = 5000;
 
 async function start(): Promise<PlcRuntime | null> {
   try {
-    const config = getPlcConfig();
     const db = await dbReady();
+    const config = effectivePlcConfig(db);
     // Loaded here, not at the top: modbus-serial stays out of every route.
     const { startPlcRuntime } = await import("@loker/plc-runtime");
     return await startPlcRuntime({ db, config, mailer: getMailer() });
@@ -35,6 +35,12 @@ async function start(): Promise<PlcRuntime | null> {
 export function startPlcRuntimeOnce(): Promise<PlcRuntime | null> {
   holder.__lokerPlcRuntime ??= start();
   return holder.__lokerPlcRuntime;
+}
+
+/** Applies saved connection settings: stop, release the port, start again. */
+export async function restartPlcRuntime(): Promise<PlcRuntime | null> {
+  await stopPlcRuntime();
+  return startPlcRuntimeOnce();
 }
 
 /** Stops the runtime (releasing the Modbus port) and clears the slot. */

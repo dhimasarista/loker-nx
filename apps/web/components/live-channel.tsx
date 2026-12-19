@@ -10,9 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { plcOnlineOf, type LiveStatus } from "@/lib/plc-indicator";
-
-export type { LiveStatus } from "@/lib/plc-indicator";
+export type LiveStatus = "connecting" | "open" | "retrying" | "lost";
 
 /**
  * EventSource retries every 3 s on its own. A single failed attempt during a
@@ -28,31 +26,25 @@ export type LiveListener = {
 
 type LiveChannel = {
   readonly status: LiveStatus;
-  /** From the latest snapshot, or the server-rendered value before one. */
-  readonly plcOnline: boolean;
   readonly subscribe: (listener: LiveListener) => () => void;
 };
 
 const LiveChannelContext = createContext<LiveChannel | null>(null);
 
 /**
- * One /api/events stream per tab for every page under /app: the rail's PLC
- * dot and the pages that refresh on change share it, so a tab never holds a
- * second stream (each one polls SQLite and counts against the per-user cap).
- * `enabled` is false while the account must change its password, because the
- * stream refuses it; the dot then shows the server-rendered value.
+ * One /api/events stream per tab for every page under /app: the pages that
+ * refresh on change share it, so a tab never holds a second stream (each one
+ * polls SQLite and counts against the per-user cap). `enabled` is false
+ * while the account must change its password, because the stream refuses it.
  */
 export function LiveChannelProvider({
-  initialPlcOnline,
   enabled,
   children,
 }: {
-  initialPlcOnline: boolean;
   enabled: boolean;
   children: ReactNode;
 }) {
   const [status, setStatus] = useState<LiveStatus>("connecting");
-  const [plcOnline, setPlcOnline] = useState(initialPlcOnline);
   const listeners = useRef(new Set<LiveListener>());
 
   const subscribe = useCallback((listener: LiveListener) => {
@@ -68,9 +60,7 @@ export function LiveChannelProvider({
     let seenSnapshot = false;
     let lostTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const onSnapshot = (event: MessageEvent<string>) => {
-      const online = plcOnlineOf(event.data);
-      if (online !== null) setPlcOnline(online);
+    const onSnapshot = () => {
       const first = !seenSnapshot;
       seenSnapshot = true;
       for (const listener of listeners.current) listener.snapshot?.(first);
@@ -97,10 +87,7 @@ export function LiveChannelProvider({
     };
   }, [enabled]);
 
-  const value = useMemo(
-    () => ({ status, plcOnline, subscribe }),
-    [status, plcOnline, subscribe],
-  );
+  const value = useMemo(() => ({ status, subscribe }), [status, subscribe]);
   return (
     <LiveChannelContext.Provider value={value}>
       {children}

@@ -4,7 +4,6 @@ import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { ModeToggle } from "@/components/mode-toggle";
 import { Logo } from "@/components/logo";
-import { PlcStatus } from "@/components/plc-status";
 import { Button } from "@/components/ui/button";
 import { useWallMode } from "@/components/use-wall-mode";
 import { logoutAction } from "@/lib/actions/auth-actions";
@@ -13,7 +12,7 @@ import { ROLE_LABEL } from "@/lib/labels";
 
 /**
  * Utility bar: the compact profile and Keluar. On phones it also carries the
- * logo, the PLC status and the theme button, which live in the rail on
+ * logo and the theme button, which live in the rail on
  * wider screens.
  */
 export function DashboardHeader({ user }: { user: Identity }) {
@@ -31,7 +30,6 @@ export function DashboardHeader({ user }: { user: Identity }) {
 
       <div className="flex items-center gap-2 sm:gap-4">
         <div className="flex items-center gap-2 md:hidden">
-          <PlcStatus layout="header" />
           <ModeToggle />
         </div>
         <div className="flex items-center gap-2.5">

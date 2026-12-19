@@ -104,10 +104,10 @@ Isi `SMTP_*` dan `MAIL_FROM` di `apps\web\.env`, lalu `Restart-Service loker-web
 
 ### Mengelola loker dan pengguna
 
-Masuk sebagai admin, buka Dashboard, tab Loker atau Pengguna.
-- Tambah loker: isi ID, label, nomor coil, dan nomor input pintu sesuai peta register PLC. PLC loop memuat peta baru dalam 5 detik.
+Masuk sebagai admin. Loker baru ditambahkan di halaman Sistem; menetapkan, melepas, dan menonaktifkan loker serta mengelola pengguna ada di halaman Kelola.
+- Tambah loker (halaman Sistem, di bawah peta register): isi ID, label, nomor coil, dan nomor input pintu sesuai peta register PLC. PLC loop memuat peta baru dalam 5 detik.
 - Ganti loker rusak: Nonaktifkan (harus dilepas dulu bila sedang dipakai). Aktifkan lagi setelah diperbaiki.
-- Tetapkan loker ke pengguna atau lepas paksa: tombol di tabel loker.
+- Tetapkan loker ke pengguna atau lepas paksa: tombol di tabel loker (halaman Kelola).
 - Jadikan admin: tab Pengguna. Admin terakhir tidak bisa diturunkan.
 - Pengguna lupa password dan email tidak aktif: tab Pengguna, Reset password. Sistem menampilkan password sementara sekali saja; berikan ke pengguna. Pengguna dikeluarkan dari semua perangkat dan wajib membuat password baru saat masuk.
 - Nonaktifkan akun: tab Pengguna, Nonaktifkan. Pengguna tidak bisa masuk dan semua sesinya diputus; riwayat dan audit tetap ada. Harus lepas lokernya dulu bila sedang dipakai. Akunmu sendiri dan admin aktif terakhir tidak bisa dinonaktifkan.
@@ -242,3 +242,7 @@ Alamat di atas alamat protokol mulai dari 0. Bila UWP IDE menampilkan alamat gay
 ## Mode demo tanpa perangkat keras
 
 Di laptop pengembang: `pnpm install`, lalu `pnpm demo`. Satu proses jalan: web di `http://localhost:3000` dengan PLC runtime memakai simulator: pintu terbuka saat Buka ditekan dan tertutup sendiri setelah 5 detik. Admin demo `admin@loker.local` / `admin12345`. Jalankan kiosk dengan `pnpm nx run kiosk:run -- --dart-define=KIOSK_TOKEN=dev-only-kiosk-token-not-for-production-01` (token default development dari web).
+
+### Koneksi PLC
+
+Parameter koneksi (mode, alamat, port, unit ID, interval baca) diubah di halaman Sistem, kartu Koneksi PLC, dan disimpan di database. Menyimpan memulai ulang koneksi PLC di dalam service web; koneksi putus sebentar. Nilai yang tersimpan menimpa isian di `apps/web/.env`. Status koneksi PLC hanya tampil di halaman Sistem; dashboard, layar dinding, dan sisi pengguna tidak menampilkannya.

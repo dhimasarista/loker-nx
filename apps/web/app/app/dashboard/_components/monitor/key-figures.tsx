@@ -53,7 +53,7 @@ function doorsFigure(data: MonitorData): Figure {
       value: "–",
       valueLabel: "tidak diketahui",
       tone: "neutral",
-      caption: "Status pintu tidak terbaca selama PLC mati",
+      caption: "Status pintu belum terbaca",
     };
   }
   return {

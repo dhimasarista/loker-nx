@@ -20,7 +20,10 @@ function previousRelease(): string {
   dirs.push(dir);
   const file = join(dir, "loker.db");
   const db = new DatabaseSync(file);
-  const before = MIGRATIONS.length - 1;
+  // Everything before the gateway_status rename, which is what the previous release shipped.
+  const before = MIGRATIONS.findIndex((sql) =>
+    sql.includes("RENAME TO plc_status"),
+  );
   for (const sql of MIGRATIONS.slice(0, before)) db.exec(sql);
   db.exec(`PRAGMA user_version = ${before}`);
   db.prepare(

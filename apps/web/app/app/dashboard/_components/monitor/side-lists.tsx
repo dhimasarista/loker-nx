@@ -14,38 +14,9 @@ type AttentionItem = {
   readonly door?: boolean;
 };
 
-function systemItems(system: MonitorData["system"]): AttentionItem[] {
-  if (!system.plcKnown) {
-    return [
-      {
-        key: "plc",
-        tone: "alert",
-        title: "PLC",
-        detail:
-          "Status tidak terbaca, koneksi PLC di service web tidak berjalan. Pintu tidak bisa dibuka dari web.",
-        chip: "Tidak diketahui",
-      },
-    ];
-  }
-  if (!system.plcOnline) {
-    return [
-      {
-        key: "plc",
-        tone: "alert",
-        title: "PLC",
-        detail: `Tidak menjawab${
-          system.plcOfflineSince ? ` sejak ${system.plcOfflineSince}` : ""
-        }. Pintu tidak bisa dibuka.`,
-        chip: "Tidak menjawab",
-      },
-    ];
-  }
-  return [];
-}
-
-/** Action first: the system, then open doors, then rentals about to end. */
+/** Action first: open doors, then rentals about to end. */
 function attentionItems(data: MonitorData): AttentionItem[] {
-  // While the PLC is down the stored door states are stale.
+  // Stored door states are stale while the PLC link is down, so none show then.
   const doorsKnown = data.attention !== "system";
   const doors = data.tiles
     .filter((t) => doorsKnown && t.door === "open")
@@ -67,7 +38,7 @@ function attentionItems(data: MonitorData): AttentionItem[] {
     detail: "Masa pakai habis dalam 24 jam",
     chip: e.remaining,
   }));
-  return [...systemItems(data.system), ...doors, ...ending];
+  return [...doors, ...ending];
 }
 
 /** Rows shown before the rest are summarised, so the wall never scrolls. */
@@ -93,9 +64,7 @@ export function AttentionList({
         className={wall ? "py-2" : undefined}
         title="Perlu perhatian"
         description={
-          items.length > 0 && !wall
-            ? "Gangguan dulu, lalu pintu, lalu masa pakai."
-            : undefined
+          items.length > 0 && !wall ? "Pintu dulu, lalu masa pakai." : undefined
         }
       />
       {items.length === 0 ? (
@@ -109,8 +78,8 @@ export function AttentionList({
               Tidak ada yang perlu ditindak
             </span>
             <span className="block text-sm text-muted-foreground">
-              PLC online, tidak ada pintu terbuka, dan tidak ada masa pakai yang
-              habis dalam 24 jam.
+              Tidak ada pintu terbuka dan tidak ada masa pakai yang habis dalam
+              24 jam.
             </span>
           </span>
         </p>
