@@ -54,8 +54,8 @@ export async function register(
   user: { name: string; email: string; password: string },
 ): Promise<void> {
   await page.goto("/login");
-  await page.getByRole("tab", { name: "Daftar" }).click();
-  const panel = page.getByRole("tabpanel", { name: "Daftar" });
+  await page.getByRole("button", { name: "Daftar" }).click();
+  const panel = page.locator("form");
   await panel.getByLabel("Nama").fill(user.name);
   await panel.getByLabel("Email").fill(user.email);
   await panel.getByLabel("Password").fill(user.password);
@@ -69,7 +69,7 @@ export async function login(
   password: string,
 ): Promise<void> {
   await page.goto("/login");
-  const panel = page.getByRole("tabpanel", { name: "Masuk" });
+  const panel = page.locator("form");
   await panel.getByLabel("Email").fill(email);
   await panel.getByLabel("Password").fill(password);
   await panel.getByRole("button", { name: "Masuk" }).click();

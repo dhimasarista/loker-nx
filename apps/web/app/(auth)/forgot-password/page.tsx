@@ -11,8 +11,11 @@ export default function ForgotPasswordPage() {
       description="Masukkan email akunmu. Kami kirim tautan untuk membuat password baru."
     >
       <ForgotPasswordForm />
-      <p className="mt-4 text-center text-sm text-muted-foreground">
-        <Link href="/login" className="underline-offset-4 hover:underline">
+      <p className="mt-2 text-center text-sm text-hero-muted">
+        <Link
+          href="/login"
+          className="inline-flex min-h-11 items-center underline-offset-4 hover:text-hero-foreground hover:underline"
+        >
           Kembali ke halaman masuk
         </Link>
       </p>

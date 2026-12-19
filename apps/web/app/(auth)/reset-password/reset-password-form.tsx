@@ -1,11 +1,10 @@
 "use client";
 
 import { MIN_PASSWORD_LENGTH } from "@loker/contracts";
+import { Lock } from "lucide-react";
 import Link from "next/link";
 import { useActionState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { AuthButton, AuthField } from "@/components/auth/auth-field";
 import {
   resetPasswordAction,
   type ResetFormState,
@@ -22,44 +21,42 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   if (state.ok) {
     return (
-      <div className="grid gap-4">
+      <div className="grid gap-3">
         <ResetMessage state={state} />
-        <Button asChild className="h-11 w-full">
+        <AuthButton asChild>
           <Link href="/login">Masuk</Link>
-        </Button>
+        </AuthButton>
       </div>
     );
   }
 
   return (
-    <form action={formAction} className="grid gap-4">
+    <form action={formAction} className="grid gap-3">
       <input type="hidden" name="token" value={token} />
-      <div className="grid gap-2">
-        <Label htmlFor="reset-password">Password baru</Label>
-        <Input
-          id="reset-password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          minLength={MIN_PASSWORD_LENGTH}
-          required
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="reset-confirm">Ulangi password</Label>
-        <Input
-          id="reset-confirm"
-          name="confirm"
-          type="password"
-          autoComplete="new-password"
-          minLength={MIN_PASSWORD_LENGTH}
-          required
-        />
-      </div>
+      <AuthField
+        id="reset-password"
+        name="password"
+        type="password"
+        label="Password baru"
+        icon={Lock}
+        autoComplete="new-password"
+        minLength={MIN_PASSWORD_LENGTH}
+        required
+      />
+      <AuthField
+        id="reset-confirm"
+        name="confirm"
+        type="password"
+        label="Ulangi password"
+        icon={Lock}
+        autoComplete="new-password"
+        minLength={MIN_PASSWORD_LENGTH}
+        required
+      />
       <ResetMessage state={state} />
-      <Button type="submit" className="h-11 w-full" disabled={pending}>
+      <AuthButton type="submit" disabled={pending}>
         {pending ? "Menyimpan..." : "Simpan password"}
-      </Button>
+      </AuthButton>
     </form>
   );
 }

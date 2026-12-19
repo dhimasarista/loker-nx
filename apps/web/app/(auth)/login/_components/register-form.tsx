@@ -1,10 +1,9 @@
 "use client";
 
 import { MIN_PASSWORD_LENGTH } from "@loker/contracts";
+import { Lock, Mail, User } from "lucide-react";
 import { useActionState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { AuthButton, AuthField } from "@/components/auth/auth-field";
 import { registerAction, type AuthFormState } from "@/lib/actions/auth-actions";
 import { EMPTY_AUTH_STATE, FieldError, FormMessage } from "./field-error";
 
@@ -16,14 +15,15 @@ export function RegisterForm({ next }: { next: string }) {
   const errors = state.fieldErrors;
 
   return (
-    <form action={formAction} className="grid gap-4" noValidate>
+    <form action={formAction} className="grid gap-3" noValidate>
       <input type="hidden" name="next" value={next} />
-      <div className="grid gap-2">
-        <Label htmlFor="register-name">Nama</Label>
-        <Input
+      <div className="grid gap-1.5">
+        <AuthField
           id="register-name"
           name="name"
           type="text"
+          label="Nama"
+          icon={User}
           autoComplete="name"
           defaultValue={state.name}
           aria-invalid={errors.name ? true : undefined}
@@ -32,13 +32,13 @@ export function RegisterForm({ next }: { next: string }) {
         />
         <FieldError id="register-name-error" message={errors.name} />
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor="register-email">Email</Label>
-        <Input
+      <div className="grid gap-1.5">
+        <AuthField
           id="register-email"
           name="email"
           type="email"
-          placeholder="nama@contoh.com"
+          label="Email"
+          icon={Mail}
           autoComplete="email"
           defaultValue={state.email}
           aria-invalid={errors.email ? true : undefined}
@@ -47,12 +47,13 @@ export function RegisterForm({ next }: { next: string }) {
         />
         <FieldError id="register-email-error" message={errors.email} />
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor="register-password">Password</Label>
-        <Input
+      <div className="grid gap-1.5">
+        <AuthField
           id="register-password"
           name="password"
           type="password"
+          label="Password"
+          icon={Lock}
           autoComplete="new-password"
           minLength={MIN_PASSWORD_LENGTH}
           aria-invalid={errors.password ? true : undefined}
@@ -64,9 +65,9 @@ export function RegisterForm({ next }: { next: string }) {
         <FieldError id="register-password-error" message={errors.password} />
       </div>
       <FormMessage message={state.message} />
-      <Button type="submit" className="mt-2 h-11 w-full" disabled={pending}>
+      <AuthButton type="submit" disabled={pending} className="mt-1">
         {pending ? "Memproses..." : "Daftar"}
-      </Button>
+      </AuthButton>
     </form>
   );
 }

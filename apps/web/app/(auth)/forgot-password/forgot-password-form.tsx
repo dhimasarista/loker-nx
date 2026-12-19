@@ -1,9 +1,8 @@
 "use client";
 
+import { Mail } from "lucide-react";
 import { useActionState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { AuthButton, AuthField } from "@/components/auth/auth-field";
 import {
   forgotPasswordAction,
   type ResetFormState,
@@ -19,22 +18,20 @@ export function ForgotPasswordForm() {
   );
 
   return (
-    <form action={formAction} className="grid gap-4">
-      <div className="grid gap-2">
-        <Label htmlFor="forgot-email">Email</Label>
-        <Input
-          id="forgot-email"
-          name="email"
-          type="email"
-          placeholder="nama@contoh.com"
-          autoComplete="email"
-          required
-        />
-      </div>
+    <form action={formAction} className="grid gap-3">
+      <AuthField
+        id="forgot-email"
+        name="email"
+        type="email"
+        label="Email"
+        icon={Mail}
+        autoComplete="email"
+        required
+      />
       <ResetMessage state={state} />
-      <Button type="submit" className="h-11 w-full" disabled={pending}>
+      <AuthButton type="submit" disabled={pending}>
         {pending ? "Mengirim..." : "Kirim tautan"}
-      </Button>
+      </AuthButton>
     </form>
   );
 }

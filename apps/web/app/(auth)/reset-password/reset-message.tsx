@@ -8,7 +8,7 @@ export function ResetMessage({ state }: { state: ResetFormState }) {
       role={state.ok ? "status" : "alert"}
       className={cn(
         "text-sm",
-        state.ok ? "text-muted-foreground" : "font-medium text-destructive",
+        state.ok ? "text-hero-muted" : "font-medium text-alert-cell",
       )}
     >
       {state.message}

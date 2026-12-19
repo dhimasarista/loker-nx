@@ -44,6 +44,7 @@
   --color-hero-muted: var(--hero-muted);
   --color-hero-border: var(--hero-border);
   --color-hero-raised: var(--hero-raised);
+  --color-hero-edge: var(--hero-edge);
 
   /* Semantic status set. fill = chip and card background, ink = text on the
      fill and on panels, solid = bars, lines and icons, cell = map cell on
@@ -56,6 +57,8 @@
   --color-use-ink: var(--use-ink);
   --color-use-solid: var(--use-solid);
   --color-use-cell: var(--use-cell);
+  --color-use-action: var(--use-action);
+  --color-use-action-foreground: var(--use-action-foreground);
   --color-warn: var(--warn);
   --color-warn-ink: var(--warn-ink);
   --color-warn-solid: var(--warn-solid);
@@ -109,6 +112,8 @@
   --hero-muted: #a8a8a3;
   --hero-border: #2e2e2e;
   --hero-raised: #1f1f1f;
+  /* Edge of an input on the hero: 3:1 against the raised card. */
+  --hero-edge: #75756f;
 
   --ok: #d3f1e1;
   --ok-ink: #0a4a2a;
@@ -116,6 +121,9 @@
   --use: #dce7fc;
   --use-ink: #123c86;
   --use-solid: #2f64d6;
+  /* Solid button on the dark auth card: the same in both themes, white text. */
+  --use-action: #2f64d6;
+  --use-action-foreground: #ffffff;
   --warn: #faedbf;
   --warn-ink: #574000;
   --warn-solid: #b07d00;

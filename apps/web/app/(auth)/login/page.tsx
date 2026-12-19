@@ -1,11 +1,7 @@
 import { redirect } from "next/navigation";
-import { AuthShell } from "@/components/auth/auth-shell";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { safeNextPath } from "@/lib/server/safe-next";
 import { getCurrentUser } from "@/lib/server/session";
-import { LoginForm } from "./_components/login-form";
-import { RegisterForm } from "./_components/register-form";
+import { LoginPanel } from "./_components/login-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -26,30 +22,5 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     redirect(qrExpired ? "/app/dashboard?qr=expired" : next);
   }
 
-  return (
-    <AuthShell
-      title="Masuk atau daftar"
-      description="Akun dipakai untuk memilih dan membuka loker."
-    >
-      {qrExpired ? (
-        <Alert variant="destructive" className="mb-4">
-          <AlertDescription>
-            QR sudah kedaluwarsa. Pindai ulang QR di kiosk.
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      <Tabs defaultValue="login" className="gap-4">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="login">Masuk</TabsTrigger>
-          <TabsTrigger value="register">Daftar</TabsTrigger>
-        </TabsList>
-        <TabsContent value="login">
-          <LoginForm next={next} />
-        </TabsContent>
-        <TabsContent value="register">
-          <RegisterForm next={next} />
-        </TabsContent>
-      </Tabs>
-    </AuthShell>
-  );
+  return <LoginPanel next={next} qrExpired={qrExpired} />;
 }
