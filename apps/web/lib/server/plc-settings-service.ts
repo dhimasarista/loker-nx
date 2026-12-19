@@ -51,7 +51,7 @@ export function adminSavePlcSettings(
   now: Date,
 ): ActionState {
   if (admin.role !== "admin") {
-    return errorState("Hanya admin yang boleh melakukan ini");
+    return errorState("Admins only");
   }
   try {
     getPlcConfig(withSettings(values));
@@ -62,5 +62,5 @@ export function adminSavePlcSettings(
     throw error;
   }
   savePlcSettings(db, values, admin.id, now);
-  return okState("Pengaturan disimpan");
+  return okState("Settings saved");
 }

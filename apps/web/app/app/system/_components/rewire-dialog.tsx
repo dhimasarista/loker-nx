@@ -47,16 +47,16 @@ export function RewireDialog({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
           <Button type="button" variant="outline" size="sm">
-            Ubah alamat
+            Change address
           </Button>
         </DialogTrigger>
         <DialogContent>
           <form action={formAction} className="grid gap-4">
             <DialogHeader>
-              <DialogTitle>Alamat PLC {lockerLabel}</DialogTitle>
+              <DialogTitle>PLC address of {lockerLabel}</DialogTitle>
               <DialogDescription>
-                Untuk menukar alamat dua loker, pindahkan salah satunya ke
-                alamat kosong dulu.
+                To swap the addresses of two lockers, move one of them to a free
+                address first.
               </DialogDescription>
             </DialogHeader>
             <input type="hidden" name="lockerId" value={lockerId} />
@@ -74,7 +74,7 @@ export function RewireDialog({
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor={`rewire-input-${lockerId}`}>Input pintu</Label>
+                <Label htmlFor={`rewire-input-${lockerId}`}>Door input</Label>
                 <Input
                   id={`rewire-input-${lockerId}`}
                   name="doorInput"
@@ -89,7 +89,7 @@ export function RewireDialog({
             <ActionMessage state={state} />
             <DialogFooter>
               <Button type="submit" disabled={pending}>
-                {pending ? "Menyimpan..." : "Simpan"}
+                {pending ? "Saving..." : "Save"}
               </Button>
             </DialogFooter>
           </form>

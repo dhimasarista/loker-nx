@@ -135,16 +135,16 @@ function ReadInputsPanel({
     <div className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
       <div>
         <h3 className="font-display text-lg font-semibold">
-          Baca input pintu (FC02)
+          Read door inputs (FC02)
         </h3>
         <p className="text-sm text-muted-foreground">
-          Nyalakan Pantau, lalu buka pintu satu per satu dengan tangan. Alamat
-          yang berubah jadi ON adalah input pintu itu.
+          Turn on Watch, then open the doors one by one by hand. The address
+          that turns ON is the input of that door.
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-4">
         <div className="grid gap-2">
-          <Label htmlFor="io-read-start">Alamat awal</Label>
+          <Label htmlFor="io-read-start">Start address</Label>
           <Input
             id="io-read-start"
             className="w-32"
@@ -169,7 +169,7 @@ function ReadInputsPanel({
           onClick={() => void read()}
           disabled={disabled || !valid || busy || watching}
         >
-          {busy && !watching ? "Membaca..." : "Baca sekali"}
+          {busy && !watching ? "Reading..." : "Read once"}
         </Button>
         <div className="flex items-center gap-2 pb-2">
           <Switch
@@ -178,12 +178,12 @@ function ReadInputsPanel({
             onCheckedChange={setWatching}
             disabled={disabled || !valid}
           />
-          <Label htmlFor="io-watch">Pantau tiap detik</Label>
+          <Label htmlFor="io-watch">Watch every second</Label>
         </div>
       </div>
       {!valid ? (
         <p className="text-xs text-destructive">
-          Alamat 0 sampai {MAX_REGISTER}, jumlah 1 sampai {MAX_READ}.
+          Address 0 to {MAX_REGISTER}, count 1 to {MAX_READ}.
         </p>
       ) : null}
       {error ? (
@@ -195,8 +195,8 @@ function ReadInputsPanel({
         <div className="space-y-2">
           <InputGrid reading={reading} lockerAt={lockerAt} />
           <p className="text-xs text-muted-foreground">
-            Dibaca {reading.at.toLocaleTimeString("id-ID")}. Baris bawah tiap
-            kotak adalah loker yang dipetakan ke alamat itu.
+            Read at {reading.at.toLocaleTimeString("id-ID")}. The line under
+            each cell is the locker mapped to that address.
           </p>
         </div>
       ) : null}
@@ -238,13 +238,13 @@ function PulseCoilPanel({
           Pulse coil (FC05)
         </h3>
         <p className="text-sm text-muted-foreground">
-          Menulis ON ke satu coil, sama seperti tombol Buka. Program PLC yang
-          mengatur lama solenoid aktif dan mengembalikan coil ke OFF.
+          Writes ON to one coil, like the Open button. The PLC program sets how
+          long the solenoid stays active and returns the coil to OFF.
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-4">
         <div className="grid gap-2">
-          <Label htmlFor="io-coil">Alamat coil</Label>
+          <Label htmlFor="io-coil">Coil address</Label>
           <Input
             id="io-coil"
             className="w-32"
@@ -259,7 +259,7 @@ function PulseCoilPanel({
               type="button"
               disabled={disabled || address === null || busy}
             >
-              {busy ? "Mengirim..." : "Pulse"}
+              {busy ? "Sending..." : "Pulse"}
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
@@ -267,15 +267,15 @@ function PulseCoilPanel({
               <AlertDialogTitle>Pulse coil {address}?</AlertDialogTitle>
               <AlertDialogDescription>
                 {locker
-                  ? `Coil ini dipetakan ke loker ${locker.id}. Pintunya akan terbuka.`
-                  : "Coil ini belum dipetakan ke loker. Kalau terhubung ke solenoid, pintu yang terpasang akan terbuka."}{" "}
-                Tindakan ini dicatat di audit log.
+                  ? `This coil is mapped to locker ${locker.id}. Its door will open.`
+                  : "This coil is not mapped to a locker. If it is wired to a solenoid, the attached door will open."}{" "}
+                This action is recorded in the audit log.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Batal</AlertDialogCancel>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction onClick={() => void pulse()}>
-                Kirim ON
+                Send ON
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -307,7 +307,7 @@ export function IoTools({
     <div className="space-y-4">
       {!loopRunning ? (
         <p className="rounded-xl border border-alert-ink/25 bg-alert px-4 py-3 text-sm text-alert-ink">
-          Koneksi PLC tidak berjalan. Cek log service web, lalu restart.
+          The PLC link is not running. Check the web service log, then restart.
         </p>
       ) : null}
       <ReadInputsPanel mapped={mapped} disabled={!loopRunning} />

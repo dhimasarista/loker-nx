@@ -41,11 +41,11 @@ export function formatDateTime(iso: string | null): string {
 /** Audit actions with a friendlier name; others show the raw action. */
 const AUDIT_ACTION_LABEL: Readonly<Record<string, string>> = {
   extend: "Perpanjang",
-  plc_client_approve: "Setujui client PLC",
-  plc_client_reject: "Tolak client PLC",
-  plc_client_revoke: "Cabut izin client PLC",
-  plc_settings_save: "Ubah koneksi PLC",
-  presence_settings_save: "Ubah bukti kehadiran",
+  plc_client_approve: "Approve PLC client",
+  plc_client_reject: "Reject PLC client",
+  plc_client_revoke: "Revoke PLC client",
+  plc_settings_save: "Change PLC connection",
+  presence_settings_save: "Change presence check",
 };
 
 export function auditActionLabel(action: string): string {

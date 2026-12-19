@@ -49,7 +49,10 @@ async function poll(id: string): Promise<IoResult> {
     });
     const body = await readJson(response);
     if (!response.ok) {
-      return { ok: false, message: messageOf(body, "Status tidak terbaca") };
+      return {
+        ok: false,
+        message: messageOf(body, "Status could not be read"),
+      };
     }
     const view = viewSchema.safeParse(body);
     if (!view.success) return { ok: false, message: "Status tidak terbaca" };
@@ -63,10 +66,10 @@ async function poll(id: string): Promise<IoResult> {
       };
     }
     if (view.data.status === "expired") {
-      return { ok: false, message: "Koneksi PLC tidak mengambil permintaan" };
+      return { ok: false, message: "The PLC link did not pick up the request" };
     }
   }
-  return { ok: false, message: "Koneksi PLC tidak merespons" };
+  return { ok: false, message: "The PLC link did not respond" };
 }
 
 /** Queue a raw request, then poll until the PLC loop answers. */
@@ -83,7 +86,7 @@ export async function runIo(input: IoInput): Promise<IoResult> {
     }
     const accepted = acceptedSchema.safeParse(body);
     if (!accepted.success) {
-      return { ok: false, message: "Jawaban server tidak dikenali" };
+      return { ok: false, message: "Unrecognised response from the server" };
     }
     return await poll(accepted.data.id);
   } catch {

@@ -106,7 +106,7 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
       <div className="grid gap-4 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
         <Field
           name="DRIVER"
-          label="Mode koneksi"
+          label="Connection mode"
           hint={DRIVER_HINTS[driver]}
           shown
           className="sm:col-span-2"
@@ -120,20 +120,22 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
             }}
             className={SELECT}
           >
-            <option value="simulated">Simulator (tanpa PLC)</option>
+            <option value="simulated">Simulator (no PLC)</option>
             <option value="modbus-server">
-              Modbus server (PLC sebagai client)
+              Modbus server (PLC connects as client)
             </option>
-            <option value="modbus">Modbus client (PLC sebagai server)</option>
+            <option value="modbus">
+              Modbus client (we connect to the PLC)
+            </option>
           </select>
         </Field>
         <Field
           name="MODBUS_TRANSPORT"
-          label="Jalur"
+          label="Transport"
           hint={
             transport === "tcp"
-              ? "Lewat jaringan. Port serial tidak dipakai."
-              : "Lewat kabel serial (RS-485 atau RS-232)."
+              ? "Over the network. The serial port is not used."
+              : "Over a serial cable (RS-485 or RS-232)."
           }
           shown={shown.has("MODBUS_TRANSPORT")}
         >
@@ -152,35 +154,35 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
         </Field>
         <Text
           name="MODBUS_SERVER_HOST"
-          label="Alamat dengar"
+          label="Listen address"
           values={values}
           shown={shown}
-          hint="0.0.0.0 menerima dari semua kartu jaringan."
+          hint="0.0.0.0 accepts connections on every network interface."
         />
         <Text
           name="MODBUS_SERVER_PORT"
-          label="Port dengar"
+          label="Listen port"
           type="number"
           values={values}
           shown={shown}
         />
         <Text
           name="MODBUS_HOST"
-          label="Alamat PLC"
+          label="PLC address"
           values={values}
           shown={shown}
           placeholder="192.168.1.10"
         />
         <Text
           name="MODBUS_PORT"
-          label="Port PLC"
+          label="PLC port"
           type="number"
           values={values}
           shown={shown}
         />
         <Text
           name="MODBUS_SERIAL_PATH"
-          label="Port serial"
+          label="Serial port"
           values={values}
           shown={shown}
           placeholder="COM3"
@@ -201,7 +203,7 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
         />
         <Text
           name="POLL_MS"
-          label="Interval baca (ms)"
+          label="Poll interval (ms)"
           type="number"
           values={values}
           shown={shown}
@@ -209,11 +211,11 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t bg-inset px-4 py-3 sm:px-5">
         <Button type="submit" disabled={pending}>
-          {pending ? "Menyimpan..." : "Simpan dan mulai ulang"}
+          {pending ? "Saving..." : "Save and restart"}
         </Button>
         <ActionMessage state={state} />
         <p className="text-xs text-muted-foreground">
-          Koneksi PLC putus sebentar saat dimulai ulang.
+          The PLC link drops briefly while it restarts.
         </p>
       </div>
     </form>

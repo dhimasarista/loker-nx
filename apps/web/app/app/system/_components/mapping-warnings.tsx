@@ -6,7 +6,7 @@ export function MappingWarnings({ warnings }: { warnings: readonly string[] }) {
   return (
     <Alert variant="warn">
       <TriangleAlert />
-      <AlertTitle>Perlu dicek</AlertTitle>
+      <AlertTitle>Needs attention</AlertTitle>
       <AlertDescription>
         <ul className="list-disc space-y-1 pl-4">
           {warnings.map((warning) => (

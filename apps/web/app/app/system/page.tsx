@@ -30,7 +30,7 @@ export default async function SystemPage() {
       <LiveUpdates />
       <PageHeader
         title="Sistem"
-        description="Koneksi PLC, loker beserta alamat Modbus-nya, dan alat uji untuk commissioning."
+        description="PLC connection, lockers with their Modbus addresses, and commissioning tools."
       />
       <ConnectionCard
         plc={data.plc}
@@ -48,11 +48,11 @@ export default async function SystemPage() {
         <section aria-labelledby="system-map" className="min-w-0 space-y-3">
           <div>
             <h2 id="system-map" className="font-display text-xl font-semibold">
-              Peta register
+              Register map
             </h2>
             <p className="text-sm text-muted-foreground">
-              Alamat Modbus tiap loker. Tambah loker baru atau ubah alamat kalau
-              kabel dipindah.
+              Modbus address of each locker. Add a locker, or change an address
+              after rewiring.
             </p>
           </div>
           <MappingWarnings warnings={data.warnings} />
@@ -64,10 +64,11 @@ export default async function SystemPage() {
         <section aria-labelledby="system-io" className="min-w-0 space-y-3">
           <div>
             <h2 id="system-io" className="font-display text-xl font-semibold">
-              Alat uji I/O
+              I/O test tools
             </h2>
             <p className="text-sm text-muted-foreground">
-              Untuk commissioning: baca input pintu dan kirim pulse ke coil.
+              For commissioning: read the door inputs and send a pulse to a
+              coil.
             </p>
           </div>
           <IoTools mapped={mapped} loopRunning={data.plc.loopRunning} />

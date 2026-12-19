@@ -24,8 +24,8 @@ export function CreateLockerForm() {
     >
       <PanelHeader
         level={3}
-        title="Tambah loker"
-        description="Coil dan input pintu harus belum dipakai loker lain. Lihat alamat yang sudah terpakai di peta register."
+        title="Add locker"
+        description="The coil and door input must not be used by another locker. Check the register map for addresses already taken."
       />
       <div className="grid gap-4 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
         <div className="grid gap-2">
@@ -61,7 +61,7 @@ export function CreateLockerForm() {
           />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="new-locker-input">Input pintu</Label>
+          <Label htmlFor="new-locker-input">Door input</Label>
           <Input
             id="new-locker-input"
             name="doorInput"
@@ -74,7 +74,7 @@ export function CreateLockerForm() {
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t bg-inset px-4 py-3 sm:px-5">
         <Button type="submit" disabled={pending}>
-          {pending ? "Menyimpan..." : "Tambah"}
+          {pending ? "Saving..." : "Add"}
         </Button>
         <ActionMessage state={state} />
       </div>

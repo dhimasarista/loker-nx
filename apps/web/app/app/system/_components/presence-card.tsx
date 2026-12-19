@@ -75,21 +75,21 @@ export function PresenceCard({
 
   const useMyLocation = () => {
     if (!("geolocation" in navigator)) {
-      setLocating("Browser ini tidak punya GPS.");
+      setLocating("This browser has no GPS.");
       return;
     }
-    setLocating("Membaca lokasi...");
+    setLocating("Reading location...");
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setLat(coords.latitude.toFixed(6));
         setLon(coords.longitude.toFixed(6));
         setLocating(
-          `Terisi dari lokasimu sekarang (±${Math.round(coords.accuracy)} m).`,
+          `Filled from your current location (±${Math.round(coords.accuracy)} m).`,
         );
       },
       () =>
         setLocating(
-          "Lokasi tidak terbaca. Izinkan lokasi di browser, dan buka halaman ini lewat HTTPS.",
+          "Location could not be read. Allow location in the browser, and open this page over HTTPS.",
         ),
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
     );
@@ -102,15 +102,15 @@ export function PresenceCard({
     >
       <PanelHeader
         titleId="system-presence"
-        title="Bukti kehadiran"
-        description="Syarat sebelum tombol Buka bekerja. Semua yang dinyalakan harus terpenuhi; kalau tidak, user tetap bisa memakai web tapi tidak bisa membuka loker."
+        title="Presence check"
+        description="What must be true before the Open button works. Every enabled check has to pass; if one fails, the user can still use the web but cannot open a locker."
       />
       <form action={formAction}>
         <div className="grid gap-5 px-4 py-4 sm:px-5">
           <Toggle
             name="qr"
-            label="Pindai QR di kiosk"
-            hint="User memindai QR di layar kiosk; berlaku 10 menit."
+            label="Scan the kiosk QR"
+            hint="The user scans the QR on the kiosk screen; valid for 10 minutes."
             checked={qr}
             onChange={setQr}
           />
@@ -118,13 +118,13 @@ export function PresenceCard({
           <div className="grid gap-3">
             <Toggle
               name="networkEnabled"
-              label="Satu jaringan dengan lokasi"
-              hint="HP harus tersambung langsung ke Wi-Fi lokasi. Lewat internet atau tunnel, tombol Buka ditolak."
+              label="Same network as the site"
+              hint="The phone must be on the site Wi-Fi directly. Over the internet or a tunnel, Open is refused."
               checked={network}
               onChange={setNetwork}
             />
             <div hidden={!network} className="grid gap-2 pl-8">
-              <Label htmlFor="presence-cidrs">Jaringan lokasi</Label>
+              <Label htmlFor="presence-cidrs">Site network</Label>
               <textarea
                 id="presence-cidrs"
                 name="cidrs"
@@ -135,7 +135,7 @@ export function PresenceCard({
                 className="min-h-16 w-full rounded-lg border border-input bg-card px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               />
               <p className="text-xs text-muted-foreground">
-                Satu per baris, contoh 192.168.1.0/24. Alamatmu terbaca sebagai{" "}
+                One per line, for example 192.168.1.0/24. Your address reads as{" "}
                 <code>{yourIp}</code>.
                 {suggested ? (
                   <>
@@ -145,7 +145,7 @@ export function PresenceCard({
                       onClick={() => setCidrs(suggested)}
                       className="font-medium underline underline-offset-2"
                     >
-                      Pakai {suggested}
+                      Use {suggested}
                     </button>
                   </>
                 ) : null}
@@ -156,15 +156,15 @@ export function PresenceCard({
           <div className="grid gap-3">
             <Toggle
               name="gpsEnabled"
-              label="Dekat dengan lokasi (GPS)"
-              hint="Posisi HP dibandingkan dengan titik lokasi. Posisi dikirim oleh HP, jadi aplikasi lokasi palsu bisa mengelabuinya."
+              label="Near the site (GPS)"
+              hint="The phone position is compared with the site point. The phone reports it, so a fake-GPS app can fool this check."
               checked={gps}
               onChange={setGps}
             />
             <div hidden={!gps} className="grid gap-3 pl-8">
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="grid gap-2">
-                  <Label htmlFor="presence-lat">Lintang</Label>
+                  <Label htmlFor="presence-lat">Latitude</Label>
                   <Input
                     id="presence-lat"
                     name="lat"
@@ -175,7 +175,7 @@ export function PresenceCard({
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="presence-lon">Bujur</Label>
+                  <Label htmlFor="presence-lon">Longitude</Label>
                   <Input
                     id="presence-lon"
                     name="lon"
@@ -186,7 +186,7 @@ export function PresenceCard({
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="presence-radius">Radius (meter)</Label>
+                  <Label htmlFor="presence-radius">Radius (meters)</Label>
                   <Input
                     id="presence-radius"
                     name="radiusM"
@@ -206,7 +206,7 @@ export function PresenceCard({
                   onClick={useMyLocation}
                 >
                   <LocateFixed />
-                  Pakai lokasiku sekarang
+                  Use my location now
                 </Button>
                 {locating ? (
                   <span role="status" className="text-xs text-muted-foreground">
@@ -219,13 +219,13 @@ export function PresenceCard({
         </div>
         <div className="flex flex-wrap items-center gap-3 border-t bg-inset px-4 py-3 sm:px-5">
           <Button type="submit" disabled={pending}>
-            {pending ? "Menyimpan..." : "Simpan"}
+            {pending ? "Saving..." : "Save"}
           </Button>
           <ActionMessage state={state} />
           {!qr && !network && !gps ? (
             <p className="text-xs text-muted-foreground">
-              Semua mati: user mana pun yang punya loker bisa membukanya dari
-              mana saja.
+              All checks are off: any user who holds a locker can open it from
+              anywhere.
             </p>
           ) : null}
         </div>

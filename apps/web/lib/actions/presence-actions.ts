@@ -27,7 +27,7 @@ export async function reportLocationAction(
   if ("error" in ready) {
     return errorState(
       ready.error === "signed_out"
-        ? "Sesi berakhir, silakan masuk lagi"
+        ? "Session expired, please sign in again"
         : MUST_CHANGE_MESSAGE,
     );
   }

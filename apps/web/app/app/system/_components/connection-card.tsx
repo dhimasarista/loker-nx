@@ -28,8 +28,8 @@ function Row({ term, value }: { term: string; value: React.ReactNode }) {
 
 const DRIVER_LABELS: Record<PlcLinkInfo["driver"], string> = {
   modbus: "Modbus",
-  "modbus-server": "Modbus server (PLC sebagai client)",
-  simulated: "Simulator (tanpa PLC)",
+  "modbus-server": "Modbus server (PLC connects as client)",
+  simulated: "Simulator (no PLC)",
 };
 
 function LastError({ info }: { info: PlcLinkInfo }) {
@@ -61,8 +61,8 @@ export function ConnectionCard({
     >
       <PanelHeader
         titleId="system-connection"
-        title="Koneksi PLC"
-        description="Pengaturan koneksi disimpan di database. Status di bawahnya dilaporkan koneksi PLC terakhir kali."
+        title="PLC connection"
+        description="Connection settings are stored in the database. The status below is what the PLC link last reported."
         actions={<StatusBadge ok={plc.online} label="PLC" />}
       />
       {info ? (
@@ -71,34 +71,33 @@ export function ConnectionCard({
             term="Driver"
             value={DRIVER_LABELS[info.driver] ?? info.driver}
           />
-          <Row term="Alamat" value={<code>{info.endpoint}</code>} />
+          <Row term="Endpoint" value={<code>{info.endpoint}</code>} />
           <Row term="Unit ID" value={info.unitId ?? "-"} />
           {info.driver === "modbus-server" ? (
             <Row
-              term="Client PLC"
-              value={info.lastClient ?? "Belum ada client yang disetujui"}
+              term="PLC client"
+              value={info.lastClient ?? "No approved client yet"}
             />
           ) : null}
-          <Row term="Interval baca" value={`${info.pollMs} ms`} />
-          <Row term="Loker dimuat" value={info.lockersLoaded} />
-          <Row term="Heartbeat terakhir" value={formatDateTime(plc.seenAt)} />
-          <Row term="Berjalan sejak" value={formatDateTime(info.startedAt)} />
-          <Row term="Error terakhir" value={<LastError info={info} />} />
+          <Row term="Poll interval" value={`${info.pollMs} ms`} />
+          <Row term="Lockers loaded" value={info.lockersLoaded} />
+          <Row term="Last heartbeat" value={formatDateTime(plc.seenAt)} />
+          <Row term="Running since" value={formatDateTime(info.startedAt)} />
+          <Row term="Last error" value={<LastError info={info} />} />
         </dl>
       ) : (
         <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">
-          Koneksi PLC belum melapor. Kalau baru menyimpan pengaturan, tunggu
-          beberapa detik; kalau tetap kosong, cek log service{" "}
+          The PLC link has not reported yet. If you just saved the settings,
+          wait a few seconds; if it stays empty, check the log of service{" "}
           <code>loker-web</code>.
         </p>
       )}
       <ConnectionForm values={values} />
       {info?.driver === "modbus-server" ? (
         <p className="bg-inset px-4 pb-3 text-xs leading-relaxed text-muted-foreground sm:px-5">
-          Server Modbus hanya menjawab client PLC yang sudah kamu setujui di
-          bagian Permintaan koneksi PLC. Kalau <code>MODBUS_SERVER_ALLOW</code>{" "}
-          diisi, daftar itu dipakai sendiri dan persetujuan di sini tidak
-          berlaku.
+          The Modbus server only answers PLC clients you approved under PLC
+          connection requests. If <code>MODBUS_SERVER_ALLOW</code> is set, that
+          list is used on its own and approvals here do not apply.
         </p>
       ) : null}
     </section>

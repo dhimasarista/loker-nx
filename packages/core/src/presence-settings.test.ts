@@ -34,7 +34,7 @@ describe("presence settings", () => {
       detail: string;
     }[];
     expect(audit.map((a) => ({ ...a }))).toEqual([
-      { action: "presence_settings_save", detail: "aktif: jaringan, gps" },
+      { action: "presence_settings_save", detail: "on: network, gps" },
     ]);
   });
 

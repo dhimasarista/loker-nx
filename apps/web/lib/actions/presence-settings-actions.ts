@@ -23,12 +23,12 @@ export async function savePresenceSettingsAction(
   if ("error" in ready) {
     return errorState(
       ready.error === "signed_out"
-        ? "Sesi berakhir, silakan masuk lagi"
+        ? "Session expired, please sign in again"
         : MUST_CHANGE_MESSAGE,
     );
   }
   if (ready.user.role !== "admin") {
-    return errorState("Hanya admin yang boleh melakukan ini");
+    return errorState("Admins only");
   }
   const checked = (name: string) => formData.get(name) === "on";
   const input: PresenceSettings = {
@@ -56,5 +56,5 @@ export async function savePresenceSettingsAction(
   if (!result.ok) return errorState(result.message);
   revalidatePath("/app/system");
   revalidatePath("/app/dashboard");
-  return okState("Pengaturan bukti kehadiran disimpan");
+  return okState("Presence settings saved");
 }

@@ -55,14 +55,14 @@ export function getPresenceSettings(db: Database): PresenceSettings {
 function validate(input: PresenceSettings): string | null {
   const { network, gps } = input;
   if (network.cidrs.length > MAX_CIDRS) {
-    return `Maksimal ${MAX_CIDRS} alamat jaringan`;
+    return `At most ${MAX_CIDRS} networks`;
   }
   const badCidr = network.cidrs.find((c) => !isValidCidr(c));
   if (badCidr) {
-    return `Alamat jaringan "${badCidr}" tidak valid. Contoh: 192.168.1.0/24`;
+    return `"${badCidr}" is not a valid network. Example: 192.168.1.0/24`;
   }
   if (network.enabled && network.cidrs.length === 0) {
-    return "Isi minimal satu alamat jaringan lokasi";
+    return "Enter at least one site network";
   }
   if (
     gps.enabled &&
@@ -71,14 +71,14 @@ function validate(input: PresenceSettings): string | null {
       !(gps.lat >= -90 && gps.lat <= 90) ||
       !(gps.lon >= -180 && gps.lon <= 180))
   ) {
-    return "Isi titik lokasi (lintang -90 sampai 90, bujur -180 sampai 180)";
+    return "Enter the site point (latitude -90 to 90, longitude -180 to 180)";
   }
   if (
     !Number.isFinite(gps.radiusM) ||
     gps.radiusM < MIN_RADIUS_M ||
     gps.radiusM > MAX_RADIUS_M
   ) {
-    return `Radius ${MIN_RADIUS_M} sampai ${MAX_RADIUS_M} meter`;
+    return `Radius ${MIN_RADIUS_M} to ${MAX_RADIUS_M} meters`;
   }
   return null;
 }
@@ -97,7 +97,7 @@ export function savePresenceSettings(
   ).run(KEY, JSON.stringify(input), iso(now));
   const on = [
     input.qr ? "qr" : null,
-    input.network.enabled ? "jaringan" : null,
+    input.network.enabled ? "network" : null,
     input.gps.enabled ? "gps" : null,
   ].filter(Boolean);
   appendAudit(
@@ -106,7 +106,7 @@ export function savePresenceSettings(
       actor,
       action: "presence_settings_save",
       result: "ok",
-      detail: on.length > 0 ? `aktif: ${on.join(", ")}` : "semua mati",
+      detail: on.length > 0 ? `on: ${on.join(", ")}` : "all off",
     },
     now,
   );

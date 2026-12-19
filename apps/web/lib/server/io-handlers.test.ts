@@ -119,7 +119,7 @@ describe("system data", () => {
   });
 
   it("warns about an empty map, a wide input span and a stale PLC loop map", () => {
-    expect(mappingWarnings([], null)[0]).toContain("Belum ada loker");
+    expect(mappingWarnings([], null)[0]).toContain("No lockers yet");
     const db = useMemoryDb(2);
     updateLockerAddress(
       db,
@@ -141,7 +141,7 @@ describe("system data", () => {
     });
     expect(warnings).toHaveLength(2);
     expect(warnings[0]).toContain("5001");
-    expect(warnings[1]).toContain("Koneksi PLC memuat 1 loker");
+    expect(warnings[1]).toContain("The PLC link loaded 1 lockers");
   });
 });
 

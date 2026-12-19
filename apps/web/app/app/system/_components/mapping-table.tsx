@@ -24,10 +24,10 @@ export function MappingTable({ lockers }: { lockers: readonly LockerView[] }) {
         <TableRow>
           <TableHead className="px-4 sm:px-5">Loker</TableHead>
           <TableHead>Coil (FC05)</TableHead>
-          <TableHead>Input pintu (FC02)</TableHead>
-          <TableHead>Pintu</TableHead>
+          <TableHead>Door input (FC02)</TableHead>
+          <TableHead>Door</TableHead>
           <TableHead>Status</TableHead>
-          <TableHead className="text-right">Aksi</TableHead>
+          <TableHead className="text-right">Action</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>

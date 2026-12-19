@@ -39,7 +39,7 @@ export function adminDecidePlcClient(
   now: Date,
 ): ActionState {
   if (admin.role !== "admin") {
-    return errorState("Hanya admin yang boleh melakukan ini");
+    return errorState("Admins only");
   }
   const step = DECIDE[decision];
   const result = step.run(db, ip, admin.id, now);

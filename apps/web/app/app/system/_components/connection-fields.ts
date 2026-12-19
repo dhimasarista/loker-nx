@@ -33,10 +33,10 @@ export function visibleConnectionFields(
 }
 
 export const DRIVER_HINTS: Readonly<Record<Driver, string>> = {
-  simulated: "Tanpa PLC. Pintu dan pulse disimulasikan, untuk uji.",
+  simulated: "No PLC. Doors and pulses are simulated, for testing.",
   "modbus-server":
-    "PLC (misalnya Siemens MB_CLIENT) menyambung ke alamat di bawah. Client baru perlu disetujui di Permintaan koneksi PLC.",
-  modbus: "Sistem ini yang menyambung ke PLC sebagai client.",
+    "The PLC (for example Siemens MB_CLIENT) connects to the address below. New clients must be approved under PLC connection requests.",
+  modbus: "This system connects to the PLC as a client.",
 };
 
 export function isDriver(value: string): value is Driver {

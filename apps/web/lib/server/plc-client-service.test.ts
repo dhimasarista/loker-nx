@@ -31,7 +31,7 @@ describe("adminDecidePlcClient", () => {
     const user = addUser(db, "budi@contoh.com").user;
     expect(adminDecidePlcClient(db, user, "approve", "10.0.0.5", NOW)).toEqual({
       status: "error",
-      message: "Hanya admin yang boleh melakukan ini",
+      message: "Admins only",
     });
     expect(listPlcClients(db)[0]?.status).toBe("pending");
   });

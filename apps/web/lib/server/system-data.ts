@@ -34,19 +34,19 @@ export function mappingWarnings(
 ): string[] {
   const warnings: string[] = [];
   if (lockers.length === 0) {
-    warnings.push("Belum ada loker. Tambahkan loker di bawah.");
+    warnings.push("No lockers yet. Add one below.");
     return warnings;
   }
   const inputs = lockers.map((l) => l.plcAddress.doorInput);
   const span = Math.max(...inputs) - Math.min(...inputs) + 1;
   if (span > MAX_DOOR_INPUT_SPAN) {
     warnings.push(
-      `Rentang input pintu ${span} alamat, lebih dari ${MAX_DOOR_INPUT_SPAN}. PLC tidak bisa dibaca dalam satu permintaan.`,
+      `The door input range spans ${span} addresses, more than ${MAX_DOOR_INPUT_SPAN}. The PLC cannot be read in one request.`,
     );
   }
   if (info && info.lockersLoaded !== lockers.length) {
     warnings.push(
-      `Koneksi PLC memuat ${info.lockersLoaded} loker, database berisi ${lockers.length}. Tunggu 5 detik; kalau tetap beda, cek log service web.`,
+      `The PLC link loaded ${info.lockersLoaded} lockers but the database has ${lockers.length}. Wait 5 seconds; if it stays different, check the web service log.`,
     );
   }
   return warnings;
