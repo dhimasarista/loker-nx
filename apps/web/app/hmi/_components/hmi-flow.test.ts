@@ -8,7 +8,6 @@ import {
   canSubmit,
   createHmiReducer,
   initialHmiState,
-  instructionFor,
   preselect,
   shortLabel,
   timeoutFor,
@@ -39,19 +38,27 @@ function run(events: HmiEvent[], start = initialHmiState(LOCKERS), rnd = last) {
 
 const ok: HmiScanReply = {
   ok: true,
-  outcome: { action: "assign", firstName: "Budi", lockerLabel: "Loker A03" },
+  outcome: {
+    action: "assign",
+    firstName: "Budi",
+    lockerId: "A03",
+    lockerLabel: "Loker A03",
+    instruction: "Taruh barangmu, lalu tutup pintu.",
+  },
 };
 const taken: HmiScanReply = {
   ok: false,
-  kind: "taken",
+  code: "conflict",
   message: "Loker itu baru saja dipakai orang lain. Pilih loker lain.",
   hint: null,
+  chooseAgain: true,
 };
 const unknown: HmiScanReply = {
   ok: false,
-  kind: "error",
+  code: "not_found",
   message: "Barcode tidak dikenal",
   hint: "Pakai barcode dari akun kamu.",
+  chooseAgain: false,
 };
 
 describe("preselect", () => {
@@ -393,13 +400,5 @@ describe("copy helpers", () => {
     expect(shortLabel("loker   B1")).toBe("B1");
     expect(shortLabel("A03")).toBe("A03");
     expect(shortLabel("Loker")).toBe("Loker");
-  });
-
-  it("instructionFor says what to do next", () => {
-    expect(instructionFor("assign")).toBe("Taruh barangmu, lalu tutup pintu.");
-    expect(instructionFor("reopen")).toBe("Taruh barangmu, lalu tutup pintu.");
-    expect(instructionFor("retrieve")).toBe(
-      "Ambil barangmu, lalu tutup pintu.",
-    );
   });
 });

@@ -39,8 +39,8 @@ export function HelpOverlay({
       </div>
       <div className="flex min-h-0 flex-col gap-[2dvh] overflow-hidden">
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-[4dvh] gap-y-[2dvh]">
-          {labelled.map((line) => (
-            <div key={line.key} className="contents">
+          {labelled.map((line, i) => (
+            <div key={i} className="contents">
               <dt className={cn(TEXT.body, "text-hero-muted")}>{line.label}</dt>
               <dd
                 className={cn(
@@ -55,8 +55,8 @@ export function HelpOverlay({
             </div>
           ))}
         </dl>
-        {plain.map((line) => (
-          <p key={line.key} className={cn(TEXT.body, "font-medium")}>
+        {plain.map((line, i) => (
+          <p key={i} className={cn(TEXT.body, "font-medium")}>
             {line.value}
           </p>
         ))}

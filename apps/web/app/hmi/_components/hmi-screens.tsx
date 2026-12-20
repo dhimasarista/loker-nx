@@ -2,7 +2,7 @@ import type { HmiLockerCell } from "@loker/core";
 import { TriangleAlert } from "lucide-react";
 import type { HmiScanOutcome } from "@/lib/server/hmi-scan";
 import { cn } from "@/lib/utils";
-import { availableLockers, instructionFor, shortLabel } from "./hmi-flow";
+import { availableLockers, shortLabel } from "./hmi-flow";
 import {
   BUTTON_PRIMARY,
   BUTTON_SECONDARY,
@@ -228,7 +228,7 @@ export function ResultScreen({
           {outcome.firstName ? `Halo ${outcome.firstName}.` : "Halo."}
         </p>
         <p className={cn(TEXT.headline, "font-display font-bold")}>
-          {instructionFor(outcome.action)}
+          {outcome.instruction}
         </p>
         <button
           type="button"

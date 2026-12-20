@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { hmiScanAction } from "@/lib/actions/hmi-actions";
 import type { HmiScanReply } from "@/lib/server/hmi-scan";
-import type { HmiStatus } from "@/lib/server/hmi-status";
+import type { HmiLockerCell } from "@loker/core";
+import type { HmiHelp } from "@/lib/server/hmi-status";
 import { cn } from "@/lib/utils";
 import { HelpOverlay } from "./help-overlay";
 import {
@@ -34,17 +35,35 @@ const POLL_TIMEOUT_MS = 2_500;
 /** The scan waits at most this long for the server. */
 const SCAN_TIMEOUT_MS = 10_000;
 
+/** The Bantuan texts change rarely; refreshed this often. */
+const HELP_POLL_MS = 30_000;
+
 const NO_CONNECTION: HmiScanReply = {
   ok: false,
-  kind: "error",
+  code: "internal",
   message: "Tidak terhubung ke server",
   hint: "Coba lagi sebentar lagi. Kalau masih gagal, tekan Bantuan.",
+  chooseAgain: false,
 };
 
-function isStatus(value: unknown): value is HmiStatus {
+function lockersOf(value: unknown): HmiLockerCell[] | null {
+  if (typeof value !== "object" || value === null) return null;
+  const lockers = (value as { lockers?: unknown }).lockers;
+  return Array.isArray(lockers) ? (lockers as HmiLockerCell[]) : null;
+}
+
+function isHelp(value: unknown): value is HmiHelp {
   if (typeof value !== "object" || value === null) return false;
-  const v = value as Partial<HmiStatus>;
-  return Array.isArray(v.lockers) && typeof v.help?.title === "string";
+  const v = value as Partial<HmiHelp>;
+  return typeof v.title === "string" && Array.isArray(v.lines);
+}
+
+async function getJson(url: string): Promise<unknown> {
+  const res = await fetch(url, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(POLL_TIMEOUT_MS),
+  });
+  return res.ok ? ((await res.json()) as unknown) : null;
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
@@ -63,21 +82,20 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-/** Polls the public status route; recovers by itself after a failure. */
-function useStatusPoll(onStatus: (s: HmiStatus) => void, onFail: () => void) {
+/** Polls the public locker route; recovers by itself after a failure. */
+function useLockerPoll(
+  onLockers: (lockers: HmiLockerCell[]) => void,
+  onFail: () => void,
+) {
   const refresh = useCallback(async () => {
     try {
-      const res = await fetch("/api/hmi/lockers", {
-        cache: "no-store",
-        signal: AbortSignal.timeout(POLL_TIMEOUT_MS),
-      });
-      const body: unknown = res.ok ? await res.json() : null;
-      if (isStatus(body)) onStatus(body);
+      const lockers = lockersOf(await getJson("/api/hmi/lockers"));
+      if (lockers) onLockers(lockers);
       else onFail();
     } catch {
       onFail();
     }
-  }, [onStatus, onFail]);
+  }, [onLockers, onFail]);
 
   useEffect(() => {
     const timer = window.setInterval(() => void refresh(), POLL_MS);
@@ -85,6 +103,23 @@ function useStatusPoll(onStatus: (s: HmiStatus) => void, onFail: () => void) {
   }, [refresh]);
 
   return refresh;
+}
+
+/** Keeps the Bantuan texts fresh on a kiosk that never reloads. */
+function useHelpPoll(onHelp: (help: HmiHelp) => void) {
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const body = await getJson("/api/hmi/help");
+        if (isHelp(body)) onHelp(body);
+      } catch {
+        // The locker poll already shows the offline badge; the last known
+        // texts stay on screen until the next try.
+      }
+    };
+    const timer = window.setInterval(() => void load(), HELP_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [onHelp]);
 }
 
 /** One timer per screen; a timer from an earlier screen carries an old seq. */
@@ -111,13 +146,19 @@ function useScreenTimers(state: HmiState, dispatch: (event: HmiEvent) => void) {
   }, [state.help, state.helpSeq, dispatch]);
 }
 
-export function HmiApp({ initial }: { initial: HmiStatus }) {
+export function HmiApp({
+  initialLockers,
+  initialHelp,
+}: {
+  initialLockers: readonly HmiLockerCell[];
+  initialHelp: HmiHelp;
+}) {
   const [state, dispatch] = useReducer(
     reducer,
-    initial.lockers,
+    initialLockers,
     initialHmiState,
   );
-  const [help, setHelp] = useState(initial.help);
+  const [help, setHelp] = useState(initialHelp);
   const stateRef = useRef(state);
   const inFlight = useRef(false);
   useKiosk();
@@ -126,12 +167,12 @@ export function HmiApp({ initial }: { initial: HmiStatus }) {
     stateRef.current = state;
   }, [state]);
 
-  const onStatus = useCallback((status: HmiStatus) => {
-    dispatch({ type: "lockers", lockers: status.lockers });
-    setHelp(status.help);
+  const onLockers = useCallback((lockers: HmiLockerCell[]) => {
+    dispatch({ type: "lockers", lockers });
   }, []);
   const onFail = useCallback(() => dispatch({ type: "offline" }), []);
-  const refresh = useStatusPoll(onStatus, onFail);
+  const refresh = useLockerPoll(onLockers, onFail);
+  useHelpPoll(setHelp);
   useScreenTimers(state, dispatch);
 
   const onScan = useCallback(

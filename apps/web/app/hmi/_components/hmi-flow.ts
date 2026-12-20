@@ -106,12 +106,6 @@ export function shortLabel(label: string): string {
   return short.length > 0 ? short : label;
 }
 
-export function instructionFor(action: HmiScanOutcome["action"]): string {
-  return action === "retrieve"
-    ? "Ambil barangmu, lalu tutup pintu."
-    : "Taruh barangmu, lalu tutup pintu.";
-}
-
 /** How long the current screen may stay before `timeout`; null = forever. */
 export function timeoutFor(screen: Screen): number | null {
   switch (screen.name) {
@@ -166,7 +160,7 @@ function onReply(
 ): HmiState {
   if (state.screen.name !== "scan" || !state.screen.pending) return state;
   if (reply.ok) return go(state, { name: "result", outcome: reply.outcome });
-  if (reply.kind === "taken" && state.screen.intent === "store") {
+  if (reply.chooseAgain && state.screen.intent === "store") {
     const lockers = markUsed(state.lockers, state.screen.lockerId);
     return go(
       { ...state, lockers },

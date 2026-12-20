@@ -4,48 +4,59 @@ import {
   hitRateLimit,
   listHmiLockers,
   type Database,
-  type HelpLine,
   type HmiLockerCell,
+  type RateLimitResult,
   type RateLimitRule,
 } from "@loker/core";
 
 /**
- * What the public HMI polls every few seconds: the locker cells (no names)
- * and the Bantuan texts, so an admin's edit reaches a kiosk that never
- * reloads. Nothing in here identifies a user.
+ * Public read data of the HMI: the locker cells (no names) for
+ * GET /api/hmi/lockers and the Bantuan texts for GET /api/hmi/help. Nothing
+ * in here identifies a user.
  */
+
+export type HmiHelpLine = {
+  readonly label: string;
+  readonly value: string;
+  /** Phone numbers, shown large. */
+  readonly large: boolean;
+};
 
 export type HmiHelp = {
   readonly title: string;
-  readonly lines: readonly HelpLine[];
+  readonly lines: readonly HmiHelpLine[];
 };
 
-export type HmiStatus = {
+export type HmiLockers = {
   readonly lockers: readonly HmiLockerCell[];
-  readonly help: HmiHelp;
 };
 
-/** One screen polls 20 times a minute; this leaves room for a few tabs. */
-export const HMI_STATUS_RATE: RateLimitRule = { limit: 120, windowMs: 60_000 };
+/**
+ * One budget per IP for both read routes. A screen polls the lockers 20
+ * times a minute and the help twice; this leaves room for a few tabs.
+ */
+export const HMI_READ_RATE: RateLimitRule = { limit: 120, windowMs: 60_000 };
 
-export function loadHmiStatus(db: Database): HmiStatus {
+export function loadHmiLockers(db: Database): HmiLockers {
+  return { lockers: listHmiLockers(db) };
+}
+
+export function loadHmiHelp(db: Database): HmiHelp {
   const help = getHelpSettings(db);
   return {
-    lockers: listHmiLockers(db),
-    help: { title: help.title, lines: helpLines(help) },
+    title: help.title,
+    lines: helpLines(help).map(({ label, value, large }) => ({
+      label,
+      value,
+      large,
+    })),
   };
 }
 
-export type HmiStatusReply =
-  | { readonly ok: true; readonly status: HmiStatus }
-  | { readonly ok: false; readonly retryAfterMs: number };
-
-export function hmiStatusForIp(
+export function hitHmiReadLimit(
   db: Database,
   ip: string,
   now: Date,
-): HmiStatusReply {
-  const limit = hitRateLimit(db, `hmi-status:${ip}`, HMI_STATUS_RATE, now);
-  if (!limit.allowed) return { ok: false, retryAfterMs: limit.retryAfterMs };
-  return { ok: true, status: loadHmiStatus(db) };
+): RateLimitResult {
+  return hitRateLimit(db, `hmi-read:${ip}`, HMI_READ_RATE, now);
 }

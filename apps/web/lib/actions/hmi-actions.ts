@@ -6,8 +6,8 @@ import { hmiScan, type HmiScanReply } from "@/lib/server/hmi-scan";
 import { clientIp } from "@/lib/server/http";
 
 /**
- * The HMI scan. Public on purpose: no session, the barcode is the gate.
- * Abuse is bounded by the per-IP limit here and the per-code limit in core.
+ * The /hmi scan. Public on purpose: no session, the barcode is the gate.
+ * Same function as POST /api/hmi/scan, so both share the limits.
  */
 export async function hmiScanAction(
   code: string,
@@ -15,5 +15,5 @@ export async function hmiScanAction(
   lockerId: string | null,
 ): Promise<HmiScanReply> {
   const ip = clientIp(await headers());
-  return hmiScan(getDb(), ip, { code, intent, lockerId }, new Date());
+  return hmiScan(getDb(), { body: { code, intent, lockerId }, ip }, new Date());
 }
