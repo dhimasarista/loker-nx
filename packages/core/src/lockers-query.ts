@@ -1,11 +1,7 @@
-import type { LockerStatus } from "@loker/contracts";
+import type { AssignmentPhase, LockerStatus } from "@loker/contracts";
 
 import type { Database } from "./database.js";
-import {
-  expireAssignments,
-  type DoorState,
-  type LockerView,
-} from "./lockers.js";
+import type { DoorState, LockerView } from "./lockers.js";
 import {
   queryPage,
   type Page,
@@ -21,14 +17,14 @@ type LockerListRow = {
   coil: number;
   door_input: number;
   holder: string | null;
-  ends_at: string | null;
+  phase: AssignmentPhase | null;
 };
 
 const LIKE = "LIKE ? ESCAPE '\\'";
 
 const SPEC: PageSpec<LockerListRow, LockerView> = {
   select:
-    "l.id, l.label, l.status, l.door, l.coil, l.door_input, u.email AS holder, a.ends_at",
+    "l.id, l.label, l.status, l.door, l.coil, l.door_input, u.email AS holder, a.phase",
   from: `FROM lockers l
     LEFT JOIN assignments a ON a.locker_id = l.id AND a.status = 'active'
     LEFT JOIN users u ON u.id = a.user_id`,
@@ -38,7 +34,7 @@ const SPEC: PageSpec<LockerListRow, LockerView> = {
     id: "l.id",
     label: "l.label COLLATE NOCASE",
     status: "l.status",
-    endsAt: "a.ends_at",
+    phase: "a.phase",
   },
   defaultSort: "id",
   defaultDir: "asc",
@@ -50,16 +46,11 @@ const SPEC: PageSpec<LockerListRow, LockerView> = {
     door: r.door,
     plcAddress: { coil: r.coil, doorInput: r.door_input },
     holder: r.holder,
-    endsAt: r.ends_at,
+    phase: r.phase,
   }),
 };
 
 /** One page of lockers for the admin table, searched by id, label or holder. */
-export function queryLockers(
-  db: Database,
-  req: PageRequest,
-  now: Date,
-): Page<LockerView> {
-  expireAssignments(db, now);
+export function queryLockers(db: Database, req: PageRequest): Page<LockerView> {
   return queryPage(db, SPEC, req);
 }

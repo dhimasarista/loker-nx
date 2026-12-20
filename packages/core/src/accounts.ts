@@ -1,5 +1,6 @@
 import { getActiveAssignment } from "./assignments.js";
 import { appendAudit } from "./audit.js";
+import { newUniqueBarcode } from "./barcode.js";
 import { transaction, type Database } from "./database.js";
 import {
   generateTempPassword,
@@ -124,7 +125,7 @@ export async function adminResetPassword(
 
 /**
  * Disabling signs the user out and blocks sign-in; nothing is deleted, so
- * bookings and audit keep their owner. Refused for yourself, for the last
+ * assignments and audit keep their owner. Refused for yourself, for the last
  * active admin, and while the user still holds a locker.
  */
 export function setUserDisabled(
@@ -150,7 +151,7 @@ export function setUserDisabled(
           "Admin aktif terakhir tidak bisa dinonaktifkan",
         );
       }
-      const holding = getActiveAssignment(db, userId, now);
+      const holding = getActiveAssignment(db, userId);
       if (holding) {
         return fail(
           "conflict",
@@ -175,5 +176,39 @@ export function setUserDisabled(
       now,
     );
     return ok({ ...user, disabledAt });
+  });
+}
+
+/**
+ * Issues a new barcode, e.g. when a printed one was lost or copied. The old
+ * code stops working at once; an active assignment stays with the user.
+ */
+export function regenerateBarcode(
+  db: Database,
+  userId: string,
+  actor: Actor,
+  now: Date,
+): Result<{ email: string; barcode: string }> {
+  const denied = adminOnly(actor);
+  if (denied) return denied;
+  return transaction(db, () => {
+    const user = findUserById(db, userId);
+    if (!user) return fail("not_found", "Pengguna tidak ditemukan");
+    const barcode = newUniqueBarcode(db);
+    db.prepare("UPDATE users SET barcode = ? WHERE id = ?").run(
+      barcode,
+      userId,
+    );
+    appendAudit(
+      db,
+      {
+        actor: actor.id,
+        action: "barcode_regenerate",
+        result: "ok",
+        detail: user.email,
+      },
+      now,
+    );
+    return ok({ email: user.email, barcode });
   });
 }

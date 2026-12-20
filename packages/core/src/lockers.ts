@@ -1,6 +1,8 @@
 import {
+  MAX_LOCKERS,
   lockerIdSchema,
   plcAddressSchema,
+  type AssignmentPhase,
   type LockerStatus,
   type PlcAddress,
 } from "@loker/contracts";
@@ -18,7 +20,8 @@ export type LockerView = {
   readonly plcAddress: PlcAddress;
   /** Email of the active holder, admin views only. */
   readonly holder: string | null;
-  readonly endsAt: string | null;
+  /** Where the holder is in the two-scan flow, null when free. */
+  readonly phase: AssignmentPhase | null;
 };
 
 export type PublicLockerView = Pick<
@@ -34,13 +37,13 @@ type LockerRow = {
   coil: number;
   door_input: number;
   holder: string | null;
-  ends_at: string | null;
+  phase: AssignmentPhase | null;
 };
 
 /**
- * When a locker changes hands, an unlock queued by the previous holder must
- * not run: ownership is checked when the command is created, and the PLC loop
- * may pick it up seconds later. Commands already sent cannot be recalled.
+ * When a locker is released, an unlock queued for the previous holder must
+ * not run: the PLC loop may pick it up seconds later and open the door for
+ * nobody. Commands already sent cannot be recalled.
  */
 export function cancelPendingUnlocks(
   db: Database,
@@ -50,61 +53,17 @@ export function cancelPendingUnlocks(
   return Number(
     db
       .prepare(
-        `UPDATE commands SET status = 'expired', error = 'locker changed hands', updated_at = ?
+        `UPDATE commands SET status = 'expired', error = 'locker released', updated_at = ?
          WHERE locker_id = ? AND status = 'pending'`,
       )
       .run(iso(now), lockerId).changes,
   );
 }
 
-/**
- * Flips active assignments past ends_at to expired and frees their lockers.
- * Idempotent and cheap; every read that shows availability calls it first.
- */
-export function expireAssignments(db: Database, now: Date): number {
-  // Read first, outside any lock: this runs on every SSE tick for every
-  // connection, and almost always finds nothing to do. Only a real expiry
-  // takes the write lock.
-  const anyDue = db
-    .prepare(
-      "SELECT 1 FROM assignments WHERE status = 'active' AND ends_at <= ? LIMIT 1",
-    )
-    .get(iso(now));
-  if (!anyDue) return 0;
-  return transaction(db, () => {
-    const due = db
-      .prepare(
-        "SELECT id, locker_id FROM assignments WHERE status = 'active' AND ends_at <= ?",
-      )
-      .all(iso(now)) as { id: string; locker_id: string }[];
-    for (const a of due) {
-      db.prepare("UPDATE assignments SET status = 'expired' WHERE id = ?").run(
-        a.id,
-      );
-      db.prepare(
-        "UPDATE lockers SET status = 'available' WHERE id = ? AND status = 'assigned'",
-      ).run(a.locker_id);
-      cancelPendingUnlocks(db, a.locker_id, now);
-      appendAudit(
-        db,
-        {
-          actor: "system",
-          action: "assignment_expired",
-          lockerId: a.locker_id,
-          result: "ok",
-        },
-        now,
-      );
-    }
-    return due.length;
-  });
-}
-
-export function listLockers(db: Database, now: Date): LockerView[] {
-  expireAssignments(db, now);
+export function listLockers(db: Database): LockerView[] {
   const rows = db
     .prepare(
-      `SELECT l.*, u.email AS holder, a.ends_at
+      `SELECT l.*, u.email AS holder, a.phase
        FROM lockers l
        LEFT JOIN assignments a ON a.locker_id = l.id AND a.status = 'active'
        LEFT JOIN users u ON u.id = a.user_id
@@ -118,12 +77,12 @@ export function listLockers(db: Database, now: Date): LockerView[] {
     door: r.door,
     plcAddress: { coil: r.coil, doorInput: r.door_input },
     holder: r.holder,
-    endsAt: r.ends_at,
+    phase: r.phase,
   }));
 }
 
-export function listPublicLockers(db: Database, now: Date): PublicLockerView[] {
-  return listLockers(db, now).map(({ id, label, status, door }) => ({
+export function listPublicLockers(db: Database): PublicLockerView[] {
+  return listLockers(db).map(({ id, label, status, door }) => ({
     id,
     label,
     status,
@@ -141,6 +100,13 @@ export function getLocker(
     | { id: string; label: string; status: LockerStatus; door: DoorState }
     | undefined;
   return row ?? null;
+}
+
+export function countLockers(db: Database): number {
+  const row = db.prepare("SELECT COUNT(*) AS n FROM lockers").get() as {
+    n: number;
+  };
+  return row.n;
 }
 
 export type NewLocker = {
@@ -166,6 +132,9 @@ export function createLocker(
     return fail("validation_failed", "Label wajib diisi, maksimal 64 karakter");
   }
   return transaction(db, () => {
+    if (countLockers(db) >= MAX_LOCKERS) {
+      return fail("conflict", `Maksimal ${MAX_LOCKERS} loker`);
+    }
     const clash = db
       .prepare(
         "SELECT id FROM lockers WHERE id = ? OR coil = ? OR door_input = ?",
@@ -266,13 +235,19 @@ export function setLockerDisabled(
   });
 }
 
-/** Gives a fresh database A01..An on coils and inputs 0..n-1. */
-export function seedLockers(db: Database, count: number, now: Date): number {
-  const existing = db.prepare("SELECT COUNT(*) AS n FROM lockers").get() as {
-    n: number;
-  };
-  if (existing.n > 0) return 0;
-  for (let i = 0; i < count; i++) {
+/**
+ * Gives a fresh database A01..An on coils and inputs 0..n-1, n capped at
+ * MAX_LOCKERS. A database that already has lockers is left alone, even one
+ * from before the cap that holds more.
+ */
+export function seedLockers(
+  db: Database,
+  count: number = MAX_LOCKERS,
+  now: Date = new Date(),
+): number {
+  if (countLockers(db) > 0) return 0;
+  const n = Math.max(0, Math.min(Math.trunc(count), MAX_LOCKERS));
+  for (let i = 0; i < n; i++) {
     const id = `A${String(i + 1).padStart(2, "0")}`;
     createLocker(
       db,
@@ -281,5 +256,5 @@ export function seedLockers(db: Database, count: number, now: Date): number {
       now,
     );
   }
-  return count;
+  return n;
 }

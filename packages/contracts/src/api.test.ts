@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   apiErrorSchema,
-  bookLockerRequestSchema,
   listLockersResponseSchema,
   loginRequestSchema,
   registerRequestSchema,
@@ -72,26 +71,6 @@ describe("loginRequestSchema", () => {
       password: "",
     });
     expect(result.success).toBe(false);
-  });
-});
-
-describe("bookLockerRequestSchema", () => {
-  it("accepts 1 to 30 days", () => {
-    expect(
-      bookLockerRequestSchema.safeParse({ lockerId: "A01", days: 30 }).success,
-    ).toBe(true);
-  });
-
-  it("rejects 0 days", () => {
-    expect(
-      bookLockerRequestSchema.safeParse({ lockerId: "A01", days: 0 }).success,
-    ).toBe(false);
-  });
-
-  it("rejects fractional days", () => {
-    expect(
-      bookLockerRequestSchema.safeParse({ lockerId: "A01", days: 1.5 }).success,
-    ).toBe(false);
   });
 });
 

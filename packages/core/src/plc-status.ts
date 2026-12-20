@@ -1,3 +1,4 @@
+import { onDoorClosed } from "./door-close.js";
 import { appendEvent } from "./events.js";
 import { transaction, type Database } from "./database.js";
 import type { DoorState } from "./lockers.js";
@@ -121,7 +122,9 @@ export type DoorReading = {
 /**
  * Stores what the PLC reports and emits door_open / door_closed for every
  * change. The PLC is the source of truth, including right after a reboot.
- * Returns the number of events written.
+ * A real open -> closed change also moves the locker's assignment on
+ * (onDoorClosed); a door coming back from 'unknown' does not, since nobody
+ * saw it open. Returns the number of events written.
  */
 export function applyDoorStates(
   db: Database,
@@ -140,6 +143,9 @@ export function applyDoorStates(
         reading.lockerId,
       );
       if (reading.door === "unknown") continue;
+      if (row.door === "open" && reading.door === "closed") {
+        onDoorClosed(db, reading.lockerId, now);
+      }
       appendEvent(
         db,
         {

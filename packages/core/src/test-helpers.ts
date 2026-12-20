@@ -1,3 +1,4 @@
+import type { AssignmentPhase } from "@loker/contracts";
 import { openDatabase, type Database } from "./database.js";
 import { recordHeartbeat } from "./plc-status.js";
 import { seedLockers } from "./lockers.js";
@@ -29,4 +30,26 @@ export function addUser(
 
 export function plcUp(db: Database, now = T0): void {
   recordHeartbeat(db, true, now);
+}
+
+/**
+ * Puts `userId` on `lockerId` in `phase` directly, without a scan (no random
+ * pick, no unlock command), for tests that need a known starting state.
+ */
+export function holdLocker(
+  db: Database,
+  userId: string,
+  lockerId: string,
+  phase: AssignmentPhase = "stored",
+  now = T0,
+): string {
+  const id = `as-${userId}-${lockerId}`;
+  db.prepare(
+    `INSERT INTO assignments (id, locker_id, user_id, starts_at, status, phase)
+     VALUES (?, ?, ?, ?, 'active', ?)`,
+  ).run(id, lockerId, userId, now.toISOString(), phase);
+  db.prepare("UPDATE lockers SET status = 'assigned' WHERE id = ?").run(
+    lockerId,
+  );
+  return id;
 }

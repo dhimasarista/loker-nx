@@ -17,7 +17,10 @@ export const RATE_LIMITS = {
   changePassword: { limit: 5, windowMs: 15 * 60 * 1000 },
   register: { limit: 5, windowMs: 60 * 60 * 1000 },
   unlock: { limit: 6, windowMs: 60 * 1000 },
+  /** HMI scans per client IP; the web checks it before scanBarcode. */
   scan: { limit: 30, windowMs: 60 * 1000 },
+  /** Attempts per barcode, checked inside scanBarcode. */
+  scanCode: { limit: 10, windowMs: 60 * 1000 },
   passwordReset: { limit: 5, windowMs: 60 * 60 * 1000 },
 } as const satisfies Record<string, RateLimitRule>;
 

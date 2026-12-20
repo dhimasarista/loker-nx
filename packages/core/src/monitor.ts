@@ -1,6 +1,6 @@
-import type { LockerStatus } from "@loker/contracts";
+import { MAX_LOCKERS, type LockerStatus } from "@loker/contracts";
 import type { Database } from "./database.js";
-import { expireAssignments, type DoorState } from "./lockers.js";
+import type { DoorState } from "./lockers.js";
 import { iso } from "./result.js";
 
 /**
@@ -13,32 +13,58 @@ export type MonitorLocker = {
   readonly label: string;
   readonly status: LockerStatus;
   readonly door: DoorState;
-  /** End of the active rental, null when the locker is not in use. */
-  readonly endsAt: string | null;
 };
 
-export function listMonitorLockers(db: Database, now: Date): MonitorLocker[] {
-  expireAssignments(db, now);
+export function listMonitorLockers(db: Database): MonitorLocker[] {
+  return db
+    .prepare("SELECT id, label, status, door FROM lockers ORDER BY id")
+    .all() as MonitorLocker[];
+}
+
+export type HmiLockerState = "available" | "used" | "disabled";
+
+export type HmiLockerCell = {
+  readonly id: string;
+  readonly label: string;
+  /**
+   * available: free and its door not open, so it can be chosen for Simpan.
+   * used: held by someone, or free but its door is open (not choosable).
+   * disabled: switched off by an admin.
+   */
+  readonly state: HmiLockerState;
+};
+
+/**
+ * The HMI's locker cells: at most MAX_LOCKERS, ordered by id (an older
+ * database with more lockers shows the first six). Nothing about who uses
+ * them. "available" matches exactly what scanBarcode accepts for Simpan.
+ */
+export function listHmiLockers(db: Database): HmiLockerCell[] {
   const rows = db
     .prepare(
-      `SELECT l.id, l.label, l.status, l.door, a.ends_at
-       FROM lockers l
-       LEFT JOIN assignments a ON a.locker_id = l.id AND a.status = 'active'
-       ORDER BY l.id`,
+      `SELECT l.id, l.label, l.status, l.door,
+              EXISTS (
+                SELECT 1 FROM assignments a
+                WHERE a.locker_id = l.id AND a.status = 'active'
+              ) AS held
+       FROM lockers l ORDER BY l.id LIMIT ?`,
     )
-    .all() as {
+    .all(MAX_LOCKERS) as {
     id: string;
     label: string;
     status: LockerStatus;
     door: DoorState;
-    ends_at: string | null;
+    held: number;
   }[];
   return rows.map((r) => ({
     id: r.id,
     label: r.label,
-    status: r.status,
-    door: r.door,
-    endsAt: r.ends_at,
+    state:
+      r.status === "disabled"
+        ? "disabled"
+        : r.status === "available" && r.door !== "open" && r.held === 0
+          ? "available"
+          : "used",
   }));
 }
 
@@ -50,17 +76,14 @@ export function countRegisteredUsers(db: Database): number {
   return row.n;
 }
 
-export type LockerActivityKind =
-  "taken" | "opened" | "released" | "extended" | "expired";
+export type LockerActivityKind = "taken" | "opened" | "stored" | "released";
 
 const ACTIVITY_KIND: Readonly<Record<string, LockerActivityKind>> = {
-  book: "taken",
-  admin_assign: "taken",
+  scan_assign: "taken",
   unlock_done: "opened",
-  release: "released",
+  door_stored: "stored",
+  door_released: "released",
   admin_release: "released",
-  extend: "extended",
-  assignment_expired: "expired",
 };
 
 const ACTIVITY_ACTIONS = Object.keys(ACTIVITY_KIND);
@@ -116,8 +139,9 @@ export type HourlyUsage = {
 
 /**
  * How many lockers were in use during each of the last `hours` hours,
- * from assignment start and end times. Released rentals end at the release
- * time; active and expired ones at their scheduled end. Hours are whole UTC hours,
+ * from assignment start and release times. An active assignment is in use
+ * up to now; history rows from the booking flow ended at their stored end
+ * (released_at, copied by the migration). Hours are whole UTC hours,
  * which are also whole local hours in every Indonesian time zone.
  */
 export function lockersInUseByHour(
@@ -132,17 +156,18 @@ export function lockersInUseByHour(
   const windowStart = currentHour - (hours - 1) * HOUR_MS;
   const rows = db
     .prepare(
-      "SELECT locker_id, starts_at, ends_at FROM assignments WHERE starts_at < ? AND ends_at > ?",
+      `SELECT locker_id, starts_at, released_at FROM assignments
+       WHERE starts_at < ? AND (released_at IS NULL OR released_at > ?)`,
     )
     .all(iso(new Date(currentHour + HOUR_MS)), iso(new Date(windowStart))) as {
     locker_id: string;
     starts_at: string;
-    ends_at: string;
+    released_at: string | null;
   }[];
   const spans = rows.map((r) => ({
     lockerId: r.locker_id,
     start: Date.parse(r.starts_at),
-    end: Date.parse(r.ends_at),
+    end: r.released_at ? Date.parse(r.released_at) : Infinity,
   }));
   return Array.from({ length: hours }, (_, i) => {
     const from = windowStart + i * HOUR_MS;

@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import { backfillBarcodes } from "./barcode.js";
 import { MIGRATIONS } from "./migrations.js";
 
 export type Database = DatabaseSync;
@@ -19,6 +20,7 @@ export function openDatabase(path: string): Database {
   db.exec("PRAGMA synchronous = NORMAL");
   db.exec("PRAGMA foreign_keys = ON");
   migrate(db);
+  transaction(db, () => backfillBarcodes(db));
   return db;
 }
 
@@ -35,8 +37,8 @@ function migrate(db: Database): void {
 }
 
 /**
- * BEGIN IMMEDIATE takes the write lock up front, so two bookings for the same
- * locker serialise instead of both reading "available".
+ * BEGIN IMMEDIATE takes the write lock up front, so two scans racing for the same
+ * free locker serialise instead of both reading "available".
  */
 export function transaction<T>(db: Database, fn: () => T): T {
   // Nested call: join the outer transaction; its ROLLBACK covers us too.

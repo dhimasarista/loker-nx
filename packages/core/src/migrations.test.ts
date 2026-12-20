@@ -5,8 +5,11 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { openDatabase } from "./database.js";
 import { MIGRATIONS } from "./migrations.js";
+import { getActiveAssignment } from "./assignments.js";
+import { normalizeBarcode } from "./barcode.js";
 import { getPlcLinkInfo, getPlcStatus } from "./plc-status.js";
-import { T0, at } from "./test-helpers.js";
+import { DAY, T0, at } from "./test-helpers.js";
+import { findUserByBarcode } from "./users.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -66,6 +69,121 @@ describe("plc_status migration", () => {
     };
     expect(version.user_version).toBe(MIGRATIONS.length);
     expect(getPlcLinkInfo(db)).toEqual({ driver: "simulated" });
+    db.close();
+  });
+});
+
+/** A database as the booking-flow release left it: one running, one ended rental. */
+function bookingRelease(): string {
+  const dir = mkdtempSync(join(tmpdir(), "loker-migrate-"));
+  dirs.push(dir);
+  const file = join(dir, "loker.db");
+  const db = new DatabaseSync(file);
+  const before = MIGRATIONS.findIndex((sql) =>
+    sql.includes("ADD COLUMN barcode"),
+  );
+  for (const sql of MIGRATIONS.slice(0, before)) db.exec(sql);
+  db.exec(`PRAGMA user_version = ${before}`);
+  const user = db.prepare(
+    `INSERT INTO users (id, email, name, password_hash, role, created_at)
+     VALUES (?, ?, ?, 'x', 'user', ?)`,
+  );
+  user.run("u1", "budi@x.io", "Budi", T0.toISOString());
+  user.run("u2", "sari@x.io", "Sari", T0.toISOString());
+  const locker = db.prepare(
+    "INSERT INTO lockers (id, label, coil, door_input, status) VALUES (?, ?, ?, ?, ?)",
+  );
+  locker.run("A01", "Loker A01", 0, 0, "assigned");
+  locker.run("A02", "Loker A02", 1, 1, "available");
+  const rental = db.prepare(
+    `INSERT INTO assignments (id, locker_id, user_id, starts_at, ends_at, status, reminded_at)
+     VALUES (?, ?, ?, ?, ?, ?, NULL)`,
+  );
+  rental.run(
+    "r1",
+    "A01",
+    "u1",
+    T0.toISOString(),
+    at(DAY).toISOString(),
+    "active",
+  );
+  rental.run(
+    "r2",
+    "A02",
+    "u2",
+    at(-DAY).toISOString(),
+    at(-1000).toISOString(),
+    "released",
+  );
+  db.close();
+  return file;
+}
+
+describe("barcode flow migration", () => {
+  it("keeps every rental, turns the running one into 'stored' and backfills barcodes", () => {
+    const db = openDatabase(bookingRelease());
+    const rows = db
+      .prepare(
+        "SELECT id, status, phase, starts_at, released_at FROM assignments ORDER BY id",
+      )
+      .all();
+    expect(rows).toEqual([
+      {
+        id: "r1",
+        status: "active",
+        phase: "stored",
+        starts_at: T0.toISOString(),
+        released_at: null,
+      },
+      {
+        id: "r2",
+        status: "released",
+        phase: null,
+        starts_at: at(-DAY).toISOString(),
+        released_at: at(-1000).toISOString(),
+      },
+    ]);
+    const columns = db
+      .prepare("PRAGMA table_info(assignments)")
+      .all()
+      .map((c) => (c as { name: string }).name);
+    expect(columns).not.toContain("ends_at");
+    expect(columns).not.toContain("reminded_at");
+    expect(getActiveAssignment(db, "u1")).toMatchObject({
+      lockerId: "A01",
+      phase: "stored",
+    });
+    const codes = (
+      db.prepare("SELECT barcode FROM users ORDER BY id").all() as {
+        barcode: string;
+      }[]
+    ).map((r) => r.barcode);
+    expect(codes.every((c) => normalizeBarcode(c) === c)).toBe(true);
+    expect(new Set(codes).size).toBe(2);
+    expect(findUserByBarcode(db, codes[0]!)?.email).toBe("budi@x.io");
+    db.close();
+  });
+
+  it("still enforces one active rental per locker and per user", () => {
+    const db = openDatabase(bookingRelease());
+    const insert = db.prepare(
+      `INSERT INTO assignments (id, locker_id, user_id, starts_at, status, phase)
+       VALUES (?, ?, ?, ?, 'active', 'depositing')`,
+    );
+    expect(() => insert.run("x1", "A01", "u2", T0.toISOString())).toThrow(
+      /UNIQUE/,
+    );
+    expect(() => insert.run("x2", "A02", "u1", T0.toISOString())).toThrow(
+      /UNIQUE/,
+    );
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO assignments (id, locker_id, user_id, starts_at, status)
+           VALUES ('x3', 'A02', 'u2', ?, 'active')`,
+        )
+        .run(T0.toISOString()),
+    ).toThrow(/CHECK/);
     db.close();
   });
 });

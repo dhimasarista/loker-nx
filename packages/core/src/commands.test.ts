@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   applyDoorStates,
-  assignLocker,
   backupTo,
   COMMAND_TTL_MS,
   failInterruptedCommands,
@@ -22,28 +21,26 @@ import {
   markPlcOffline,
   openDatabase,
   recordHeartbeat,
-  requestUnlock,
+  requestAdminUnlock,
   takePendingCommands,
   transaction,
 } from "./index.js";
-import { addUser, at, freshDb, plcUp, T0 } from "./test-helpers.js";
+import { addUser, at, freshDb, holdLocker, plcUp, T0 } from "./test-helpers.js";
 
+/** A01 held by a user; `user` is the admin who opens lockers from Kelola. */
 function bookedDb() {
   const db = freshDb();
-  const user = addUser(db, "u@x.io");
-  assignLocker(
-    db,
-    { userId: user.id, lockerId: "A01", days: 1, actor: user.id },
-    T0,
-  );
+  const holder = addUser(db, "u@x.io");
+  holdLocker(db, holder.id, "A01");
+  const user = addUser(db, "admin@x.io", "admin");
   plcUp(db);
-  return { db, user };
+  return { db, user, holder };
 }
 
-describe("requestUnlock", () => {
-  it("writes a pending command and an audit row for the owner", () => {
+describe("requestAdminUnlock", () => {
+  it("writes a pending command and an audit row", () => {
     const { db, user } = bookedDb();
-    const result = requestUnlock(db, user, "A01", T0);
+    const result = requestAdminUnlock(db, user, "A01", T0);
     expect(result).toMatchObject({ ok: true, value: { status: "pending" } });
     if (!result.ok) return;
     expect(getCommand(db, result.value.commandId)).toMatchObject({
@@ -59,40 +56,38 @@ describe("requestUnlock", () => {
 
   it("returns the in-flight command on a double tap", () => {
     const { db, user } = bookedDb();
-    const first = requestUnlock(db, user, "A01", T0);
-    const second = requestUnlock(db, user, "A01", at(100));
+    const first = requestAdminUnlock(db, user, "A01", T0);
+    const second = requestAdminUnlock(db, user, "A01", at(100));
     expect(
       first.ok && second.ok && first.value.commandId === second.value.commandId,
     ).toBe(true);
   });
 
-  it("refuses someone else's locker, unknown and disabled lockers", () => {
-    const { db } = bookedDb();
-    const other = addUser(db, "o@x.io");
-    expect(requestUnlock(db, other, "A01", T0)).toMatchObject({
+  it("refuses non-admins (even the holder), unknown and disabled lockers", () => {
+    const { db, user, holder } = bookedDb();
+    expect(requestAdminUnlock(db, holder, "A01", T0)).toMatchObject({
       code: "forbidden",
     });
-    expect(requestUnlock(db, other, "ZZ", T0)).toMatchObject({
+    expect(requestAdminUnlock(db, user, "ZZ", T0)).toMatchObject({
       code: "not_found",
     });
     db.prepare("UPDATE lockers SET status = 'disabled' WHERE id = 'A03'").run();
-    const admin = addUser(db, "a@x.io", "admin");
-    expect(requestUnlock(db, admin, "A03", T0)).toMatchObject({
+    expect(requestAdminUnlock(db, user, "A03", T0)).toMatchObject({
       code: "forbidden",
     });
     expect(listAudit(db).filter((a) => a.result === "denied")).toHaveLength(3);
   });
 
-  it("lets an admin open any enabled locker", () => {
-    const { db } = bookedDb();
-    const admin = addUser(db, "a@x.io", "admin");
-    expect(requestUnlock(db, admin, "A02", T0)).toMatchObject({ ok: true });
+  it("lets an admin open any enabled locker, held or free", () => {
+    const { db, user } = bookedDb();
+    expect(requestAdminUnlock(db, user, "A02", T0)).toMatchObject({ ok: true });
+    expect(requestAdminUnlock(db, user, "A01", T0)).toMatchObject({ ok: true });
   });
 
   it("refuses when the PLC loop heartbeat is stale", () => {
     const { db, user } = bookedDb();
     expect(
-      requestUnlock(db, user, "A01", at(HEARTBEAT_STALE_MS)),
+      requestAdminUnlock(db, user, "A01", at(HEARTBEAT_STALE_MS)),
     ).toMatchObject({
       code: "device_offline",
     });
@@ -102,7 +97,7 @@ describe("requestUnlock", () => {
 describe("PLC loop command lifecycle", () => {
   it("takes pending, marks sent once, finishes once", () => {
     const { db, user } = bookedDb();
-    const r = requestUnlock(db, user, "A01", T0);
+    const r = requestAdminUnlock(db, user, "A01", T0);
     if (!r.ok) throw new Error();
     const id = r.value.commandId;
     expect(takePendingCommands(db, at(10)).map((c) => c.id)).toEqual([id]);
@@ -119,7 +114,7 @@ describe("PLC loop command lifecycle", () => {
 
   it("expires commands not picked up in time and never sends them", () => {
     const { db, user } = bookedDb();
-    const r = requestUnlock(db, user, "A01", T0);
+    const r = requestAdminUnlock(db, user, "A01", T0);
     if (!r.ok) throw new Error();
     expect(takePendingCommands(db, at(COMMAND_TTL_MS))).toEqual([]);
     expect(getCommand(db, r.value.commandId)?.status).toBe("expired");
@@ -131,7 +126,7 @@ describe("PLC loop command lifecycle", () => {
 
   it("records failures and closes commands interrupted by a restart", () => {
     const { db, user } = bookedDb();
-    const r = requestUnlock(db, user, "A01", T0);
+    const r = requestAdminUnlock(db, user, "A01", T0);
     if (!r.ok) throw new Error();
     markCommandSent(db, r.value.commandId, at(1));
     expect(failInterruptedCommands(db, at(2))).toBe(1);
@@ -167,10 +162,7 @@ describe("door states, events and heartbeat", () => {
     const db = freshDb(2);
     applyDoorStates(db, [{ lockerId: "A01", door: "closed" }], T0);
     markPlcOffline(db, "ECONNREFUSED", at(1));
-    expect(listLockers(db, at(1)).map((l) => l.door)).toEqual([
-      "unknown",
-      "unknown",
-    ]);
+    expect(listLockers(db).map((l) => l.door)).toEqual(["unknown", "unknown"]);
     expect(listEventsAfter(db, 0).at(-1)).toMatchObject({
       kind: "plc_offline",
       lockerId: null,
@@ -252,7 +244,7 @@ describe("database", () => {
         throw new Error("boom");
       }),
     ).toThrow("boom");
-    expect(listLockers(db, T0)[0]?.label).toBe("Loker A01");
+    expect(listLockers(db)[0]?.label).toBe("Loker A01");
   });
 
   it("opens a file in WAL mode, reopens without re-migrating, and backs up", () => {

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { newUniqueBarcode, normalizeBarcode } from "./barcode.js";
 import type { Database } from "./database.js";
 import { fail, iso, ok, type Result } from "./result.js";
 
@@ -14,6 +15,8 @@ export type User = {
   readonly mustChangePassword: boolean;
   /** Disabled accounts cannot sign in; history and audit stay. */
   readonly disabledAt: string | null;
+  /** Static code the user scans at the station to open a locker. */
+  readonly barcode: string;
 };
 
 type UserRow = {
@@ -25,6 +28,7 @@ type UserRow = {
   password_hash: string;
   must_change_password: number;
   disabled_at: string | null;
+  barcode: string | null;
 };
 
 function toUser(row: UserRow): User {
@@ -36,6 +40,8 @@ function toUser(row: UserRow): User {
     createdAt: row.created_at,
     mustChangePassword: row.must_change_password === 1,
     disabledAt: row.disabled_at,
+    // Never null after openDatabase: backfillBarcodes fills old rows.
+    barcode: row.barcode ?? "",
   };
 }
 
@@ -49,6 +55,7 @@ export function stripHash(user: User & { passwordHash: string }): User {
     createdAt: user.createdAt,
     mustChangePassword: user.mustChangePassword,
     disabledAt: user.disabledAt,
+    barcode: user.barcode,
   };
 }
 
@@ -77,10 +84,11 @@ export function createUser(
     password_hash: input.passwordHash,
     must_change_password: 0,
     disabled_at: null,
+    barcode: newUniqueBarcode(db),
   };
   db.prepare(
-    `INSERT INTO users (id, email, name, password_hash, role, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO users (id, email, name, password_hash, role, created_at, barcode)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     row.id,
     row.email,
@@ -88,6 +96,7 @@ export function createUser(
     row.password_hash,
     row.role,
     row.created_at,
+    row.barcode,
   );
   return ok(toUser(row));
 }
@@ -103,6 +112,15 @@ export function findUserByEmail(
 
 export function findUserById(db: Database, id: string): User | null {
   const row = db.prepare("SELECT * FROM users WHERE id = ?").get(id) as
+    UserRow | undefined;
+  return row ? toUser(row) : null;
+}
+
+/** Case and scanner suffix do not matter; null for anything not issued here. */
+export function findUserByBarcode(db: Database, raw: string): User | null {
+  const code = normalizeBarcode(raw);
+  if (!code) return null;
+  const row = db.prepare("SELECT * FROM users WHERE barcode = ?").get(code) as
     UserRow | undefined;
   return row ? toUser(row) : null;
 }

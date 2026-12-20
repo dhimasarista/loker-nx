@@ -165,4 +165,37 @@ export const MIGRATIONS: readonly string[] = [
     updated_at TEXT NOT NULL
   );
   `,
+  // Barcode scan flow (2026-12-19): every user gets a static barcode (filled
+  // in by backfillBarcodes after migrating), and an assignment has a phase
+  // instead of an end time. The table is rebuilt because ends_at is NOT NULL
+  // and SQLite cannot drop it in place. Running rentals become 'stored': the
+  // items are inside, the next scan opens the door to take them out. Rows
+  // that already ended keep their end as released_at.
+  `
+  ALTER TABLE users ADD COLUMN barcode TEXT;
+  CREATE UNIQUE INDEX users_barcode ON users (barcode);
+
+  CREATE TABLE assignments_next (
+    id TEXT PRIMARY KEY,
+    locker_id TEXT NOT NULL REFERENCES lockers (id),
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    starts_at TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('active', 'released', 'expired')),
+    phase TEXT CHECK (phase IN ('depositing', 'stored', 'retrieving')),
+    released_at TEXT,
+    CHECK (status <> 'active' OR phase IS NOT NULL)
+  );
+  INSERT INTO assignments_next
+    (id, locker_id, user_id, starts_at, status, phase, released_at)
+  SELECT id, locker_id, user_id, starts_at, status,
+         CASE WHEN status = 'active' THEN 'stored' END,
+         CASE WHEN status = 'active' THEN NULL ELSE ends_at END
+  FROM assignments;
+  DROP TABLE assignments;
+  ALTER TABLE assignments_next RENAME TO assignments;
+  CREATE UNIQUE INDEX assignments_one_active_locker
+    ON assignments (locker_id) WHERE status = 'active';
+  CREATE UNIQUE INDEX assignments_one_active_user
+    ON assignments (user_id) WHERE status = 'active';
+  `,
 ];

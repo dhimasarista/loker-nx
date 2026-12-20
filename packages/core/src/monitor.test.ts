@@ -2,74 +2,63 @@ import { describe, expect, it } from "vitest";
 import {
   appendAudit,
   appendEvent,
-  assignLocker,
-  extendOwnAssignment,
   countRegisteredUsers,
   lastPlcOfflineAt,
   listLockerActivity,
+  listHmiLockers,
   listMonitorLockers,
   lockersInUseByHour,
   releaseLockerByAdmin,
-  releaseOwnLocker,
   setLockerDisabled,
   setUserDisabled,
 } from "./index.js";
-import { addUser, at, DAY, freshDb, T0 } from "./test-helpers.js";
+import { addUser, at, DAY, freshDb, holdLocker, T0 } from "./test-helpers.js";
 
 const HOUR = 60 * 60 * 1000;
 
 describe("listMonitorLockers", () => {
-  it("returns state, door and end time without any holder identity", () => {
+  it("returns state and door without any holder identity", () => {
     const db = freshDb(3);
     const user = addUser(db, "u@x.io");
-    assignLocker(
-      db,
-      { userId: user.id, lockerId: "A02", days: 2, actor: user.id },
-      T0,
-    );
+    holdLocker(db, user.id, "A02");
     setLockerDisabled(db, "A03", true, "admin", T0);
 
-    const lockers = listMonitorLockers(db, T0);
+    const lockers = listMonitorLockers(db);
 
     expect(lockers).toEqual([
-      {
-        id: "A01",
-        label: "Loker A01",
-        status: "available",
-        door: "unknown",
-        endsAt: null,
-      },
-      {
-        id: "A02",
-        label: "Loker A02",
-        status: "assigned",
-        door: "unknown",
-        endsAt: at(2 * DAY).toISOString(),
-      },
-      {
-        id: "A03",
-        label: "Loker A03",
-        status: "disabled",
-        door: "unknown",
-        endsAt: null,
-      },
+      { id: "A01", label: "Loker A01", status: "available", door: "unknown" },
+      { id: "A02", label: "Loker A02", status: "assigned", door: "unknown" },
+      { id: "A03", label: "Loker A03", status: "disabled", door: "unknown" },
     ]);
     expect(JSON.stringify(lockers)).not.toContain("u@x.io");
   });
+});
 
-  it("frees lockers whose rental has passed before reporting", () => {
-    const db = freshDb(1);
+describe("listHmiLockers", () => {
+  it("says only whether each locker can be chosen, at most six, by id", () => {
+    const db = freshDb(0);
+    for (let i = 7; i >= 0; i--) {
+      db.prepare(
+        "INSERT INTO lockers (id, label, coil, door_input, status) VALUES (?, ?, ?, ?, 'available')",
+      ).run(`A0${i}`, `Loker A0${i}`, i, i);
+    }
     const user = addUser(db, "u@x.io");
-    assignLocker(
-      db,
-      { userId: user.id, lockerId: "A01", days: 1, actor: user.id },
-      T0,
-    );
+    holdLocker(db, user.id, "A01");
+    setLockerDisabled(db, "A02", true, "admin", T0);
+    db.prepare("UPDATE lockers SET door = 'open' WHERE id = 'A03'").run();
+    db.prepare("UPDATE lockers SET door = 'closed' WHERE id = 'A04'").run();
 
-    expect(listMonitorLockers(db, at(DAY + 1))[0]).toMatchObject({
-      status: "available",
-      endsAt: null,
-    });
+    const cells = listHmiLockers(db);
+
+    expect(cells).toEqual([
+      { id: "A00", label: "Loker A00", state: "available" },
+      { id: "A01", label: "Loker A01", state: "used" },
+      { id: "A02", label: "Loker A02", state: "disabled" },
+      { id: "A03", label: "Loker A03", state: "used" },
+      { id: "A04", label: "Loker A04", state: "available" },
+      { id: "A05", label: "Loker A05", state: "available" },
+    ]);
+    expect(JSON.stringify(cells)).not.toContain("u@x.io");
   });
 });
 
@@ -91,71 +80,55 @@ describe("listLockerActivity", () => {
     const db = freshDb(3);
     const admin = addUser(db, "a@x.io", "admin");
     const user = addUser(db, "u@x.io");
-    assignLocker(
-      db,
-      { userId: user.id, lockerId: "A01", days: 1, actor: user.id },
-      at(0),
-    );
-    extendOwnAssignment(db, user.id, 1, at(HOUR));
-    appendAudit(
-      db,
-      {
-        actor: "plc",
-        action: "unlock_done",
-        lockerId: "A01",
-        result: "ok",
-      },
-      at(2 * HOUR),
-    );
-    releaseOwnLocker(db, user.id, at(3 * HOUR));
-    assignLocker(
-      db,
-      { userId: user.id, lockerId: "A02", days: 1, actor: admin.id },
-      at(4 * HOUR),
-    );
-    releaseLockerByAdmin(db, "A02", admin.id, at(5 * HOUR));
-    assignLocker(
-      db,
-      { userId: user.id, lockerId: "A03", days: 1, actor: user.id },
-      at(6 * HOUR),
-    );
-    listMonitorLockers(db, at(6 * HOUR + DAY));
+    const log = (action: string, lockerId: string, hour: number) =>
+      appendAudit(
+        db,
+        { actor: user.id, action, lockerId, result: "ok" },
+        at(hour * HOUR),
+      );
+    log("scan_assign", "A01", 0);
+    log("unlock_done", "A01", 1);
+    log("door_stored", "A01", 2);
+    log("door_released", "A01", 3);
+    holdLocker(db, user.id, "A02");
+    releaseLockerByAdmin(db, "A02", admin.id, at(4 * HOUR));
 
     const activity = listLockerActivity(db, 20);
 
     expect(activity.map((a) => [a.lockerId, a.kind])).toEqual([
-      ["A03", "expired"],
-      ["A03", "taken"],
       ["A02", "released"],
-      ["A02", "taken"],
       ["A01", "released"],
+      ["A01", "stored"],
       ["A01", "opened"],
-      ["A01", "extended"],
       ["A01", "taken"],
     ]);
-    expect(activity[0]).toMatchObject({ lockerLabel: "Loker A03" });
-    expect(activity[0]!.createdAt).toBe(at(6 * HOUR + DAY).toISOString());
+    expect(activity[0]).toMatchObject({ lockerLabel: "Loker A02" });
+    expect(activity[0]!.createdAt).toBe(at(4 * HOUR).toISOString());
     expect(JSON.stringify(activity)).not.toMatch(/u@x\.io|a@x\.io/);
   });
 
   it("skips denied attempts, unrelated actions and honours the limit", () => {
     const db = freshDb(2);
     const user = addUser(db, "u@x.io");
-    const other = addUser(db, "o@x.io");
-    assignLocker(
+    appendAudit(
       db,
-      { userId: user.id, lockerId: "A01", days: 1, actor: user.id },
+      { actor: user.id, action: "scan_assign", lockerId: "A01", result: "ok" },
       T0,
     );
-    assignLocker(
+    appendAudit(
       db,
-      { userId: other.id, lockerId: "A01", days: 1, actor: other.id },
+      {
+        actor: user.id,
+        action: "scan_assign",
+        lockerId: "A02",
+        result: "denied",
+      },
       T0,
     );
     appendAudit(db, { actor: user.id, action: "login", result: "ok" }, T0);
-    assignLocker(
+    appendAudit(
       db,
-      { userId: other.id, lockerId: "A02", days: 1, actor: other.id },
+      { actor: user.id, action: "scan_assign", lockerId: "A02", result: "ok" },
       T0,
     );
 
@@ -172,7 +145,7 @@ describe("listLockerActivity", () => {
       db,
       {
         actor: "system",
-        action: "assignment_expired",
+        action: "admin_release",
         lockerId: "Z99",
         result: "ok",
       },
@@ -192,18 +165,10 @@ describe("lockersInUseByHour", () => {
     const u2 = addUser(db, "u2@x.io");
     const now = at(10 * HOUR + 30 * 60 * 1000);
     // In use from hour 2 to hour 5.
-    assignLocker(
-      db,
-      { userId: u1.id, lockerId: "A01", days: 1, actor: u1.id },
-      at(2 * HOUR),
-    );
-    releaseOwnLocker(db, u1.id, at(5 * HOUR));
+    holdLocker(db, u1.id, "A01", "stored", at(2 * HOUR));
+    releaseLockerByAdmin(db, "A01", "admin", at(5 * HOUR));
     // In use from hour 4 until now and beyond.
-    assignLocker(
-      db,
-      { userId: u2.id, lockerId: "A02", days: 1, actor: u2.id },
-      at(4 * HOUR),
-    );
+    holdLocker(db, u2.id, "A02", "stored", at(4 * HOUR));
 
     const series = lockersInUseByHour(db, now, 12);
 
@@ -220,18 +185,14 @@ describe("lockersInUseByHour", () => {
     expect(byOffset(10)).toBe(1);
   });
 
-  it("counts an expired rental only up to its end", () => {
+  it("counts a history row from the booking flow only up to its end", () => {
     const db = freshDb(1);
     const user = addUser(db, "u@x.io");
-    assignLocker(
-      db,
-      { userId: user.id, lockerId: "A01", days: 1, actor: user.id },
-      at(-DAY + 2 * HOUR),
-    );
-    const now = at(5 * HOUR);
-    listMonitorLockers(db, now);
-
-    const series = lockersInUseByHour(db, now, 6);
+    db.prepare(
+      `INSERT INTO assignments (id, locker_id, user_id, starts_at, status, released_at)
+       VALUES ('old', 'A01', ?, ?, 'expired', ?)`,
+    ).run(user.id, at(-DAY).toISOString(), at(2 * HOUR).toISOString());
+    const series = lockersInUseByHour(db, at(5 * HOUR), 6);
     expect(series.map((s) => s.count)).toEqual([1, 1, 0, 0, 0, 0]);
   });
 

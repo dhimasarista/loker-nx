@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   TEMP_PASSWORD_LENGTH,
   adminResetPassword,
-  assignLocker,
   changePassword,
   countAdmins,
   createPasswordReset,
@@ -21,7 +20,7 @@ import {
   type Database,
   type User,
 } from "./index.js";
-import { addUser, at, freshDb, T0 } from "./test-helpers.js";
+import { addUser, at, freshDb, holdLocker, T0 } from "./test-helpers.js";
 
 async function withPassword(
   db: Database,
@@ -233,11 +232,7 @@ describe("setUserDisabled", () => {
       message: "Admin aktif terakhir tidak bisa dinonaktifkan",
     });
 
-    assignLocker(
-      db,
-      { userId: budi.id, lockerId: "A01", days: 1, actor: budi.id },
-      T0,
-    );
+    holdLocker(db, budi.id, "A01");
     expect(setUserDisabled(db, third, budi.id, true, T0)).toMatchObject({
       code: "conflict",
       message: "Masih memakai Loker A01, lepas lokernya dulu",

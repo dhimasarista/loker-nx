@@ -1,12 +1,11 @@
 import {
-  assignLocker,
   createUser,
   getCommand,
   listEventsAfter,
   openDatabase,
   recordHeartbeat,
   releasePlcRuntime,
-  requestUnlock,
+  requestAdminUnlock,
   seedLockers,
   type Database,
   type StoredCommand,
@@ -46,9 +45,15 @@ export function captureLog(): CapturedLog {
 export type Fixture = {
   readonly db: Database;
   readonly userId: string;
+  readonly barcode: string;
+  readonly adminId: string;
 };
 
-/** In-memory db with `lockers` lockers and one user holding A01. */
+/**
+ * In-memory db with `lockers` lockers, one user whose items are stored in
+ * A01 (phase 'stored', as after the first scan and the door closing), and
+ * an admin who opens lockers.
+ */
 export function fixture(now: Date, lockers = 3): Fixture {
   const db = openDatabase(":memory:");
   seedLockers(db, lockers, now);
@@ -63,25 +68,40 @@ export function fixture(now: Date, lockers = 3): Fixture {
     now,
   );
   if (!user.ok) throw new Error(user.message);
-  const assigned = assignLocker(
+  const admin = createUser(
     db,
-    { userId: user.value.id, lockerId: "A01", days: 1, actor: user.value.id },
+    {
+      email: "admin@example.com",
+      name: "Admin",
+      passwordHash: "x",
+      role: "admin",
+    },
     now,
   );
-  if (!assigned.ok) throw new Error(assigned.message);
-  return { db, userId: user.value.id };
+  if (!admin.ok) throw new Error(admin.message);
+  db.prepare(
+    `INSERT INTO assignments (id, locker_id, user_id, starts_at, status, phase)
+     VALUES ('fixture', 'A01', ?, ?, 'active', 'stored')`,
+  ).run(user.value.id, now.toISOString());
+  db.prepare("UPDATE lockers SET status = 'assigned' WHERE id = 'A01'").run();
+  return {
+    db,
+    userId: user.value.id,
+    barcode: user.value.barcode,
+    adminId: admin.value.id,
+  };
 }
 
 /**
- * Writes a fresh heartbeat (web refuses unlocks otherwise) and frees the
+ * Writes a fresh heartbeat (core refuses unlocks otherwise) and frees the
  * loop slot for the loop under test, then requests.
  */
 export function requestA01(f: Fixture, now: Date): string {
   recordHeartbeat(f.db, true, now, "test");
   releasePlcRuntime(f.db, "test");
-  const result = requestUnlock(
+  const result = requestAdminUnlock(
     f.db,
-    { id: f.userId, role: "user" },
+    { id: f.adminId, role: "admin" },
     "A01",
     now,
   );

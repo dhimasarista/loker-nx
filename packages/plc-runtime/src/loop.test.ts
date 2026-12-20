@@ -15,7 +15,6 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { createPlcLoop } from "./loop.js";
 import {
-  T0,
   captureLog,
   command,
   eventKinds,
@@ -42,7 +41,7 @@ function sim(): SimulatedDriver {
 }
 
 function door(db: ReturnType<typeof setup>["db"], id: string): string {
-  return listLockers(db, T0).find((l) => l.id === id)?.door ?? "missing";
+  return listLockers(db).find((l) => l.id === id)?.door ?? "missing";
 }
 
 /** Driver whose unlock fails with io_error; the door state is scripted. */

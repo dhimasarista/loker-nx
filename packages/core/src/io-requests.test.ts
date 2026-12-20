@@ -203,7 +203,7 @@ describe("updateLockerAddress", () => {
       T0,
     );
     expect(result.ok).toBe(true);
-    expect(listLockers(db, T0)[0]).toMatchObject({
+    expect(listLockers(db)[0]).toMatchObject({
       plcAddress: { coil: 20, doorInput: 30 },
       door: "unknown",
     });

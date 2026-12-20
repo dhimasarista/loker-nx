@@ -15,16 +15,17 @@ type UserListRow = {
   created_at: string;
   must_change_password: number;
   disabled_at: string | null;
+  barcode: string | null;
 };
 
 const LIKE = "LIKE ? ESCAPE '\\'";
 
 const SPEC: PageSpec<UserListRow, User> = {
   select:
-    "u.id, u.email, u.name, u.role, u.created_at, u.must_change_password, u.disabled_at",
+    "u.id, u.email, u.name, u.role, u.created_at, u.must_change_password, u.disabled_at, u.barcode",
   from: "FROM users u",
-  searchWhere: `(u.name ${LIKE} OR u.email ${LIKE})`,
-  searchParams: 2,
+  searchWhere: `(u.name ${LIKE} OR u.email ${LIKE} OR u.barcode ${LIKE})`,
+  searchParams: 3,
   sortColumns: {
     createdAt: "u.created_at",
     name: "u.name COLLATE NOCASE",
@@ -42,10 +43,11 @@ const SPEC: PageSpec<UserListRow, User> = {
     createdAt: r.created_at,
     mustChangePassword: r.must_change_password === 1,
     disabledAt: r.disabled_at,
+    barcode: r.barcode ?? "",
   }),
 };
 
-/** One page of users, searched by name or email. Never returns hashes. */
+/** One page of users, searched by name, email or barcode. Never returns hashes. */
 export function queryUsers(db: Database, req: PageRequest): Page<User> {
   return queryPage(db, SPEC, req);
 }

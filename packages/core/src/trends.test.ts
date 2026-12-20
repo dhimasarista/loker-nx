@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { openDatabase } from "./database.js";
 import {
-  assignLocker,
   createUser,
   dataSince,
   lockersInUseAt,
-  releaseOwnLocker,
+  releaseLockerByAdmin,
   setUserDisabled,
   usersRegisteredByDay,
 } from "./index.js";
-import { addUser, at, DAY, freshDb, T0 } from "./test-helpers.js";
+import { addUser, at, DAY, freshDb, holdLocker, T0 } from "./test-helpers.js";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -28,23 +27,16 @@ describe("lockersInUseAt", () => {
     const db = freshDb(3);
     const a = addUser(db, "a@x.io");
     const b = addUser(db, "b@x.io");
-    assignLocker(
-      db,
-      { userId: a.id, lockerId: "A01", days: 2, actor: a.id },
-      at(0),
-    );
-    assignLocker(
-      db,
-      { userId: b.id, lockerId: "A02", days: 2, actor: b.id },
-      at(2 * HOUR),
-    );
-    releaseOwnLocker(db, b.id, at(5 * HOUR));
+    holdLocker(db, a.id, "A01", "stored", at(0));
+    holdLocker(db, b.id, "A02", "stored", at(2 * HOUR));
+    releaseLockerByAdmin(db, "A02", "admin", at(5 * HOUR));
 
     expect(lockersInUseAt(db, at(-HOUR))).toBe(0);
     expect(lockersInUseAt(db, at(0))).toBe(1);
     expect(lockersInUseAt(db, at(3 * HOUR))).toBe(2);
     expect(lockersInUseAt(db, at(5 * HOUR))).toBe(1);
-    expect(lockersInUseAt(db, at(2 * DAY))).toBe(0);
+    // No time limit: A01 is still in use days later.
+    expect(lockersInUseAt(db, at(30 * DAY))).toBe(1);
   });
 });
 

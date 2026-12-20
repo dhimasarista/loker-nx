@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   appendAudit,
-  assignLocker,
   clampInt,
   DEFAULT_PAGE_SIZE,
   escapeLike,
@@ -15,7 +14,7 @@ import {
   queryUsers,
   type Database,
 } from "./index.js";
-import { addUser, at, DAY, freshDb, T0 } from "./test-helpers.js";
+import { addUser, at, freshDb, holdLocker, T0 } from "./test-helpers.js";
 
 function seedAudit(db: Database, count: number) {
   for (let i = 0; i < count; i++) {
@@ -190,6 +189,11 @@ describe("queryUsers", () => {
       mustChangePassword: false,
       disabledAt: null,
     });
+    const code = budi.items[0]!.barcode;
+    expect(code).toMatch(/^LK/);
+    expect(
+      queryUsers(db, { q: code.toLowerCase() }).items.map((u) => u.email),
+    ).toEqual(["budi@kantor.id"]);
     expect(queryUsers(db, { q: "warga1", size: 50 }).total).toBe(11);
   });
 
@@ -218,52 +222,29 @@ describe("queryUsers", () => {
 
 describe("queryLockers", () => {
   it("pages lockers and shows the holder", () => {
-    const db = freshDb(12);
+    const db = freshDb(6);
     const user = addUser(db, "pemegang@x.id");
-    const assigned = assignLocker(
-      db,
-      { userId: user.id, lockerId: "A03", days: 2, actor: user.id },
-      T0,
-    );
-    expect(assigned.ok).toBe(true);
-    const page = queryLockers(db, { size: 5 }, at(1000));
-    expect(page.total).toBe(12);
-    expect(page.pageCount).toBe(3);
-    expect(page.items.map((l) => l.id)).toEqual([
-      "A01",
-      "A02",
-      "A03",
-      "A04",
-      "A05",
-    ]);
+    holdLocker(db, user.id, "A03");
+    const page = queryLockers(db, { size: 4 });
+    expect(page.total).toBe(6);
+    expect(page.pageCount).toBe(2);
+    expect(page.items.map((l) => l.id)).toEqual(["A01", "A02", "A03", "A04"]);
     expect(page.items[2]).toMatchObject({
       status: "assigned",
       holder: "pemegang@x.id",
     });
     expect(page.items[0]?.plcAddress).toEqual({ coil: 0, doorInput: 0 });
-    expect(
-      queryLockers(db, { q: "pemegang" }, at(1000)).items.map((l) => l.id),
-    ).toEqual(["A03"]);
-    expect(queryLockers(db, { q: "a1", size: 50 }, at(1000)).total).toBe(3);
-  });
-
-  it("releases expired rentals before listing", () => {
-    const db = freshDb(2);
-    const user = addUser(db, "lewat@x.id");
-    assignLocker(
-      db,
-      { userId: user.id, lockerId: "A01", days: 1, actor: user.id },
-      T0,
-    );
-    const later = queryLockers(db, {}, at(3 * DAY));
-    expect(later.items[0]).toMatchObject({ status: "available", holder: null });
+    expect(queryLockers(db, { q: "pemegang" }).items.map((l) => l.id)).toEqual([
+      "A03",
+    ]);
+    expect(queryLockers(db, { q: "a0", size: 50 }).total).toBe(6);
   });
 
   it("sorts by status and falls back on unknown keys", () => {
     const db = freshDb(3);
-    const byLabel = queryLockers(db, { sort: "label", dir: "desc" }, T0);
+    const byLabel = queryLockers(db, { sort: "label", dir: "desc" });
     expect(byLabel.items.map((l) => l.id)).toEqual(["A03", "A02", "A01"]);
-    expect(queryLockers(db, { sort: "coil" }, T0).sort).toBe("id");
+    expect(queryLockers(db, { sort: "coil" }).sort).toBe("id");
   });
 });
 

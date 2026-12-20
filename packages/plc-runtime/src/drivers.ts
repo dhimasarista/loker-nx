@@ -44,8 +44,8 @@ export type DriverManager = {
   close(): void;
 };
 
-export function readLockerMap(db: Database, now: Date): ModbusLocker[] {
-  return listLockers(db, now).map((l) => ({ id: l.id, address: l.plcAddress }));
+export function readLockerMap(db: Database): ModbusLocker[] {
+  return listLockers(db).map((l) => ({ id: l.id, address: l.plcAddress }));
 }
 
 function mapKey(lockers: readonly ModbusLocker[]): string {
@@ -98,7 +98,7 @@ export function createDriverManager(
 
   const refresh = async (): Promise<void> => {
     loadedAt = now().getTime();
-    const lockers = readLockerMap(db, now());
+    const lockers = readLockerMap(db);
     const nextKey = mapKey(lockers);
     if (nextKey === key) return;
     try {
@@ -133,7 +133,7 @@ export function createDriverManager(
       const server = options.modbusServer;
       if (!server) return;
       server.setInUse(
-        listLockers(db, now())
+        listLockers(db)
           .filter((l) => l.status === "assigned")
           .map((l) => l.id),
       );

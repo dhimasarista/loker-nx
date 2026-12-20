@@ -71,25 +71,6 @@ export function plcOnlineEmail(input: {
   };
 }
 
-export function rentalEndingEmail(input: {
-  readonly name: string;
-  readonly lockerLabel: string;
-  readonly endsAt: Date;
-  readonly url?: string;
-}): EmailContent {
-  const link = input.url ? `\n\nBuka dashboard: ${input.url}` : "";
-  return {
-    subject: `[Loker] Masa pakai ${input.lockerLabel} segera habis`,
-    text:
-      `Halo ${input.name},\n\n` +
-      `Masa pakai ${input.lockerLabel} berakhir pada ${formatWhen(input.endsAt)}. ` +
-      `Ambil barangmu sebelum itu, atau tekan Perpanjang di dashboard bila masih perlu. ` +
-      `Setelah waktu habis, loker kembali tersedia untuk orang lain.` +
-      link +
-      SIGNATURE,
-  };
-}
-
 export function plcClientPendingEmail(input: {
   readonly ip: string;
   readonly unitId: number | null;

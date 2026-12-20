@@ -1,12 +1,12 @@
 import net from "node:net";
 import {
   approvePlcClient,
-  assignLocker,
   getPlcStatus,
   listLockers,
   listPlcClients,
   recordAttempt,
-  releaseOwnLocker,
+  releaseLockerByAdmin,
+  scanBarcode,
   revokePlcClient,
   setLockerDisabled,
 } from "@loker/core";
@@ -106,7 +106,7 @@ function loopFixture() {
   const now = () => new Date();
   const f = fixture(now());
   const driver = new ModbusServerDriver({
-    lockers: readLockerMap(f.db, now()),
+    lockers: readLockerMap(f.db),
     onlineMs: 300,
   });
   const loop = createPlcLoop({
@@ -120,7 +120,7 @@ function loopFixture() {
 }
 
 function doorOf(db: ReturnType<typeof fixture>["db"], id: string) {
-  return listLockers(db, new Date()).find((l) => l.id === id)?.door;
+  return listLockers(db).find((l) => l.id === id)?.door;
 }
 
 describe("Modbus server mode over real TCP", () => {
@@ -460,40 +460,36 @@ describe("Modbus server mode: in-use LED coils over real TCP", () => {
     expect(await leds(plc)).toEqual([true, false, false]);
   });
 
-  it("drops to 0 on release and follows a new rental", async () => {
+  it("drops to 0 on release and follows a new assignment", async () => {
     const t = ledFixture();
     const { port } = await serve(t.driver);
     const plc = await plcClient(port);
     await t.loop.tick();
-    expect(releaseOwnLocker(t.db, t.userId, t.now()).ok).toBe(true);
+    expect(releaseLockerByAdmin(t.db, "A01", t.adminId, t.now()).ok).toBe(true);
     await t.loop.tick();
     expect(await leds(plc)).toEqual([false, false, false]);
-    const again = assignLocker(
-      t.db,
-      { userId: t.userId, lockerId: "A03", days: 1, actor: t.userId },
-      t.now(),
-    );
+    const again = scanBarcode(t.db, t.barcode, "store", "A03", t.now());
     expect(again.ok).toBe(true);
     await t.loop.tick();
     expect(await leds(plc)).toEqual([false, false, true]);
   });
 
-  it("drops to 0 once the rental expired", async () => {
+  it("stays 1 days later: nothing expires", async () => {
     const t = ledFixture();
     const { port } = await serve(t.driver);
     const plc = await plcClient(port);
     await t.loop.tick();
     expect((await leds(plc))[0]).toBe(true);
-    t.jump(2 * DAY);
+    t.jump(30 * DAY);
     await t.loop.tick();
-    expect(await leds(plc)).toEqual([false, false, false]);
+    expect(await leds(plc)).toEqual([true, false, false]);
   });
 
   it("keeps a disabled locker at 0", async () => {
     const t = ledFixture();
     const { port } = await serve(t.driver);
     const plc = await plcClient(port);
-    releaseOwnLocker(t.db, t.userId, t.now());
+    releaseLockerByAdmin(t.db, "A01", t.adminId, t.now());
     expect(setLockerDisabled(t.db, "A01", true, "admin", t.now()).ok).toBe(
       true,
     );

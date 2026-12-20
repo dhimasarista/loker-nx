@@ -1,90 +1,94 @@
-import { MAX_BOOKING_DAYS } from "@loker/contracts";
 import { describe, expect, it } from "vitest";
 import {
-  assignLocker,
-  extendOwnAssignment,
   getActiveAssignment,
+  getCommand,
+  getUserStatus,
   listAudit,
-  type Database,
+  listLockers,
+  releaseLockerByAdmin,
+  requestAdminUnlock,
 } from "./index.js";
-import { addUser, at, DAY, freshDb, T0 } from "./test-helpers.js";
+import { addUser, at, freshDb, holdLocker, plcUp, T0 } from "./test-helpers.js";
 
-function book(db: Database, days: number) {
-  const user = addUser(db, "u@x.io");
-  assignLocker(
-    db,
-    { userId: user.id, lockerId: "A01", days, actor: user.id },
-    T0,
-  );
-  return user;
-}
+describe("getActiveAssignment", () => {
+  it("returns the user's locker with its phase, or null", () => {
+    const db = freshDb();
+    const user = addUser(db, "u@x.io");
+    expect(getActiveAssignment(db, user.id)).toBeNull();
+    holdLocker(db, user.id, "A02", "depositing");
+    expect(getActiveAssignment(db, user.id)).toMatchObject({
+      lockerId: "A02",
+      lockerLabel: "Loker A02",
+      phase: "depositing",
+      door: "unknown",
+      startsAt: T0.toISOString(),
+    });
+  });
+});
 
-describe("extendOwnAssignment", () => {
-  it("adds days to the current end, not to now", () => {
-    const db = freshDb(1);
-    const user = book(db, 2);
-    const result = extendOwnAssignment(db, user.id, 3, at(DAY));
-    expect(result).toMatchObject({
+describe("getUserStatus", () => {
+  it("returns the barcode and the locker with its phase", () => {
+    const db = freshDb();
+    const user = addUser(db, "u@x.io");
+    expect(getUserStatus(db, user.id)).toEqual({
+      barcode: user.barcode,
+      assignment: null,
+    });
+    holdLocker(db, user.id, "A03", "retrieving");
+    expect(getUserStatus(db, user.id)).toEqual({
+      barcode: user.barcode,
+      assignment: { lockerLabel: "Loker A03", phase: "retrieving" },
+    });
+    expect(getUserStatus(db, "ghost")).toBeNull();
+  });
+});
+
+describe("releaseLockerByAdmin", () => {
+  it("frees the locker, keeps history and cancels queued unlocks", () => {
+    const db = freshDb();
+    const user = addUser(db, "u@x.io");
+    const admin = addUser(db, "admin@x.io", "admin");
+    const id = holdLocker(db, user.id, "A01");
+    plcUp(db);
+    const unlock = requestAdminUnlock(db, admin, "A01", T0);
+    if (!unlock.ok) throw new Error(unlock.message);
+
+    expect(releaseLockerByAdmin(db, "A01", admin.id, at(1000))).toEqual({
       ok: true,
-      value: { endsAt: at(5 * DAY).toISOString(), lockerId: "A01" },
+      value: { lockerId: "A01" },
     });
-    expect(getActiveAssignment(db, user.id, at(DAY))?.endsAt).toBe(
-      at(5 * DAY).toISOString(),
-    );
-  });
-
-  it("refuses to go past the maximum remaining time", () => {
-    const db = freshDb(1);
-    const user = book(db, MAX_BOOKING_DAYS - 1);
-    expect(extendOwnAssignment(db, user.id, 2, T0)).toMatchObject({
-      ok: false,
-      code: "validation_failed",
-      message: expect.stringContaining(String(MAX_BOOKING_DAYS)),
+    expect(getActiveAssignment(db, user.id)).toBeNull();
+    expect(listLockers(db)[0]?.status).toBe("available");
+    expect(getCommand(db, unlock.value.commandId)).toMatchObject({
+      status: "expired",
+      error: "locker released",
     });
-    expect(extendOwnAssignment(db, user.id, 1, T0).ok).toBe(true);
-    // Time already used makes room again.
-    expect(extendOwnAssignment(db, user.id, 2, at(2 * DAY)).ok).toBe(true);
-  });
-
-  it("cannot extend an expired assignment", () => {
-    const db = freshDb(1);
-    const user = book(db, 1);
-    expect(extendOwnAssignment(db, user.id, 1, at(DAY + 1))).toMatchObject({
-      ok: false,
+    expect(
+      db
+        .prepare("SELECT status, released_at FROM assignments WHERE id = ?")
+        .get(id),
+    ).toEqual({ status: "released", released_at: at(1000).toISOString() });
+    expect(listAudit(db, 1)[0]).toMatchObject({
+      action: "admin_release",
+      lockerId: "A01",
+    });
+    expect(releaseLockerByAdmin(db, "A01", admin.id, at(2000))).toMatchObject({
       code: "not_found",
     });
   });
 
-  it("needs an active assignment", () => {
+  it("does not touch commands already sent", () => {
     const db = freshDb(1);
     const user = addUser(db, "u@x.io");
-    expect(extendOwnAssignment(db, user.id, 1, T0)).toEqual({
-      ok: false,
-      code: "not_found",
-      message: "Kamu belum memakai loker",
-    });
-  });
-
-  it("rejects invalid days", () => {
-    const db = freshDb(1);
-    const user = book(db, 1);
-    for (const days of [0, -1, 1.5, MAX_BOOKING_DAYS + 1, Number.NaN]) {
-      expect(extendOwnAssignment(db, user.id, days, T0)).toMatchObject({
-        ok: false,
-        code: "validation_failed",
-      });
-    }
-  });
-
-  it("writes an audit row", () => {
-    const db = freshDb(1);
-    const user = book(db, 1);
-    extendOwnAssignment(db, user.id, 2, T0);
-    expect(listAudit(db, 1)[0]).toMatchObject({
-      action: "extend",
-      lockerId: "A01",
-      result: "ok",
-      detail: "+2 hari",
-    });
+    const admin = addUser(db, "admin@x.io", "admin");
+    holdLocker(db, user.id, "A01");
+    plcUp(db);
+    const unlock = requestAdminUnlock(db, admin, "A01", T0);
+    if (!unlock.ok) throw new Error(unlock.message);
+    db.prepare("UPDATE commands SET status = 'sent' WHERE id = ?").run(
+      unlock.value.commandId,
+    );
+    releaseLockerByAdmin(db, "A01", admin.id, at(1000));
+    expect(getCommand(db, unlock.value.commandId)?.status).toBe("sent");
   });
 });

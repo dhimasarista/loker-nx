@@ -7,7 +7,6 @@ import {
   passwordResetEmail,
   plcOfflineEmail,
   plcOnlineEmail,
-  rentalEndingEmail,
   readMailConfig,
   smtpTransport,
   type MailConfig,
@@ -156,28 +155,5 @@ describe("templates", () => {
       plcOnlineEmail({ downForMs: 90 * 60_000, endpoint: "rtu COM3 9600" })
         .text,
     ).toContain("1 jam 30 menit");
-  });
-});
-
-describe("rental ending template", () => {
-  it("names the locker, the end time and the optional link", () => {
-    const withUrl = rentalEndingEmail({
-      name: "Budi",
-      lockerLabel: "Loker A01",
-      endsAt: new Date("2026-12-07T10:00:00Z"),
-      url: "http://10.0.0.2:3000/app/dashboard",
-    });
-    expect(withUrl.subject).toBe("[Loker] Masa pakai Loker A01 segera habis");
-    expect(withUrl.text).toContain("Halo Budi");
-    expect(withUrl.text).toContain("Loker A01");
-    expect(withUrl.text).toContain("Perpanjang");
-    expect(withUrl.text).toContain("http://10.0.0.2:3000/app/dashboard");
-
-    const noUrl = rentalEndingEmail({
-      name: "Budi",
-      lockerLabel: "Loker A01",
-      endsAt: new Date("2026-12-07T10:00:00Z"),
-    });
-    expect(noUrl.text).not.toContain("http");
   });
 });

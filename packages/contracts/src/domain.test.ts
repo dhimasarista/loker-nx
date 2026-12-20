@@ -61,20 +61,26 @@ describe("assignmentSchema", () => {
     lockerId: "A01",
     userId: "user-1",
     startsAt: T0,
-    endsAt: T1,
     status: "active",
+    phase: "stored",
+    releasedAt: null,
   };
 
-  it("accepts an assignment that ends after it starts", () => {
+  it("accepts an active assignment with a phase", () => {
     expect(assignmentSchema.safeParse(base).success).toBe(true);
   });
 
-  it("rejects an assignment that ends before it starts", () => {
+  it("accepts a released assignment with its end", () => {
     const result = assignmentSchema.safeParse({
       ...base,
-      startsAt: T1,
-      endsAt: T0,
+      status: "released",
+      releasedAt: T1,
     });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects an unknown phase", () => {
+    const result = assignmentSchema.safeParse({ ...base, phase: "booked" });
     expect(result.success).toBe(false);
   });
 });

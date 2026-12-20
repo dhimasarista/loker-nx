@@ -314,9 +314,10 @@ describe("DriverManager in Modbus server mode", () => {
     manager.refreshIndicators();
     expect(server.vector.getCoil(2000, 1)).toBe(true);
     expect(server.vector.getCoil(2001, 1)).toBe(false);
+    // No time limit: still in use days later.
     clock.advance(2 * 24 * 60 * 60 * 1000);
     manager.refreshIndicators();
-    expect(server.vector.getCoil(2000, 1)).toBe(false);
+    expect(server.vector.getCoil(2000, 1)).toBe(true);
   });
 
   it("refreshes no indicators for the other drivers", () => {

@@ -17,7 +17,7 @@ function setup() {
   const jobs: { fn: () => void; at: number; cancelled: boolean }[] = [];
   const ms = () => clock.now().getTime();
   const driver = new ModbusServerDriver({
-    lockers: readLockerMap(f.db, clock.now()),
+    lockers: readLockerMap(f.db),
     clock: ms,
     schedule: (fn, delay) => {
       const job = { fn, at: ms() + delay, cancelled: false };

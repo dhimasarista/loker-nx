@@ -10,15 +10,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_DAYS = 90;
 
 /**
- * Lockers with a rental running at `at`. Released rentals end at their
- * release time, so this matches what the monitor showed back then (an
- * extension moves the end forward, as the hourly usage query also assumes).
+ * Lockers assigned at `at`: started by then and not yet released, so this
+ * matches what the monitor showed back then.
  */
 export function lockersInUseAt(db: Database, at: Date): number {
   const moment = iso(at);
   const row = db
     .prepare(
-      "SELECT COUNT(DISTINCT locker_id) AS n FROM assignments WHERE starts_at <= ? AND ends_at > ?",
+      `SELECT COUNT(DISTINCT locker_id) AS n FROM assignments
+       WHERE starts_at <= ? AND (released_at IS NULL OR released_at > ?)`,
     )
     .get(moment, moment) as { n: number };
   return row.n;

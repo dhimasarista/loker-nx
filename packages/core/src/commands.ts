@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import type { CommandStatus } from "@loker/contracts";
-import { getActiveAssignment } from "./assignments.js";
 import { appendAudit } from "./audit.js";
 import { transaction, type Database } from "./database.js";
 import { getPlcStatus } from "./plc-status.js";
@@ -43,15 +42,59 @@ function toCommand(r: CommandRow): StoredCommand {
   };
 }
 
+export type QueuedUnlock = {
+  readonly commandId: string;
+  readonly status: CommandStatus;
+  /** False when an unlock for the locker was already in flight. */
+  readonly created: boolean;
+};
+
 /**
- * The only way a door opens. Checks ownership (admins may open any enabled
- * locker), refuses while the PLC loop is not running, de-duplicates double taps, and
- * writes command + audit in one transaction. Presence checks and rate
- * limiting are checked by the caller before this.
+ * Queues an unlock for the PLC loop, or returns the one already in flight
+ * for that locker (a double tap or a second scan opens the door once). The
+ * caller checks who may open it and writes the audit row.
  */
-export function requestUnlock(
+export function enqueueUnlock(
   db: Database,
-  user: Pick<User, "id" | "role">,
+  lockerId: string,
+  requestedBy: string,
+  now: Date,
+): QueuedUnlock {
+  const inFlight = db
+    .prepare(
+      `SELECT id, status FROM commands
+       WHERE locker_id = ? AND status IN ('pending', 'sent') AND expires_at > ?`,
+    )
+    .get(lockerId, iso(now)) as
+    { id: string; status: CommandStatus } | undefined;
+  if (inFlight) {
+    return { commandId: inFlight.id, status: inFlight.status, created: false };
+  }
+  const id = randomUUID();
+  db.prepare(
+    `INSERT INTO commands
+       (id, type, locker_id, requested_by, status, error, created_at, expires_at, updated_at)
+     VALUES (?, 'unlock', ?, ?, 'pending', NULL, ?, ?, ?)`,
+  ).run(
+    id,
+    lockerId,
+    requestedBy,
+    iso(now),
+    iso(new Date(now.getTime() + COMMAND_TTL_MS)),
+    iso(now),
+  );
+  return { commandId: id, status: "pending", created: true };
+}
+
+/**
+ * Admin opens any enabled locker from the Kelola table, e.g. to help someone
+ * whose door did not open. Users never call this: their doors open through
+ * the station scan. Refuses while the PLC loop is not running, and writes
+ * command + audit in one transaction. Rate limiting is the caller's.
+ */
+export function requestAdminUnlock(
+  db: Database,
+  actor: Pick<User, "id" | "role">,
   lockerId: string,
   now: Date,
 ): Result<{ commandId: string; status: CommandStatus }> {
@@ -63,7 +106,7 @@ export function requestUnlock(
       appendAudit(
         db,
         {
-          actor: user.id,
+          actor: actor.id,
           action: "unlock_request",
           lockerId,
           result: "denied",
@@ -73,54 +116,32 @@ export function requestUnlock(
       );
       return fail(code, message);
     };
+    if (actor.role !== "admin") {
+      return deny("forbidden", "Hanya admin yang boleh membuka loker dari web");
+    }
     const locker = getLocker(db, lockerId);
     if (!locker) return deny("not_found", "Loker tidak ditemukan");
-    if (locker.status === "disabled")
+    if (locker.status === "disabled") {
       return deny("forbidden", "Loker nonaktif");
-    if (user.role !== "admin") {
-      const active = getActiveAssignment(db, user.id, now);
-      if (active?.lockerId !== lockerId) {
-        return deny("forbidden", "Loker ini bukan milikmu");
-      }
     }
     if (!getPlcStatus(db, now).loopRunning) {
       return deny("device_offline", "Perangkat loker sedang offline");
     }
-    const inFlight = db
-      .prepare(
-        `SELECT id, status FROM commands
-         WHERE locker_id = ? AND status IN ('pending', 'sent') AND expires_at > ?`,
-      )
-      .get(lockerId, iso(now)) as
-      { id: string; status: CommandStatus } | undefined;
-    if (inFlight)
-      return ok({ commandId: inFlight.id, status: inFlight.status });
-
-    const id = randomUUID();
-    db.prepare(
-      `INSERT INTO commands
-         (id, type, locker_id, requested_by, status, error, created_at, expires_at, updated_at)
-       VALUES (?, 'unlock', ?, ?, 'pending', NULL, ?, ?, ?)`,
-    ).run(
-      id,
-      lockerId,
-      user.id,
-      iso(now),
-      iso(new Date(now.getTime() + COMMAND_TTL_MS)),
-      iso(now),
-    );
-    appendAudit(
-      db,
-      {
-        actor: user.id,
-        action: "unlock_request",
-        lockerId,
-        result: "ok",
-        detail: id,
-      },
-      now,
-    );
-    return ok({ commandId: id, status: "pending" as const });
+    const queued = enqueueUnlock(db, lockerId, actor.id, now);
+    if (queued.created) {
+      appendAudit(
+        db,
+        {
+          actor: actor.id,
+          action: "unlock_request",
+          lockerId,
+          result: "ok",
+          detail: queued.commandId,
+        },
+        now,
+      );
+    }
+    return ok({ commandId: queued.commandId, status: queued.status });
   });
 }
 
