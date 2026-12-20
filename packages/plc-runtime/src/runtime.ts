@@ -109,7 +109,8 @@ export async function startPlcRuntime(
         error: describeError(error),
       });
     }
-    s7.start();
+    // The loop's first tick then sees the PLC as it is, not "no exchange yet".
+    await s7.start();
   }
 
   const mailer = options.mailer ?? null;

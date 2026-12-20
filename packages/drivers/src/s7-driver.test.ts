@@ -232,9 +232,10 @@ describe("S7Driver: one exchange", () => {
 describe("S7Driver: poll loop", () => {
   it("polls every pollMs and stops cleanly", async () => {
     const { driver, link, advance, jobs } = harness();
-    driver.start();
-    driver.start();
-    await flush();
+    await driver.start();
+    // The first exchange has settled when start() resolves.
+    expect(driver.status().lastExchangeAt).toBe(1_000_000);
+    await driver.start();
     expect(link.calls.filter((c) => c.startsWith("read"))).toHaveLength(1);
     advance(200);
     await flush();

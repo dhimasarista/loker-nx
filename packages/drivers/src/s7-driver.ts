@@ -86,11 +86,16 @@ export class S7Driver extends RegisterLink {
     );
   }
 
-  /** Starts polling; the first exchange runs at once. */
-  start(): void {
-    if (this.running) return;
+  /**
+   * Starts polling. Resolves once the first exchange settled (succeeded or
+   * failed, within the link timeout), so a caller can wait for the first
+   * real state before reading it. Never rejects.
+   */
+  start(): Promise<void> {
+    if (this.running) return Promise.resolve();
     this.running = true;
-    void this.loop();
+    const first = this.loop();
+    return this.inFlight ? this.inFlight.then(() => undefined) : first;
   }
 
   /**
