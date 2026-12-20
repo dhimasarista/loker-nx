@@ -211,9 +211,6 @@ importers:
       '@loker/plc-runtime':
         specifier: workspace:*
         version: link:../../packages/plc-runtime
-      '@loker/signed-token':
-        specifier: workspace:*
-        version: link:../../packages/signed-token
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -367,12 +364,6 @@ importers:
       modbus-serial:
         specifier: ^8.0.25
         version: 8.0.25(supports-color@7.2.0)
-    devDependencies:
-      '@types/node':
-        specifier: ^26.6.11
-        version: 26.6.11
-
-  packages/signed-token:
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
