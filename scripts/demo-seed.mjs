@@ -1,18 +1,29 @@
-// Demo data for `pnpm demo` only: eight demo users and seven rentals of
-// different lengths, written through the real core functions with a
-// back-dated clock, so assignments and audit rows are real rows. Runs only
-// while the database has no non-admin user, and never in production.
+// Demo data for `pnpm demo` only: eight demo users with barcodes and the six
+// lockers A01..A06 in a believable state, written through the real core
+// functions (scanBarcode, the PLC command path, door readings) with a
+// back-dated clock, so assignments, events and audit rows are real rows.
+// Runs only while the database has no non-admin user, and never in
+// production.
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 // DEMO_PASSWORD overrides it, for a demo that is reachable from the internet.
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? "demo-12345";
-// Explicit override of the site default (6): the demo rentals below use
-// lockers up to A10. SEED_LOCKERS still wins when set.
-const DEFAULT_LOCKERS = 12;
+// The site default; SEED_LOCKERS still wins when set (core caps it at 6).
+const DEFAULT_LOCKERS = 6;
+// Heartbeat owner of the seed's fake PLC loop, released at the end so the
+// real loop of the web process takes over at once.
+const SEED_OWNER = "demo-seed";
+// How long the fake PLC takes to report a door after an unlock or a close.
+const DOOR_OPEN_DELAY = 2 * 1000;
+const DOOR_CLOSE_DELAY = 40 * 1000;
+
+/** Days ago each demo user registered, demo1 first. */
+const REGISTERED_AGO = [12, 10, 9, 6, 5, 3, 2, 1].map((d) => d * DAY);
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -23,24 +34,53 @@ export function demoDbPath(env = process.env) {
 }
 
 /**
- * Rentals in start order, because each call expires what has already ended
- * at its own clock. `startAgo`, `releaseAgo` and `extendAgo` count back from now.
+ * Station scans, oldest first. `close: true` means the door is opened and
+ * closed again afterwards (Simpan -> stored, Ambil -> released). Without it
+ * the door is left as it was, so the PLC simulator starting later does not
+ * see an open -> closed change and the phase stays as seeded.
+ *
+ * Result: A01 and A02 stored, A03 depositing, A04 retrieving, A05 used and
+ * released yesterday, A06 never used.
  */
-const RENTALS = [
-  { user: 4, locker: "A05", startAgo: 3 * DAY, days: 1 }, // expired
-  { user: 2, locker: "A02", startAgo: 30 * HOUR, days: 2 }, // ends in 18 h
-  { user: 1, locker: "A01", startAgo: 23 * HOUR, days: 1 }, // ends in 1 h
-  {
-    user: 6,
-    locker: "A08",
-    startAgo: 20 * HOUR,
-    days: 1,
-    releaseAgo: 12 * HOUR,
-  },
-  { user: 3, locker: "A03", startAgo: 10 * HOUR, days: 3 },
-  { user: 7, locker: "A10", startAgo: 8 * HOUR, days: 2 },
-  { user: 5, locker: "A07", startAgo: 5 * HOUR, days: 5, extendAgo: 2 * HOUR },
-];
+const SCANS = [
+  { user: 1, intent: "store", locker: "A01", ago: 2 * DAY, close: true },
+  { user: 5, intent: "store", locker: "A05", ago: 30 * HOUR, close: true },
+  { user: 4, intent: "store", locker: "A04", ago: 26 * HOUR, close: true },
+  { user: 5, intent: "retrieve", ago: 12 * HOUR, close: true },
+  { user: 2, intent: "store", locker: "A02", ago: 6 * HOUR, close: true },
+  { user: 4, intent: "retrieve", ago: 1 * MINUTE },
+  { user: 3, intent: "store", locker: "A03", ago: 3 * MINUTE },
+].sort((a, b) => b.ago - a.ago);
+
+/** What the PLC loop would do with the unlock the scan queued. */
+function runPlc(core, db, at) {
+  for (const command of core.takePendingCommands(db, at)) {
+    if (core.markCommandSent(db, command.id, at)) {
+      core.finishCommand(db, command.id, { ok: true }, at);
+    }
+  }
+}
+
+function playScan(core, db, barcode, scan, at) {
+  core.recordHeartbeat(db, true, at, SEED_OWNER);
+  const result = core.scanBarcode(
+    db,
+    barcode,
+    scan.intent,
+    scan.locker ?? null,
+    at,
+  );
+  if (!result.ok) return false;
+  runPlc(core, db, at);
+  if (scan.close) {
+    const lockerId = result.value.lockerId;
+    const opened = new Date(at.getTime() + DOOR_OPEN_DELAY);
+    const closed = new Date(at.getTime() + DOOR_CLOSE_DELAY);
+    core.applyDoorStates(db, [{ lockerId, door: "open" }], opened);
+    core.applyDoorStates(db, [{ lockerId, door: "closed" }], closed);
+  }
+  return true;
+}
 
 export async function seedDemo(dbPath = demoDbPath()) {
   if (process.env.NODE_ENV === "production") return { seeded: false };
@@ -52,7 +92,7 @@ export async function seedDemo(dbPath = demoDbPath()) {
     core.seedLockers(
       db,
       Number(process.env.SEED_LOCKERS ?? DEFAULT_LOCKERS),
-      at(4 * DAY),
+      at(14 * DAY),
     );
     const others = db
       .prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'user'")
@@ -60,37 +100,31 @@ export async function seedDemo(dbPath = demoDbPath()) {
     if (others.n > 0) return { seeded: false };
 
     const passwordHash = await core.hashPassword(DEMO_PASSWORD);
-    const ids = new Map();
-    for (let i = 1; i <= 8; i++) {
+    const users = new Map();
+    REGISTERED_AGO.forEach((ago, index) => {
+      const n = index + 1;
       const created = core.createUser(
         db,
         {
-          email: `demo${i}@loker.local`,
-          name: `Demo ${i}`,
+          email: `demo${n}@loker.local`,
+          name: `Demo ${n}`,
           passwordHash,
           role: "user",
         },
-        at(4 * DAY),
+        at(ago),
       );
-      if (created.ok) ids.set(i, created.value.id);
-    }
+      if (created.ok) users.set(n, created.value);
+    });
 
-    let rentals = 0;
-    for (const r of RENTALS) {
-      const userId = ids.get(r.user);
-      if (!userId) continue;
-      const result = core.assignLocker(
-        db,
-        { userId, lockerId: r.locker, days: r.days, actor: userId },
-        at(r.startAgo),
-      );
-      if (!result.ok) continue;
-      rentals++;
-      if (r.releaseAgo) core.releaseOwnLocker(db, userId, at(r.releaseAgo));
-      if (r.extendAgo) core.extendOwnAssignment(db, userId, 1, at(r.extendAgo));
+    let scans = 0;
+    for (const scan of SCANS) {
+      const user = users.get(scan.user);
+      if (user && playScan(core, db, user.barcode, scan, at(scan.ago))) {
+        scans++;
+      }
     }
-    core.expireAssignments(db, new Date(now));
-    return { seeded: true, users: ids.size, rentals };
+    core.releasePlcRuntime(db, SEED_OWNER);
+    return { seeded: true, users: users.size, scans };
   } finally {
     db.close();
   }

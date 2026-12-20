@@ -1,6 +1,6 @@
 // Demo without hardware: one process, the web (dev) with the PLC runtime on
-// the simulator inside it, on data/loker.db. Demo admin and dev secrets
-// apply only when unset.
+// the simulator inside it, on data/loker.db. The demo admin applies only
+// when unset.
 import { spawn, spawnSync } from "node:child_process";
 import process from "node:process";
 import { seedDemo } from "./demo-seed.mjs";
@@ -27,7 +27,7 @@ try {
   const demo = await seedDemo();
   if (demo.seeded) {
     console.log(
-      `Demo: ${demo.users} pengguna demo (demo1..demo8@loker.local) dan ${demo.rentals} penyewaan ditambahkan.`,
+      `Demo: ${demo.users} pengguna demo (demo1..demo8@loker.local) dan ${demo.scans} scan di loker ditambahkan.`,
     );
   }
 } catch (error) {
