@@ -31,6 +31,7 @@ Alur demo: daftar di web dan buka halaman Status untuk melihat barcode, lalu Sim
 - Kontrak runtime: [docs/superpowers/specs/2026-12-05-runtime-contract.md](docs/superpowers/specs/2026-12-05-runtime-contract.md)
 - Operasional dan deployment: [docs/operasional.md](docs/operasional.md) (alur barcode, upgrade dari pemesanan), skrip di `deploy/windows`
 - Deploy di server Linux dengan pm2 (first run, redeploy, rollback): [docs/deploy-pm2.md](docs/deploy-pm2.md)
+- Deploy di Windows dengan pm2: [docs/deploy-windows-pm2.md](docs/deploy-windows-pm2.md)
 - Layar HMI dan scanner: [docs/hmi.md](docs/hmi.md)
 - Desain: [docs/superpowers/specs/2026-11-23-loker-nx-design.md](docs/superpowers/specs/2026-11-23-loker-nx-design.md)
 - Rencana: [docs/superpowers/plans/2026-11-23-loker-nx-plan.md](docs/superpowers/plans/2026-11-23-loker-nx-plan.md)
