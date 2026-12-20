@@ -1,15 +1,15 @@
 # loker-nx
 
-Sistem loker berbasis PLC dan web. Pengguna mendaftar dan membuka loker lewat web di HP, PLC menggerakkan solenoid, dan satu monitor di lokasi menampilkan status seluruh loker. Satu PC menjalankan semuanya dan tetap berfungsi tanpa internet.
+Sistem loker berbasis PLC dan web. Pengguna mendaftar di web dan mendapat barcode tetap. Di lokasi, layar HMI dengan scanner barcode USB dipakai untuk Simpan (pilih loker, scan, pintu terbuka, tutup pintu: tersimpan) dan Ambil (scan, pintu terbuka, tutup pintu: loker dilepas). Tidak ada batas waktu, maksimal 6 loker. PLC menggerakkan solenoid, dan satu monitor di lokasi menampilkan status seluruh loker. Satu PC menjalankan semuanya dan tetap berfungsi tanpa internet.
 
 Status: Fase 0 sampai 9 selesai di level software, berjalan penuh di atas simulator. Yang masih menunggu pelanggan: peta register PLC final dan uji di meja dengan PLC asli (lihat pertanyaan di dokumen desain).
 
-| Bagian                                                            | Isi                                                                                                                                  |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `apps/web`                                                        | Next.js, satu proses: `/login` (masuk dan daftar), `/app/dashboard` (pengguna dan admin), API, SSE, dan PLC runtime                  |
-| `packages/plc-runtime`                                            | PLC runtime di dalam proses web: perintah ke PLC lewat Modbus TCP/RTU, server Modbus TCP, atau simulator, status pintu, backup malam |
-| `packages/core`                                                   | Skema SQLite (`node:sqlite`) dan seluruh logika domain                                                                               |
-| `packages/contracts`, `packages/drivers`, `packages/signed-token` | Skema zod, driver PLC, token HMAC                                                                                                    |
+| Bagian                                                      | Isi                                                                                                                                                 |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`                                                  | Next.js, satu proses: `/login` (masuk dan daftar), `/app/dashboard` (status dan barcode pengguna, monitor admin), `/hmi`, API, SSE, dan PLC runtime |
+| `packages/plc-runtime`                                      | PLC runtime di dalam proses web: perintah ke PLC lewat Modbus TCP/RTU, server Modbus TCP, atau simulator, status pintu, backup malam                |
+| `packages/core`                                             | Skema SQLite (`node:sqlite`) dan seluruh logika domain                                                                                              |
+| `packages/contracts`, `packages/drivers`, `packages/mailer` | Skema zod, driver PLC, email (lupa password, alert PLC)                                                                                             |
 
 ## Menjalankan
 
@@ -25,9 +25,10 @@ pnpm e2e            # Playwright: build web, jalankan alur kritis di Chromium
 pnpm format:check
 ```
 
-Alur demo: buka web dari HP atau browser, login, Pakai loker, Buka. Simulator membuka pintu dan menutupnya lagi setelah 5 detik.
+Alur demo: daftar di web dan buka halaman Status untuk melihat barcode, lalu Simpan dan Ambil lewat layar HMI ([docs/hmi.md](docs/hmi.md)). Simulator membuka pintu dan menutupnya lagi setelah 5 detik, dan penutupan itu memindahkan tahap (tersimpan, lalu dilepas). Pada database kosong, demo mengisi enam loker dan pengguna demo1 sampai demo8@loker.local.
 
 - Kontrak runtime: [docs/superpowers/specs/2026-12-05-runtime-contract.md](docs/superpowers/specs/2026-12-05-runtime-contract.md)
-- Operasional dan deployment: [docs/operasional.md](docs/operasional.md), skrip di `deploy/windows`
+- Operasional dan deployment: [docs/operasional.md](docs/operasional.md) (alur barcode, upgrade dari pemesanan), skrip di `deploy/windows`
+- Layar HMI dan scanner: [docs/hmi.md](docs/hmi.md)
 - Desain: [docs/superpowers/specs/2026-11-23-loker-nx-design.md](docs/superpowers/specs/2026-11-23-loker-nx-design.md)
 - Rencana: [docs/superpowers/plans/2026-11-23-loker-nx-plan.md](docs/superpowers/plans/2026-11-23-loker-nx-plan.md)

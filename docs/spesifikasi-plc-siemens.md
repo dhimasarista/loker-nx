@@ -4,7 +4,7 @@ Dokumen ini untuk programmer PLC. Isinya alamat Modbus, ketentuan yang wajib dii
 
 ## Tujuan
 
-PC loker-nx menyimpan data penyewaan dan perintah buka. PLC menggerakkan solenoid, membaca limit switch pintu, dan menyalakan LED tiap loker. Keduanya bertukar data lewat Modbus TCP:
+PC loker-nx menyimpan data pemakaian loker dan perintah buka. PLC menggerakkan solenoid, membaca limit switch pintu, dan menyalakan LED tiap loker. Keduanya bertukar data lewat Modbus TCP:
 
 - PLC membaca permintaan buka dari loker-nx, memicu solenoid, lalu memberi ack.
 - PLC menulis status pintu (limit switch) ke loker-nx.
@@ -55,7 +55,7 @@ Semua alamat di tabel ini adalah alamat protokol Modbus, yaitu angka yang benar-
 |---|---|---|---|
 | Coil unlock 0 sampai 5 | loker-nx menulis 1, PLC menulis 0 (ack) | Baca FC01, ack dengan FC05 per loker | 1 = ada permintaan buka. PLC menulis 0 setelah pulse solenoid selesai |
 | Coil pintu 1000 sampai 1005 | PLC | Tulis FC05 atau FC15 | 1 = pintu TERBUKA, 0 = pintu tertutup |
-| Coil LED 2000 sampai 2005 | loker-nx | Baca FC01 | 1 = loker sedang dipakai (disewa), 0 = kosong atau nonaktif |
+| Coil LED 2000 sampai 2005 | loker-nx | Baca FC01 | 1 = loker sedang dipakai, 0 = kosong atau nonaktif |
 
 Catatan:
 - PLC menulis 1 ke coil unlock diabaikan. Hanya loker-nx yang membuat permintaan buka.
@@ -89,7 +89,7 @@ Status pintu ditulis setiap siklus. loker-nx melupakan status pintu bila PLC hil
 
 ### Watchdog
 
-Setiap request valid (baca atau tulis) dari IP yang sudah disetujui menjaga PLC tetap online di loker-nx. Tanpa request selama 10 detik, loker-nx menandai PLC offline, tombol Buka ditolak, dan admin mendapat email bila SMTP aktif. Siklus di atas selalu memenuhi syarat ini.
+Setiap request valid (baca atau tulis) dari IP yang sudah disetujui menjaga PLC tetap online di loker-nx. Tanpa request selama 10 detik, loker-nx menandai PLC offline, scan di HMI dan tombol Buka ditolak, dan admin mendapat email bila SMTP aktif. Siklus di atas selalu memenuhi syarat ini.
 
 ## Daftar periksa MB_CLIENT di TIA Portal
 
@@ -141,7 +141,7 @@ Tiga hal ini tidak bisa dipastikan dari sisi loker-nx dan dibuktikan dengan Wire
 4. Jalankan Wireshark dan cek ketiga hal di Perlu dicek di bangku.
 5. Di **Alat uji I/O**, Pulse coil 0. Solenoid Q0.0 harus menyala 2 detik, lalu coil kembali 0 karena ack PLC. Ulangi untuk coil 1 sampai 5 dan cocokkan dengan Q0.1 sampai Q0.5.
 6. Tekan dan lepas limit switch I0.0. Status pintu A01 di dashboard atau di Baca input (alamat 0, mode server) harus berubah antara terbuka dan tertutup, dengan terbuka benar-benar berarti pintu terbuka. Ulangi untuk I0.1 sampai I0.5.
-7. Sewakan loker A01 ke akun uji. LED Q0.6 harus menyala dalam sekitar 1 detik. Lepas sewa, LED harus mati. Ulangi untuk loker lain dan cocokkan dengan Q0.7, Q1.0, Q1.1, Q8.0, Q8.1.
+7. Pakai loker A01 dengan akun uji (scan Simpan di HMI). LED Q0.6 harus menyala dalam sekitar 1 detik. Lepas loker itu (scan Ambil dan tutup pintu, atau Lepas di Kelola), LED harus mati. Ulangi untuk loker lain dan cocokkan dengan Q0.7, Q1.0, Q1.1, Q8.0, Q8.1.
 8. Nonaktifkan loker kosong dari dashboard. LED-nya tetap mati.
 9. Cabut kabel jaringan PLC lebih dari 10 detik. Keenam LED harus mati, loker-nx menampilkan PLC offline, lalu keduanya pulih setelah kabel dipasang tanpa restart apa pun.
 10. Uji tombol Buka dari HP untuk tiap loker.

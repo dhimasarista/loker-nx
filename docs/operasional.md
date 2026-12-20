@@ -9,23 +9,46 @@ Untuk operator di lokasi dan untuk serah terima. Semua perintah dijalankan dari 
 | `loker-web` | Windows service (WinSW) | Satu proses: web di port 3000 (login, dashboard, API, SSE) dan PLC runtime di dalamnya (ambil perintah dari SQLite, kirim ke PLC lewat Modbus, baca sensor pintu, backup malam) |
 | `data\loker.db` | File SQLite (WAL) | Satu-satunya database, juga jalur perintah antara web dan PLC loop |
 
-PLC adalah satu-satunya perangkat luar. Cek status service: `Get-Service loker-web`. Log ada di `data\logs\loker-web*.log`. Saat start, log menulis baris `PLC runtime starting` berisi driver, endpoint, alamat listen (`none` bila tidak ada port yang dibuka), dan `pollMs`. Pengaturan PLC yang tidak valid dicatat di log, web tetap jalan, dan PLC tampil "status tidak terbaca".
+PLC adalah satu-satunya perangkat yang dikendalikan. Di lokasi ada juga layar HMI dengan scanner barcode USB (lihat Alur pemakaian). Cek status service: `Get-Service loker-web`. Log ada di `data\logs\loker-web*.log`. Saat start, log menulis baris `PLC runtime starting` berisi driver, endpoint, alamat listen (`none` bila tidak ada port yang dibuka), dan `pollMs`. Pengaturan PLC yang tidak valid dicatat di log, web tetap jalan, dan PLC tampil "status tidak terbaca".
+
+## Alur pemakaian
+
+Tidak ada pemesanan dan tidak ada batas waktu. Setiap pengguna punya satu barcode tetap, dan pintu loker hanya dibuka lewat scan di layar HMI di lokasi.
+
+1. **Daftar.** Pengguna mendaftar di web (`/login`, Daftar) dan langsung masuk ke halaman **Status**. Di sana ada barcode Code 128 miliknya (`LK` + 10 karakter, tanpa huruf O/I dan angka 0/1 supaya tidak tertukar) dengan kode tertulis di bawahnya, tombol **Cetak**, dan status lokernya. Barcode yang sama ada di halaman Akun. Barcode tidak berubah kecuali admin membuatkan yang baru.
+2. **Simpan.** Di layar HMI pengguna memilih Simpan, memilih loker yang kosong, lalu menscan barcode dengan scanner USB. Sistem menetapkan loker itu (tahap `depositing`, "Taruh barangmu dan tutup pintu") dan membuka pintunya lewat PLC. Saat sensor pintu melaporkan terbuka lalu tertutup, barang dianggap tersimpan (tahap `stored`).
+3. **Ambil.** Pengguna memilih Ambil di HMI dan menscan barcode yang sama. Loker yang sama terbuka (tahap `retrieving`, "Ambil barangmu dan tutup pintu"). Saat pintu tertutup lagi, loker dilepas dan kembali Tersedia.
+
+Halaman Status di web mengikuti tahap ini sendiri (SSE), jadi pengguna bisa melihatnya di HP. Cara kerja layar HMI, scanner, dan alamatnya dijelaskan di [hmi.md](hmi.md).
+
+Hal yang perlu diketahui operator:
+
+- **Pintu tidak pernah tertutup.** Tahap hanya berpindah saat sensor melaporkan pintu terbuka lalu tertutup. Selama pintu terbuka, loker muncul di **Perlu perhatian** pada monitor ("Pintu terbuka, menunggu barang disimpan" atau "... diambil"). Tutup pintunya di lokasi; tahap berpindah sendiri. Kalau pintu macet sebelum barang masuk, pengguna boleh scan Simpan lagi (pintu dibuka ulang) atau scan Ambil untuk membatalkan. Sensor yang rusak atau PLC yang offline membuat tahap tertahan sampai pintu terbaca lagi.
+- **Lepas paksa.** Pengguna pergi tanpa scan Ambil, barcode hilang, atau sensor rusak: admin membuka Kelola, tab Loker, tombol **Lepas**. Loker langsung Tersedia; barang yang masih di dalam menjadi urusan admin. Tombol **Buka** di tabel yang sama membuka pintu tanpa mengubah pemakaian.
+- **Maksimal 6 loker.** Satu lemari, enam loker (`A01` sampai `A06`). Halaman Sistem menyembunyikan form tambah loker setelah ada enam. Database lama yang sudah punya lebih dari enam loker tidak diubah, tetapi HMI hanya menampilkan enam yang pertama.
+- **Tidak ada lagi** masa sewa, perpanjangan, pengingat email masa pakai, tombol Buka dan Lepas untuk pengguna, maupun bukti kehadiran (Network/GPS). Semua itu sudah dihapus.
 
 ## Deployment (sekali)
 
 1. Pasang Node.js 24 LTS, lalu `corepack enable` (pnpm 12).
 2. Salin repo ke PC, misalnya `C:\loker-nx`.
 3. Isi `apps\web\.env` dari `apps\web\.env.example`. Semua pengaturan, termasuk PLC, ada di file ini:
-   - `PRESENCE_SECRET`: string acak minimal 32 karakter, untuk menandatangani cookie GPS. Buat dengan `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
-   - `PUBLIC_BASE_URL`: alamat PC di Wi-Fi lokasi, misalnya `http://192.168.1.10:3000`. Beri PC IP statis atau reservasi DHCP.
+   - `PUBLIC_BASE_URL`: alamat PC di Wi-Fi lokasi (dipakai tautan lupa password), misalnya `http://192.168.1.10:3000`. Beri PC IP statis atau reservasi DHCP.
    - `ADMIN_EMAIL`, `ADMIN_PASSWORD`: admin pertama.
    - PLC: `DRIVER=modbus` dan `MODBUS_*` sesuai PLC (loker-nx membaca PLC sebagai Modbus master, TCP atau RTU/RS485), atau `DRIVER=modbus-server` bila PLC yang menyambung ke PC (lihat Mode server Modbus). `DRIVER=simulated` untuk uji tanpa perangkat keras.
 4. PowerShell sebagai Administrator: `.\deploy\windows\harden.ps1` (tambah `-ModbusServerPort 502 -PlcAddress <IP PLC>` bila `DRIVER=modbus-server`), lalu `.\deploy\windows\install.ps1`. `install.ps1` membangun web dengan `pnpm nx run @loker/web:build` dan mendaftarkan service `loker-web`.
 5. BIOS: nyala otomatis setelah listrik kembali.
 
-### Upgrade lokasi yang masih memakai kiosk
+### Upgrade ke alur barcode
 
-Kiosk dan pemeriksaan QR sudah dihapus. Di `apps\web\.env`, ganti nama `QR_SECRET` menjadi `PRESENCE_SECRET` (nilainya boleh tetap), lalu hapus `KIOSK_TOKEN` dan `WIFI_NAME`. Tanpa `PRESENCE_SECRET` web menolak start di production. Hapus shortcut kiosk di `shell:startup`, folder `C:\loker-kiosk`, dan auto-login akun kiosk bila tidak dipakai lagi. Pengaturan kehadiran yang tersimpan tetap berlaku untuk Network dan GPS; isian QR lama diabaikan.
+Berlaku untuk lokasi yang masih memakai pemesanan dari web, kiosk, atau pemeriksaan QR. Sekali saja:
+
+1. `git pull`, `pnpm install`, lalu `.\deploy\windows\install.ps1`.
+2. Di `apps\web\.env`, hapus `PRESENCE_SECRET`, `QR_SECRET`, `KIOSK_TOKEN`, dan `WIFI_NAME`. Variabel itu tidak ada lagi dan tidak dibaca; web juga tidak butuh secret apa pun untuk start.
+3. Hapus shortcut kiosk di `shell:startup`, folder `C:\loker-kiosk`, dan auto-login akun kiosk bila masih ada.
+4. Pasang layar HMI dan scanner USB sesuai [hmi.md](hmi.md).
+
+Saat service start, database dimigrasi otomatis: setiap pengguna lama mendapat barcode, pemakaian yang masih berjalan menjadi tahap `stored` (pemiliknya cukup scan Ambil), kolom masa pakai dan pengingat dihapus, dan pengaturan bukti kehadiran tidak dipakai lagi. Pengguna melihat barcode-nya di halaman Status setelah masuk.
 
 ### Upgrade lokasi lama yang masih memakai dua service
 
@@ -44,7 +67,8 @@ Tabel status lama diganti nama menjadi `plc_status` otomatis saat service start,
 
 - [ ] `Get-Service loker-web` Running, startup Automatic.
 - [ ] HP di Wi-Fi lokasi bisa membuka `PUBLIC_BASE_URL`.
-- [ ] Dari HP: login, Pakai, Buka: pintu terbuka.
+- [ ] Dari HP: daftar akun, halaman Status menampilkan barcode.
+- [ ] Di HMI: Simpan, scan barcode itu, pintu terbuka, tutup pintu: Status di HP menjadi "Barangmu tersimpan di ...". Ambil, scan, tutup pintu: loker kembali Tersedia.
 - [ ] Cabut kabel PLC: dashboard menampilkan "perangkat offline" dalam 5 detik. Colok lagi: pulih tanpa restart.
 - [ ] Restart PC: service hidup lagi tanpa disentuh.
 - [ ] `data\backups\` berisi file setelah jam 02:00, atau jalankan backup manual sekali.
@@ -57,7 +81,7 @@ Tabel status lama diganti nama menjadi `plc_status` otomatis saat service start,
 
 - **HTTP polos bisa disadap.** Tanpa HTTPS, cookie sesi dan password lewat di Wi-Fi tanpa enkripsi. Siapa pun yang tersambung ke Wi-Fi yang sama (PSK bersama) bisa mencurinya dan memakai akun korban, termasuk akun admin. Minimal: nyalakan **client isolation** di access point dan pakai Wi-Fi khusus loker dengan password sendiri. Lebih baik: pasang HTTPS dan isi `PUBLIC_BASE_URL` dengan `https://...`; cookie otomatis jadi `Secure`.
 - Web dijalankan lewat `apps\web\server.mjs`, bukan `next start`, supaya IP klien untuk rate limit diambil dari koneksi dan tidak bisa dipalsukan lewat header `X-Forwarded-For`. Kalau ada reverse proxy di mesin yang sama (misalnya nginx di belakang tunnel), isi `TRUST_PROXY=true`: `X-Forwarded-For` hanya dipercaya dari koneksi loopback, dan proxy wajib mengisinya dari header yang dipercaya (misalnya `CF-Connecting-IP`). Tanpa itu semua klien terlihat sebagai IP proxy.
-- Web menolak start di production bila `PRESENCE_SECRET` atau `ADMIN_PASSWORD` masih berisi contoh.
+- Web menolak start di production bila `ADMIN_PASSWORD` masih berisi contoh.
 - Service berjalan sebagai LocalSystem (bawaan WinSW). Untuk lokasi yang menuntut lebih, buat akun lokal tanpa hak admin, beri hak tulis hanya ke `data\`, lalu isi `<serviceaccount>` di `deploy\windows\loker-web.xml`.
 - `install.ps1` memeriksa SHA256 WinSW sebelum memakainya.
 - Mode `DRIVER=modbus-server` membuka port Modbus TCP (default 502) di PC. Modbus tidak punya autentikasi: siapa pun yang bisa menjangkau port itu bisa membuka loker. Port harus tetap di LAN/VLAN PLC, tidak terjangkau dari Wi-Fi pengguna, dan dibatasi firewall. PLC runtime hanya menjawab IP yang disetujui admin di halaman Sistem (atau `MODBUS_SERVER_ALLOW` bila diisi), tetapi IP bisa dipalsukan di segmen yang sama; lihat Keamanan port Modbus dan Persetujuan client PLC. `DRIVER=simulated` dan `DRIVER=modbus` tidak membuka port apa pun.
@@ -82,15 +106,15 @@ Tabel status lama diganti nama menjadi `plc_status` otomatis saat service start,
 Menu **Sistem** (khusus admin, `/app/system`) berisi:
 - **Koneksi PLC**: badge PLC online atau offline, driver, alamat koneksi (`tcp host:port`, `rtu COMx baud`, atau `listen host:port`), unit ID, error Modbus terakhir. Parameter koneksi tetap diatur di `apps\web\.env`, lalu `Restart-Service loker-web`.
 - **Permintaan koneksi PLC** (mode `modbus-server`): setujui, tolak, atau cabut IP client PLC. Lihat Persetujuan client PLC.
-- **Peta register**: coil dan input pintu tiap loker, dengan tombol Ubah alamat. PLC loop memuat peta baru dalam 5 detik.
+- **Peta register**: coil dan input pintu tiap loker, dengan tombol Change address. PLC loop memuat peta baru dalam 5 detik.
 - **Alat uji I/O**: baca input (FC02) dan pulse coil (FC05) di alamat mana pun, termasuk yang belum dipetakan. Ditolak selama PLC loop tidak berjalan.
 
 Langkah commissioning di lokasi:
 1. Pastikan Koneksi PLC menampilkan PLC online. Kalau offline, baca Error terakhir (timeout biasanya berarti IP, port, atau kabel; `illegal data address` berarti alamat di luar area PLC).
 2. Di Baca input, isi rentang alamat dari programmer PLC, nyalakan Pantau tiap detik. Buka pintu satu per satu dengan kunci manual dan catat alamat yang jadi ON.
 3. Di Pulse coil, kirim ON ke tiap alamat coil dan lihat pintu mana yang terbuka.
-4. Isi hasilnya lewat Ubah alamat (loker yang sudah ada) atau Dashboard, tab Loker (loker baru). Untuk menukar alamat dua loker, pindahkan salah satunya ke alamat kosong dulu.
-5. Uji tombol Buka dari HP untuk tiap loker.
+4. Isi hasilnya lewat Change address di peta register (loker yang sudah ada) atau Add locker di bawahnya (loker baru, selama belum ada enam). Untuk menukar alamat dua loker, pindahkan salah satunya ke alamat kosong dulu.
+5. Uji tiap loker: Buka dari tabel loker di Kelola, lalu satu putaran Simpan dan Ambil lewat scan di HMI.
 
 Alamat di sini adalah alamat protokol Modbus (mulai dari 0). Kalau programmer PLC memberi alamat gaya 00001/10001, kurangi 1 dan buang digit awalnya.
 
@@ -100,16 +124,16 @@ Isi `SMTP_*` dan `MAIL_FROM` di `apps\web\.env`, lalu `Restart-Service loker-web
 - **Lupa password**: tombol di halaman masuk. Tautan berlaku 30 menit dan sekali pakai. Butuh `PUBLIC_BASE_URL`.
 - **Alert PLC**: semua admin menerima email bila PLC offline lebih dari `ALERT_AFTER_MS` (default 1 menit), dan sekali lagi saat PLC kembali. Dikirim oleh PLC runtime. Kalau service atau PC mati (atau listrik padam), tidak ada email sama sekali.
 - **Client PLC baru**: di mode `modbus-server`, admin menerima email saat IP baru menunggu persetujuan.
-- **Pengingat masa pakai**: web mengirim satu email ke pengguna sekitar 24 jam sebelum masa pakai habis (rental 1 hari langsung dapat). Kalau pengiriman gagal, dicoba lagi tiap menit. Pengguna bisa menekan Perpanjang di dashboard, maksimal sisa waktu 30 hari; setelah diperpanjang, pengingat dikirim lagi mendekati waktu berakhir yang baru.
 - Untuk uji di PC pengembang: jalankan Papercut SMTP, isi `SMTP_HOST=localhost` dan `SMTP_PORT=25`. Semua email tertangkap di Papercut, tidak ada yang keluar ke internet.
 - Kalau email tidak sampai, cek log `loker-web` (`alert email failed` atau `[mail]`).
 
 ### Mengelola loker dan pengguna
 
-Masuk sebagai admin. Loker baru ditambahkan di halaman Sistem; menetapkan, melepas, dan menonaktifkan loker serta mengelola pengguna ada di halaman Kelola.
-- Tambah loker (halaman Sistem, di bawah peta register): isi ID, label, nomor coil, dan nomor input pintu sesuai peta register PLC. PLC loop memuat peta baru dalam 5 detik.
+Masuk sebagai admin. Loker baru ditambahkan di halaman Sistem; melepas, membuka, dan menonaktifkan loker serta mengelola pengguna ada di halaman Kelola. Loker tidak bisa ditetapkan dari web: pemakaian selalu dimulai dengan scan Simpan di HMI.
+- Tambah loker (halaman Sistem, di bawah peta register): isi ID, label, nomor coil, dan nomor input pintu sesuai peta register PLC. PLC loop memuat peta baru dalam 5 detik. Maksimal 6 loker; setelah itu form diganti tulisan "Maksimal 6 loker".
 - Ganti loker rusak: Nonaktifkan (harus dilepas dulu bila sedang dipakai). Aktifkan lagi setelah diperbaiki.
-- Tetapkan loker ke pengguna atau lepas paksa: tombol di tabel loker (halaman Kelola).
+- Lepas paksa atau buka pintu: tombol Lepas dan Buka di tabel loker (halaman Kelola). Kolom Tahap menunjukkan Menyimpan, Tersimpan, atau Mengambil.
+- Barcode hilang atau tersebar: tab Pengguna, **Barcode baru** (ada konfirmasi). Barcode lama langsung tidak berlaku, loker yang sedang dipakai tetap milik pengguna itu. Tabel pengguna bisa dicari dengan nama, email, atau barcode.
 - Jadikan admin: tab Pengguna. Admin terakhir tidak bisa diturunkan.
 - Pengguna lupa password dan email tidak aktif: tab Pengguna, Reset password. Sistem menampilkan password sementara sekali saja; berikan ke pengguna. Pengguna dikeluarkan dari semua perangkat dan wajib membuat password baru saat masuk.
 - Nonaktifkan akun: tab Pengguna, Nonaktifkan. Pengguna tidak bisa masuk dan semua sesinya diputus; riwayat dan audit tetap ada. Harus lepas lokernya dulu bila sedang dipakai. Akunmu sendiri dan admin aktif terakhir tidak bisa dinonaktifkan.
@@ -122,11 +146,17 @@ Tab Audit menampilkan 100 kejadian terakhir: siapa, aksi, loker, hasil. Aksi pen
 | Aksi | Arti |
 |---|---|
 | `login` denied | Password salah atau email tidak dikenal |
-| `book`, `release`, `extend`, `admin_assign`, `admin_release` | Perubahan pemakaian loker (`extend` = pengguna memperpanjang, detail `+N hari`) |
-| `unlock_request` ok / denied | Permintaan buka, ditolak bila bukan pemilik, loker nonaktif, atau perangkat offline |
+| `scan_assign` ok / denied | Scan Simpan: loker ditetapkan dan dibuka (denied = loker pilihan sudah dipakai atau semua penuh) |
+| `scan_reopen` | Scan Simpan lagi sebelum pintu tertutup, pintu dibuka ulang |
+| `scan_retrieve` | Scan Ambil, loker dibuka untuk mengambil barang |
+| `scan_denied` | Barcode tidak dikenal atau milik akun nonaktif |
+| `door_stored` | Pintu tertutup setelah Simpan, barang tersimpan |
+| `door_released` | Pintu tertutup setelah Ambil, loker dilepas |
+| `admin_release` | Admin melepas paksa loker |
+| `barcode_regenerate` | Admin membuat barcode baru untuk pengguna (detail = email) |
+| `unlock_request` ok / denied | Admin menekan Buka di tabel loker, ditolak bila bukan admin, loker nonaktif, atau perangkat offline |
 | `unlock_done`, `unlock_failed` | Hasil dari PLC loop |
 | `unlock_expired` | PLC loop tidak mengambil perintah dalam 15 detik |
-| `assignment_expired` | Masa pakai habis, loker kembali tersedia |
 | `locker_rewire` | Alamat coil atau input pintu loker diubah |
 | `io_write_coil` | Admin mengirim pulse coil dari halaman Sistem |
 | `password_reset_request` ok / denied | Permintaan tautan lupa password (denied = email tidak terdaftar) |
@@ -184,7 +214,7 @@ Alamat adalah alamat protokol Modbus, mulai dari 0. N = nomor coil loker, D = no
 | N | Coil | PLC | FC05 per loker, nilai 0 (FC15 diterima, tetapi blok FC15 ikut meng-ack loker lain, jadi jangan dipakai untuk ack) | Ack: PLC sudah memproses permintaan, perintah ditandai selesai |
 | 1000 + D | Coil | PLC | FC05 (atau FC15) | Status pintu: ON = terbuka, OFF = tertutup |
 | 1000 + D | Discrete input, input register | Tidak bisa ditulis | FC02, FC04 | Nilai yang sama dengan coil 1000 + D, hanya untuk dibaca balik |
-| 2000 + N | Coil | loker-nx | PLC membaca dengan FC01 | LED terpakai: 1 = loker sedang disewa, 0 = kosong atau nonaktif. Tulisan PLC ke sini diabaikan |
+| 2000 + N | Coil | loker-nx | PLC membaca dengan FC01 | LED terpakai: 1 = loker sedang dipakai, 0 = kosong atau nonaktif. Tulisan PLC ke sini diabaikan |
 | Alamat lain | | | | Dibaca 0. Tulis diterima dan diabaikan, tanpa exception |
 
 Perilaku:
@@ -192,7 +222,7 @@ Perilaku:
 - Bila PLC tidak menulis 0 sebelum perintah kedaluwarsa (15 detik sejak dibuat), PLC runtime menghapus coil sendiri dan perintah gagal dengan `io_error`, sama seperti mode master. Pengecualian yang sama berlaku: bila PLC sudah melaporkan pintu terbuka, perintah dianggap berhasil.
 - Saat PLC offline, Buka langsung gagal dengan kode `offline` dan coil tidak dinaikkan.
 - PLC menulis 1 ke coil N diabaikan; hanya PLC runtime yang menaikkan permintaan buka.
-- Coil LED 2000 + N dibaca ulang dari database tiap tick PLC loop (`POLL_MS`), jadi sewa baru, sewa dilepas, sewa kedaluwarsa, dan loker dinonaktifkan terlihat di LED dalam satu tick. PLC menyalin bit ini ke output LED loker.
+- Coil LED 2000 + N dibaca ulang dari database tiap tick PLC loop (`POLL_MS`), jadi loker yang baru dipakai lewat scan, dilepas, atau dinonaktifkan terlihat di LED dalam satu tick. PLC menyalin bit ini ke output LED loker.
 - Saat service start atau restart, semua coil permintaan buka mulai dari 0. Tidak ada coil yang tertinggal di 1.
 - Status pintu tampil "?" sampai PLC menulisnya, dan kembali "?" bila PLC hilang lebih lama dari `MODBUS_SERVER_ONLINE_MS`. Karena itu PLC sebaiknya menulis status pintu saat berubah dan juga berkala (misalnya tiap 5 detik), supaya status terisi lagi setelah service restart.
 - PLC online selama ada request valid (unit id cocok) dalam `MODBUS_SERVER_ONLINE_MS`. Kalau tidak, event `plc_offline`, alert email, dan halaman Sistem bekerja seperti mode master.
@@ -232,26 +262,22 @@ Alamat di atas alamat protokol mulai dari 0. Bila UWP IDE menampilkan alamat gay
 | Kejadian | Yang terjadi | Tindakan |
 |---|---|---|
 | Listrik mati | Pintu mengikuti perilaku solenoid (fail-secure atau fail-safe, keputusan pelanggan). Software tidak bisa membuka pintu. | Pelepas darurat manual. Setelah listrik kembali PC nyala sendiri (BIOS) dan service hidup. |
-| Service `loker-web` mati | Pengguna tidak bisa login atau membuka, pintu tidak dipantau. Perintah lama kedaluwarsa. Tidak ada email. | Service restart otomatis. Cek `data\logs\loker-web*.log`. |
-| PLC loop berhenti, web masih jalan | Web menolak Buka dan alat uji I/O dengan "perangkat offline" (heartbeat lebih dari 5 detik). | Cek log `loker-web`, lalu `Restart-Service loker-web`. |
+| Service `loker-web` mati | Pengguna tidak bisa login, scan di HMI tidak berjalan, pintu tidak dipantau. Perintah lama kedaluwarsa. Tidak ada email. | Service restart otomatis. Cek `data\logs\loker-web*.log`. |
+| PLC loop berhenti, web masih jalan | Scan di HMI, Buka dari Kelola, dan alat uji I/O ditolak dengan "perangkat offline" (heartbeat lebih dari 5 detik). Tidak ada loker yang ditetapkan selama itu. | Cek log `loker-web`, lalu `Restart-Service loker-web`. |
 | Dua proses memakai database yang sama (misalnya dev server yang lupa dimatikan) | Proses kedua tidak menjalankan PLC loop dan menulis log `another PLC runtime is active on this database, standing by` sampai proses pertama berhenti atau diam 5 detik. | Matikan proses yang tidak dipakai. |
-| PLC tercabut atau mati | Event `plc_offline`, semua pintu tampil "?", Buka ditolak. Admin menerima email setelah `ALERT_AFTER_MS` bila SMTP aktif. | Colok lagi, PLC runtime menyambung ulang sendiri. |
+| PLC tercabut atau mati | Event `plc_offline`, semua pintu tampil "?", scan dan Buka ditolak. Admin menerima email setelah `ALERT_AFTER_MS` bila SMTP aktif. | Colok lagi, PLC runtime menyambung ulang sendiri. |
 | Disk penuh | SQLite gagal menulis, web menjawab error. | Hapus backup lama dan log di `data\`. |
 | SMTP mati | Lupa password menampilkan "Email gagal dikirim", alert PLC hanya tercatat di log. Fungsi loker tidak terpengaruh. | Cek server SMTP dan isian `SMTP_*`. |
-| Jam PC salah | Cookie GPS dan sesi kedaluwarsa terlalu cepat atau lambat. | Cek `w32tm /query /status`. |
+| Pintu tidak pernah tertutup, atau sensor pintu rusak | Tahap tertahan di Menyimpan atau Mengambil; monitor menampilkan loker itu di Perlu perhatian. Tidak ada batas waktu yang melepasnya. | Tutup pintunya. Kalau sensor rusak atau pengguna sudah pergi: Lepas di Kelola, lalu Nonaktifkan sampai diperbaiki. |
+| Barcode pengguna hilang atau dipakai orang lain | Siapa pun yang memegang barcode itu bisa scan Ambil. | Barcode baru di tab Pengguna; yang lama langsung mati. |
+| Jam PC salah | Sesi habis terlalu cepat atau lambat, waktu di audit dan monitor salah. | Cek `w32tm /query /status`. |
 
 ## Mode demo tanpa perangkat keras
 
-Di laptop pengembang: `pnpm install`, lalu `pnpm demo`. Satu proses jalan: web di `http://localhost:3000` dengan PLC runtime memakai simulator: pintu terbuka saat Buka ditekan dan tertutup sendiri setelah 5 detik. Admin demo `admin@loker.local` / `admin12345`.
+Di laptop pengembang: `pnpm install`, lalu `pnpm demo`. Satu proses jalan: web di `http://localhost:3000` dengan PLC runtime memakai simulator: pintu terbuka saat ada perintah buka dan tertutup sendiri setelah 5 detik. Admin demo `admin@loker.local` / `admin12345`.
+
+Pada database kosong, demo menambahkan enam loker dan delapan pengguna `demo1` sampai `demo8@loker.local` (password `demo-12345`, atau `DEMO_PASSWORD`) lewat scan sungguhan dengan jam mundur: A01 dan A02 tersimpan, A03 sedang menyimpan, A04 sedang mengambil, A05 sudah dipakai dan dilepas, A06 belum pernah dipakai. Data demo hanya ditambahkan selama belum ada pengguna selain admin.
 
 ### Koneksi PLC
 
 Parameter koneksi (mode, alamat, port, unit ID, interval baca) diubah di halaman Sistem, kartu Koneksi PLC, dan disimpan di database. Menyimpan memulai ulang koneksi PLC di dalam service web; koneksi putus sebentar. Nilai yang tersimpan menimpa isian di `apps/web/.env`. Status koneksi PLC hanya tampil di halaman Sistem; dashboard, layar dinding, dan sisi pengguna tidak menampilkannya.
-
-### Bukti kehadiran (syarat tombol Buka)
-
-Halaman Sistem, kartu Bukti kehadiran. Dua pemeriksaan, Network dan GPS, masing-masing bisa dinyalakan atau dimatikan (default keduanya mati); semua yang menyala harus terpenuhi. Kalau gagal, user tetap bisa memakai web, hanya tombol Buka yang ditolak.
-
-- **Satu jaringan dengan lokasi**: permintaan harus datang langsung dari subnet Wi-Fi lokasi (isi misalnya `192.168.1.0/24`). Lewat internet atau tunnel, alamatnya publik sehingga ditolak. Tidak bisa dipalsukan dari luar, tapi butuh `TRUST_PROXY` mati atau proxy yang mengisi `X-Forwarded-For` dengan benar.
-- **Dekat dengan lokasi (GPS)**: HP melaporkan posisinya, server membandingkan dengan titik lokasi dan radius (default 100 m, 10 sampai 5000 m). Bila lolos, server memasang cookie bertanda tangan `PRESENCE_SECRET` yang berlaku 5 menit. Butuh HTTPS dan izin lokasi di browser; pembacaan yang kurang tepat dari radius ditolak. Posisi dikirim oleh HP, jadi aplikasi lokasi palsu bisa mengelabuinya: anggap ini penghalang, bukan bukti.
-- Semua mati: siapa pun yang memegang loker bisa membukanya dari mana saja. Dicatat di audit setiap kali pengaturan disimpan.

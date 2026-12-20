@@ -4,7 +4,7 @@ Ringkasan cara kerja sistem loker untuk dibaca bersama klien. Semua diagram mema
 
 ## 1. Gambaran sistem
 
-Semua perangkat lunak berjalan di satu PC di lokasi. Pengguna memakai HP masing-masing lewat Wi-Fi lokasi; tidak perlu internet.
+Semua perangkat lunak berjalan di satu PC di lokasi; tidak perlu internet. Pengguna mendaftar dan melihat barcode-nya di HP lewat Wi-Fi lokasi. Pintu loker dibuka dengan menscan barcode itu di layar HMI di depan lemari.
 
 ```mermaid
 flowchart LR
@@ -12,8 +12,13 @@ flowchart LR
         HP["HP pengguna<br/>(browser)"]
     end
 
+    subgraph Stasiun["Di depan lemari"]
+        HMI["Layar HMI<br/>Simpan / Ambil"]
+        SCAN["Scanner barcode USB"]
+    end
+
     subgraph Lokasi["PC di lokasi"]
-        WEB["Aplikasi loker-nx (satu proses)<br/>login, pemesanan, tombol Buka,<br/>koneksi PLC"]
+        WEB["Aplikasi loker-nx (satu proses)<br/>daftar, barcode, scan,<br/>koneksi PLC"]
         DB[("Database")]
     end
 
@@ -27,6 +32,8 @@ flowchart LR
     MAIL["Server email"]
 
     HP -- "Wi-Fi lokasi" --> WEB
+    SCAN --> HMI
+    HMI -- "halaman web /hmi" --> WEB
     WEB <--> DB
     WEB <-- "Modbus" --> PLC
     PLC --> SOL
@@ -37,52 +44,54 @@ flowchart LR
 
 ## 2. Alur pengguna
 
+Tidak ada pemesanan dan tidak ada batas waktu. Satu barcode tetap per pengguna, dua kali scan per pemakaian.
+
 ```mermaid
 flowchart TD
     A([Mulai]) --> B{Sudah punya akun?}
     B -- Belum --> C[Daftar dengan<br/>email dan password]
     B -- Sudah --> D[Masuk]
-    C --> E[Dashboard]
+    C --> E[Halaman Status:<br/>barcode, bisa dicetak]
     D --> E
-    E --> F[Pilih loker yang tersedia<br/>dan lama pakai]
-    F --> G[Loker tercatat<br/>atas nama pengguna]
-    G --> H[Datang ke lokasi]
-    H --> J[Tekan Buka di HP]
-    J --> K[Pintu terbuka<br/>beberapa detik]
-    K --> L[Simpan atau ambil barang,<br/>tutup pintu]
-    L --> M{Masih dipakai?}
-    M -- Ya --> H
-    M -- Tidak --> N[Tekan Lepas]
-    M -- Masa pakai habis --> O[Loker dilepas otomatis]
-    N --> P([Loker tersedia lagi])
-    O --> P
+    E --> F[Di layar HMI:<br/>pilih Simpan,<br/>pilih loker kosong]
+    F --> G[Scan barcode]
+    G --> H[Pintu terbuka]
+    H --> I[Taruh barang,<br/>tutup pintu]
+    I --> J[Barang tersimpan]
+    J --> K[Kembali kapan saja:<br/>pilih Ambil, scan barcode]
+    K --> L[Pintu yang sama terbuka]
+    L --> M[Ambil barang,<br/>tutup pintu]
+    M --> N([Loker tersedia lagi])
 ```
 
-## 3. Saat tombol Buka ditekan
+## 3. Saat barcode discan
 
-Pintu hanya terbuka bila semua pemeriksaan lolos. Admin bisa menyalakan bukti kehadiran: HP harus tersambung ke Wi-Fi lokasi, atau posisi GPS HP harus dekat lokasi.
+Loker hanya dibuka bila barcode dikenal dan PLC sedang terhubung. Tahap pemakaian berpindah saat sensor melaporkan pintu tertutup, bukan saat tombol ditekan.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor U as Pengguna
+    participant H as Layar HMI
     participant W as Aplikasi web
     participant G as Koneksi PLC<br/>(di aplikasi yang sama)
     participant P as PLC dan loker
 
-    U->>W: Tekan Buka
-    W->>W: Periksa login, bukti kehadiran<br/>(Wi-Fi atau GPS bila dinyalakan),<br/>pemilik loker, perangkat online
+    U->>H: Pilih Simpan dan loker, scan barcode
+    H->>W: Kode barcode, Simpan, loker pilihan
+    W->>W: Periksa barcode, akun aktif,<br/>loker masih kosong, perangkat online
     alt Ada pemeriksaan yang gagal
-        W-->>U: Ditolak beserta alasannya
+        W-->>H: Ditolak beserta alasannya
     else Semua lolos
+        W->>W: Loker tercatat atas nama pengguna<br/>(tahap menyimpan)
         W->>G: Perintah buka loker (berlaku 15 detik)
         G->>P: Aktifkan kunci loker
+        W-->>H: "Pintu terbuka"
         P-->>G: Sensor: pintu terbuka
-        G-->>W: Perintah selesai
-        W-->>U: "Pintu terbuka"
         P-->>G: Sensor: pintu tertutup
-        G-->>W: Status pintu diperbarui
+        G->>W: Tahap menjadi tersimpan
     end
+    Note over U,P: Ambil berjalan sama: scan, pintu terbuka (tahap mengambil),<br/>pintu tertutup, loker dilepas.
 ```
 
 ## 4. Status loker
@@ -90,13 +99,20 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
     [*] --> Tersedia
-    Tersedia --> Dipakai: Pengguna memesan<br/>atau admin menetapkan
-    Dipakai --> Tersedia: Pengguna melepas
-    Dipakai --> Tersedia: Masa pakai habis
-    Dipakai --> Tersedia: Admin melepas paksa
+    Tersedia --> Menyimpan: Scan Simpan
+    Menyimpan --> Tersimpan: Pintu tertutup
+    Menyimpan --> Menyimpan: Scan Simpan lagi<br/>(pintu dibuka ulang)
+    Menyimpan --> Mengambil: Scan Ambil<br/>(batal menyimpan)
+    Tersimpan --> Mengambil: Scan Ambil
+    Mengambil --> Tersedia: Pintu tertutup
+    Menyimpan --> Tersedia: Admin melepas paksa
+    Tersimpan --> Tersedia: Admin melepas paksa
+    Mengambil --> Tersedia: Admin melepas paksa
     Tersedia --> Nonaktif: Admin menonaktifkan<br/>(rusak, perawatan)
     Nonaktif --> Tersedia: Admin mengaktifkan
 ```
+
+Menyimpan, Tersimpan, dan Mengambil adalah tahap dari status Dipakai. Pintu yang tidak pernah tertutup menahan tahapnya; monitor menampilkannya di Perlu perhatian sampai pintu ditutup atau admin melepas paksa.
 
 ## 5. Yang dikerjakan admin
 
@@ -107,14 +123,15 @@ flowchart LR
     ADM --> AU[Audit]
     ADM --> S[Sistem]
 
-    L --> L1[Tambah loker]
-    L --> L2[Tetapkan ke pengguna]
+    L --> L1[Tambah loker<br/>maksimal 6]
+    L --> L2[Buka pintu]
     L --> L3[Lepas paksa]
     L --> L4[Nonaktifkan<br/>atau aktifkan]
 
     U --> U1[Jadikan admin]
     U --> U2[Reset password dengan<br/>password sementara]
     U --> U3[Nonaktifkan akun]
+    U --> U4[Barcode baru bila<br/>yang lama hilang]
 
     AU --> AU1[Siapa membuka loker apa,<br/>kapan, hasilnya]
 
@@ -131,12 +148,16 @@ flowchart TD
     X --> P2[Aplikasi di PC berhenti]
     X --> P3[Listrik padam]
     X --> P4[Pengguna lupa password]
+    X --> P5[Pintu tidak ditutup]
 
-    P1 --> R1[Tombol Buka ditolak sementara<br/>layar menampilkan<br/>perangkat offline]
+    P5 --> R5[Loker tampil di<br/>Perlu perhatian]
+    R5 --> F6[Tutup pintu, atau admin<br/>melepas paksa]
+
+    P1 --> R1[Scan ditolak sementara,<br/>layar menampilkan<br/>perangkat offline]
     R1 --> A1[Email ke admin bila<br/>lebih dari 1 menit]
     A1 --> F1[Sambung kembali,<br/>sistem pulih sendiri,<br/>email pemberitahuan pulih]
 
-    P2 --> R2[Web dan tombol Buka<br/>tidak bisa dipakai sementara]
+    P2 --> R2[Web dan scan di HMI<br/>tidak bisa dipakai sementara]
     R2 --> F2[Service menyala<br/>ulang otomatis]
 
     P3 --> R3[Pintu mengikuti<br/>perilaku kunci,<br/>pelepas darurat manual]
@@ -153,7 +174,7 @@ flowchart TD
 flowchart LR
     K1[Peta alamat PLC final<br/>dari programmer PLC] --> T1[Isi lewat halaman Sistem]
     K2[Konfirmasi cara kerja kunci:<br/>timer solenoid di PLC,<br/>sensor ON saat pintu terbuka] --> T2[Uji di meja dengan PLC asli]
-    K3[Keputusan:<br/>lama pakai maksimal,<br/>perpanjangan, pembayaran,<br/>kunci fail-safe<br/>atau fail-secure] --> T3[Disesuaikan di aplikasi]
+    K3[Keputusan:<br/>pembayaran,<br/>kunci fail-safe<br/>atau fail-secure] --> T3[Disesuaikan di aplikasi]
     T1 --> T4[Uji di lokasi:<br/>cabut kabel, restart PC,<br/>listrik padam]
     T2 --> T4
     T3 --> T4

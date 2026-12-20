@@ -1,3 +1,5 @@
+Note (2026-12-19): the booking flow was replaced by the barcode scan flow; see git history.
+
 Note (2026-12-19): the kiosk and the QR presence check were removed; see git history.
 
 # loker-nx: Rencana Implementasi
