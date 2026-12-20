@@ -161,3 +161,31 @@ MOTION 1, honouring `prefers-reduced-motion` (all motion is behind `motion-safe:
 | Loker kosong       | Available lockers now                                                                      | None: disabled lockers have no history, so a past free count would be a guess           | None, same reason                                                                                                         |
 | Pintu terbuka      | Doors reported open now; a dash while the PLC is down, because then no door state is known | None: door states have no history                                                       | None                                                                                                                      |
 | Pengguna terdaftar | Accounts that can sign in                                                                  | New accounts per day, last 14 days, in rolling 24-hour windows (`usersRegisteredByDay`) | New accounts in the last 7 days, only when the database holds records older than 7 days                                   |
+
+## HMI (`/hmi`)
+
+The public screen at the lockers: a plain 7 inch monitor (800x480 or 1024x600, landscape) running a browser fullscreen. It replaces the wall view for locker users. Public route group outside `/app`: no rail, no session, no theme toggle. Flow logic is a pure reducer in `app/hmi/_components/hmi-flow.ts`; operating notes are in `docs/hmi.md`.
+
+- **Ground**: the whole screen is the hero surface (`hero`, `hero-foreground`, `hero-muted`, `hero-raised`, `hero-edge`), dark in both themes, so the state cells look the same as on the monitor map.
+- **Layout**: `fixed inset-0`, `overflow-hidden`, a column of top bar (wordmark, offline badge, Bantuan) and one screen. Sizes are viewport-height units with a pixel floor (`text-[max(40px,9dvh)]`, `h-[max(56px,13dvh)]`), so one layout fits 800x480 and 1024x600 without scrolling and grows on 1280x720. Checked with headless Edge at all three sizes: document scroll height equals the viewport.
+- **Home**: Simpan and Ambil as two equal light buttons (`hero-foreground` fill, `hero` text) taking about 60% of the height, the locker cells below in one row of up to six. Both actions are neutral: colour stays reserved for states.
+- **Locker cells**: the identity cell from the monitor. `ok-cell` Tersedia, `use-cell` Terpakai, `off-cell` with stripes Nonaktif, `cell-ink` text, the state always in words. Labels drop a leading "Loker " (`Loker A03` shows as `A03`).
+- **Pilih loker**: a 3-column grid; unavailable lockers use the off style with their state in words and do not respond. The pre-selected or tapped locker gets a solid `hero-foreground` ring with offset, a check icon and the word "Dipilih".
+- **Scan prompt and result**: the chosen locker in a large `ok-cell` block beside the text. The instruction line is at least 40px.
+- **Errors**: a warning triangle in `alert-cell`, the message as the headline, the next step in `hero-muted`, Kembali and Bantuan.
+- **Offline**: a `warn-cell` pill "Offline, mencoba lagi" with the wifi-off icon in the top bar while the 3 s status poll fails.
+- **Touch**: every control at least 48px high (main buttons 56px+), no hover states, `touch-manipulation`, `select-none`, long-press menu and pinch zoom blocked, viewport `maximum-scale=1`.
+- **Type**: Bricolage for labels, headlines and phone numbers (`tabular-nums`), Geist for the rest. Doto is not used here: dot-matrix digits are hard to read at arm's length on a small screen.
+
+Contrast, measured with the antislop contrast checker:
+
+| Pair                                                   | Ratio                  | Need        |
+| ------------------------------------------------------ | ---------------------- | ----------- |
+| `hero-foreground` on `hero` (light / dark theme)       | 16.58 / 19.07          | 4.5         |
+| `hero` text on the light button (`hero-foreground`)    | 16.58                  | 4.5         |
+| `hero-muted` on `hero` (light / dark theme)            | 7.65 / 8.79            | 4.5         |
+| `hero-foreground` on `hero-raised` (secondary button)  | 14.97                  | 4.5         |
+| `hero-edge` button edge on `hero` (light / dark theme) | 3.94 / 4.53            | 3 (UI edge) |
+| `cell-ink` on `ok-cell` / `use-cell` / `warn-cell`     | 10.47 / 8.25 / 11.96   | 4.5         |
+| `hero-foreground` on `off-cell`                        | 13.03                  | 4.5         |
+| `alert-cell` notice and icon on `hero` (dark theme)    | 8.32 (7.23 on #151515) | 4.5         |

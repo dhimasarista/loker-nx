@@ -1,8 +1,10 @@
+import { HELP_MAX_LENGTH, getHelpSettings } from "@loker/core";
 import { PageHeader } from "@/components/app/page-header";
 import { getDb } from "@/lib/server/db";
 import { requireAdmin } from "@/lib/server/session";
 import { loadSystem } from "@/lib/server/system-data";
 import { LiveUpdates } from "../dashboard/_components/live-updates";
+import { HelpCard } from "./_components/help-card";
 import { PlcClientsCard } from "./_components/plc-clients-card";
 import { ConnectionCard } from "./_components/connection-card";
 import { CreateLockerForm } from "./_components/create-locker-form";
@@ -32,6 +34,10 @@ export default async function SystemPage() {
         plc={data.plc}
         info={data.info}
         values={data.connection}
+      />
+      <HelpCard
+        settings={getHelpSettings(getDb())}
+        maxLength={HELP_MAX_LENGTH}
       />
       {data.info?.driver === "modbus-server" || data.plcClients.length > 0 ? (
         <PlcClientsCard clients={data.plcClients} />
