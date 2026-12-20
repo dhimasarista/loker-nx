@@ -53,7 +53,7 @@ Perintah di konsol server uji:
 
 Contoh uji: ketik `open 2`. PLC harus menyalakan Q0.1 selama 2 detik, lalu server menampilkan `ack A02 ACK=1` dan `open A02 done: OPEN_REQ cleared after ACK`. Ketik `use 1 on`: LED Q0.6 menyala. Tekan limit switch I0.1: server menampilkan `door A02 OPEN`.
 
-Yang teruji: server uji dicoba dengan klien Modbus yang meniru PLC (9 pengecekan lulus: heartbeat, `IN_USE`, `OPEN_REQ`, ack, pembacaan balik `FB`, register 0 tidak bisa ditimpa, log, dan `OPEN_REQ` yang tidak di-ack tetap 1). Program SCL belum pernah dijalankan.
+Yang teruji: server uji dicoba dengan klien Modbus yang meniru PLC (9 pengecekan lulus: heartbeat, `IN_USE`, `OPEN_REQ`, ack, pembacaan balik `FB`, register 0 tidak bisa ditimpa, log, dan `OPEN_REQ` yang tidak di-ack tetap 1). Server Modbus loker-nx sendiri diuji dengan klien yang menjalankan logika `loker-plc.scl` (baca `CMD` FC03, tulis `FB` FC06, handshake ack, bit pintu, `PLC_HB`) dalam test otomatis `packages/plc-runtime/src/modbus-server-integration.test.ts`. Program SCL belum pernah dijalankan di PLC sungguhan.
 
 ## 3. Urutan uji yang disarankan
 
@@ -64,4 +64,4 @@ Yang teruji: server uji dicoba dengan klien Modbus yang meniru PLC (9 pengecekan
 5. `use n on/off`: LED mengikuti.
 6. Hentikan server uji 10 detik lebih: semua LED mati, tidak ada pulse. Nyalakan lagi: pulih tanpa menyentuh PLC.
 7. STOP lalu RUN PLC: server menampilkan "PLC NOT RESPONDING" saat `PLC_HB` berhenti, lalu pulih.
-8. Setelah semua lulus, sambungkan ke loker-nx asli (bila sisi server v2 sudah selesai) dan ulangi bagian 13 spesifikasi.
+8. Setelah semua lulus, sambungkan ke loker-nx asli (`DRIVER=modbus-server`, sudah memakai v2 sejak 2026-12-20) dan ulangi bagian 13 spesifikasi. Di halaman Sistem, alat uji I/O membaca bit `DOOR_OPEN` dan mengirim `OPEN_REQ` per slot.

@@ -106,17 +106,17 @@ Tabel status lama diganti nama menjadi `plc_status` otomatis saat service start,
 Menu **Sistem** (khusus admin, `/app/system`) berisi:
 - **Koneksi PLC**: badge PLC online atau offline, driver, alamat koneksi (`tcp host:port`, `rtu COMx baud`, atau `listen host:port`), unit ID, error Modbus terakhir. Parameter koneksi tetap diatur di `apps\web\.env`, lalu `Restart-Service loker-web`.
 - **Permintaan koneksi PLC** (mode `modbus-server`): setujui, tolak, atau cabut IP client PLC. Lihat Persetujuan client PLC.
-- **Peta register**: coil dan input pintu tiap loker, dengan tombol Change address. PLC loop memuat peta baru dalam 5 detik.
-- **Alat uji I/O**: baca input (FC02) dan pulse coil (FC05) di alamat mana pun, termasuk yang belum dipetakan. Ditolak selama PLC loop tidak berjalan.
+- **Peta register**: slot tiap loker (0 sampai 5), dengan tombol Change slot. Di mode `modbus-server` slot menentukan bit loker di register `CMD` dan `FB` (lihat Mode server Modbus). Di mode master (`DRIVER=modbus`) slot adalah alamat coil buka, dan input pintu tetap memakai nilai yang tersimpan (tidak tampil lagi di form). PLC loop memuat peta baru dalam 5 detik.
+- **Alat uji I/O**: di mode master dan simulator, baca input (FC02) dan pulse coil (FC05) di alamat mana pun. Di mode `modbus-server`, baca bit `DOOR_OPEN` per slot dari `FB` terakhir dan kirim `OPEN_REQ` untuk satu slot (hanya slot yang punya loker). Ditolak selama PLC loop tidak berjalan.
 
-Langkah commissioning di lokasi:
-1. Pastikan Koneksi PLC menampilkan PLC online. Kalau offline, baca Error terakhir (timeout biasanya berarti IP, port, atau kabel; `illegal data address` berarti alamat di luar area PLC).
-2. Di Baca input, isi rentang alamat dari programmer PLC, nyalakan Pantau tiap detik. Buka pintu satu per satu dengan kunci manual dan catat alamat yang jadi ON.
-3. Di Pulse coil, kirim ON ke tiap alamat coil dan lihat pintu mana yang terbuka.
-4. Isi hasilnya lewat Change address di peta register (loker yang sudah ada) atau Add locker di bawahnya (loker baru, selama belum ada enam). Untuk menukar alamat dua loker, pindahkan salah satunya ke alamat kosong dulu.
+Langkah commissioning di lokasi (mode `modbus-server`):
+1. Pastikan Koneksi PLC menampilkan PLC online. Kalau offline, baca Error terakhir (`no Modbus client request` berarti PLC belum mengirim request atau IP belum disetujui; `PLC not responding` berarti request masuk tetapi `PLC_HB` tidak berganti).
+2. Di Read door bits, nyalakan Watch every second. Buka pintu satu per satu dengan kunci manual dan catat slot yang jadi ON.
+3. Di Request open, kirim `OPEN_REQ` ke tiap slot dan lihat pintu mana yang terbuka.
+4. Bila ada loker yang tertukar, betulkan lewat Change slot di peta register. Untuk menukar slot dua loker, pindahkan salah satunya ke slot kosong dulu. Bila keenam slot terpakai, yang ditukar adalah kabel atau urutan loker di program PLC.
 5. Uji tiap loker: Buka dari tabel loker di Kelola, lalu satu putaran Simpan dan Ambil lewat scan di HMI.
 
-Alamat di sini adalah alamat protokol Modbus (mulai dari 0). Kalau programmer PLC memberi alamat gaya 00001/10001, kurangi 1 dan buang digit awalnya.
+Di mode master alurnya sama dengan Baca input dan Pulse coil. Alamat di sana adalah alamat protokol Modbus (mulai dari 0). Kalau programmer PLC memberi alamat gaya 00001/10001, kurangi 1 dan buang digit awalnya.
 
 ### Email (SMTP)
 
@@ -130,7 +130,7 @@ Isi `SMTP_*` dan `MAIL_FROM` di `apps\web\.env`, lalu `Restart-Service loker-web
 ### Mengelola loker dan pengguna
 
 Masuk sebagai admin. Loker baru ditambahkan di halaman Sistem; melepas, membuka, dan menonaktifkan loker serta mengelola pengguna ada di halaman Kelola. Loker tidak bisa ditetapkan dari web: pemakaian selalu dimulai dengan scan Simpan di HMI.
-- Tambah loker (halaman Sistem, di bawah peta register): isi ID, label, nomor coil, dan nomor input pintu sesuai peta register PLC. PLC loop memuat peta baru dalam 5 detik. Maksimal 6 loker; setelah itu form diganti tulisan "Maksimal 6 loker".
+- Tambah loker (halaman Sistem, di bawah peta register): isi ID, label, dan slot (0 sampai 5) sesuai peta register PLC. PLC loop memuat peta baru dalam 5 detik. Maksimal 6 loker; setelah itu form diganti tulisan "Maksimal 6 loker".
 - Ganti loker rusak: Nonaktifkan (harus dilepas dulu bila sedang dipakai). Aktifkan lagi setelah diperbaiki.
 - Lepas paksa atau buka pintu: tombol Lepas dan Buka di tabel loker (halaman Kelola). Kolom Tahap menunjukkan Menyimpan, Tersimpan, atau Mengambil.
 - Barcode hilang atau tersebar: tab Pengguna, **Barcode baru** (ada konfirmasi). Barcode lama langsung tidak berlaku, loker yang sedang dipakai tetap milik pengguna itu. Tabel pengguna bisa dicari dengan nama, email, atau barcode.
@@ -157,8 +157,8 @@ Tab Audit menampilkan 100 kejadian terakhir: siapa, aksi, loker, hasil. Aksi pen
 | `unlock_request` ok / denied | Admin menekan Buka di tabel loker, ditolak bila bukan admin, loker nonaktif, atau perangkat offline |
 | `unlock_done`, `unlock_failed` | Hasil dari PLC loop |
 | `unlock_expired` | PLC loop tidak mengambil perintah dalam 15 detik |
-| `locker_rewire` | Alamat coil atau input pintu loker diubah |
-| `io_write_coil` | Admin mengirim pulse coil dari halaman Sistem |
+| `locker_rewire` | Slot (coil) loker diubah |
+| `io_write_coil` | Admin mengirim pulse coil (mode master) atau `OPEN_REQ` (mode `modbus-server`) dari halaman Sistem |
 | `password_reset_request` ok / denied | Permintaan tautan lupa password (denied = email tidak terdaftar) |
 | `password_reset` | Password diganti lewat tautan, semua sesi pengguna itu keluar |
 | `password_change` ok / denied | Pengguna mengganti password sendiri (denied = password lama salah) |
@@ -172,7 +172,7 @@ Audit lengkap ada di tabel `audit_log` pada `data\loker.db`.
 
 Dipakai bila PLC (misalnya Carlo Gavazzi UWP 4.0 atau Siemens S7-1200/1500) yang menyambung ke PC sebagai Modbus client, bukan loker-nx yang membaca PLC. PLC runtime di service `loker-web` menjadi Modbus TCP server dan PLC membaca serta menulis register di sana. Mode master (`DRIVER=modbus`) tetap ada dan tidak berubah. Hanya mode ini yang membuka port TCP.
 
-Spesifikasi untuk programmer PLC Siemens (6 loker, MB_CLIENT, uji bangku) ada di [spesifikasi-plc-siemens.md](spesifikasi-plc-siemens.md). Ketentuannya ditetapkan dari sisi loker-nx: unit id 1, pulse solenoid 2 detik milik PLC, ack per loker dengan FC05, coil pintu 1 = terbuka, dan LED mati bila PLC tidak berhasil membaca selama 10 detik.
+Spesifikasi untuk programmer PLC (6 loker, Siemens MB_CLIENT, uji bangku) ada di [spesifikasi-register-plc.md](spesifikasi-register-plc.md), peta register v2. Ketentuannya ditetapkan dari sisi loker-nx: unit id 1, dua holding register (`CMD` di alamat 0, `FB` di alamat 1), pulse solenoid 2 detik milik PLC, handshake `OPEN_REQ`/`OPEN_ACK`, `DOOR_OPEN` 1 = terbuka, dan heartbeat dua arah. Peta coil v1 di [spesifikasi-plc-siemens.md](spesifikasi-plc-siemens.md) sudah tidak berlaku sejak 2026-12-20.
 
 ### Pengaturan
 
@@ -185,9 +185,7 @@ Di `apps\web\.env`, lalu `Restart-Service loker-web`:
 | `MODBUS_SERVER_PORT` | `502` | Port TCP |
 | `MODBUS_UNIT_ID` | `1` | Unit id yang dijawab PLC runtime, ditambah 255 (konvensi Modbus TCP untuk "tanpa unit id"). Request dengan unit id lain tidak dijawab. `0` atau `255` = jawab semua unit id |
 | `MODBUS_SERVER_UNIT_ANY` | `false` | `true` = jawab semua unit id, misalnya bila PLC mengirim 0 |
-| `MODBUS_SERVER_DOOR_OFFSET` | `1000` | PLC menulis status pintu input N ke coil offset + N |
-| `MODBUS_SERVER_LED_OFFSET` | `2000` | PLC runtime menyediakan LED "terpakai" loker dengan coil N di coil offset + N. `0` = tanpa coil LED. Tidak boleh sama dengan offset pintu |
-| `MODBUS_SERVER_ONLINE_MS` | `10000` | PLC dianggap online selama ada request valid dalam N ms |
+| `MODBUS_SERVER_ONLINE_MS` | `10000` | PLC dianggap online selama ada request valid dalam N ms. Terpisah dari itu, `PLC_HB` harus berganti dalam 10 detik (tetap, tidak bisa diatur) |
 | `MODBUS_SERVER_ALLOW` | kosong | Override statis: IP client yang boleh menyambung, dipisah koma. Kalau diisi, hanya IP ini yang dijawab, koneksi lain langsung diputus, dan persetujuan di halaman Sistem tidak dipakai. Kosong = pakai persetujuan admin (lihat Persetujuan client PLC) |
 
 ### Persetujuan client PLC
@@ -204,49 +202,38 @@ Aturan lain: request dengan unit id selain `MODBUS_UNIT_ID` dan 255 tetap diabai
 
 Batas yang jujur: ini kontrol berdasarkan IP, bukan identitas. Perangkat lain di segmen jaringan yang sama bisa memalsukan IP PLC yang sudah disetujui. Karena itu PLC tetap harus di switch atau VLAN sendiri, dan aturan firewall `harden.ps1 -PlcAddress` tetap dipasang. Persetujuan mencegah perangkat asing yang tidak sengaja atau iseng terhubung, bukan penyerang yang ada di dalam segmen PLC.
 
-### Peta register
+### Peta register (v2)
 
-Alamat adalah alamat protokol Modbus, mulai dari 0. N = nomor coil loker, D = nomor input pintu loker (keduanya dari tab Loker atau halaman Sistem).
+Kontrak lengkapnya di [spesifikasi-register-plc.md](spesifikasi-register-plc.md). Ringkasnya, alamat protokol Modbus mulai dari 0, slot s = kolom slot loker (0 sampai 5, loker n = s + 1):
 
-| Alamat | Tipe | Siapa menulis | Function code | Arti |
+| Alamat | Nama | Siapa menulis | Function code | Isi |
 |---|---|---|---|---|
-| N | Coil | loker-nx | PLC membaca dengan FC01 | 1 = permintaan buka loker dengan coil N |
-| N | Coil | PLC | FC05 per loker, nilai 0 (FC15 diterima, tetapi blok FC15 ikut meng-ack loker lain, jadi jangan dipakai untuk ack) | Ack: PLC sudah memproses permintaan, perintah ditandai selesai |
-| 1000 + D | Coil | PLC | FC05 (atau FC15) | Status pintu: ON = terbuka, OFF = tertutup |
-| 1000 + D | Discrete input, input register | Tidak bisa ditulis | FC02, FC04 | Nilai yang sama dengan coil 1000 + D, hanya untuk dibaca balik |
-| 2000 + N | Coil | loker-nx | PLC membaca dengan FC01 | LED terpakai: 1 = loker sedang dipakai, 0 = kosong atau nonaktif. Tulisan PLC ke sini diabaikan |
-| Alamat lain | | | | Dibaca 0. Tulis diterima dan diabaikan, tanpa exception |
+| Holding register 0 | `CMD` | loker-nx | PLC membaca dengan FC03. Tulisan PLC ke sini diabaikan | bit 2s = `OPEN_REQ`, bit 2s+1 = `IN_USE`, bit 15 = `SYS_HB` (berganti tiap 1 detik) |
+| Holding register 1 | `FB` | PLC | FC06 (atau FC16), selalu seluruh 16 bit | bit 2s = `OPEN_ACK`, bit 2s+1 = `DOOR_OPEN` (1 = terbuka), bit 15 = `PLC_HB` |
+| Alamat lain, coil, discrete input, input register | | | | Dibaca 0. Tulis diterima dan diabaikan, tanpa exception |
 
 Perilaku:
-- Saat ada perintah Buka, PLC runtime menaikkan coil N ke 1. PLC membaca coil itu, memicu solenoid (timer tetap di PLC), lalu menulis 0 ke coil N. Pada perubahan 1 ke 0 itu perintah ditandai selesai.
-- Bila PLC tidak menulis 0 sebelum perintah kedaluwarsa (15 detik sejak dibuat), PLC runtime menghapus coil sendiri dan perintah gagal dengan `io_error`, sama seperti mode master. Pengecualian yang sama berlaku: bila PLC sudah melaporkan pintu terbuka, perintah dianggap berhasil.
-- Saat PLC offline, Buka langsung gagal dengan kode `offline` dan coil tidak dinaikkan.
-- PLC menulis 1 ke coil N diabaikan; hanya PLC runtime yang menaikkan permintaan buka.
-- Coil LED 2000 + N dibaca ulang dari database tiap tick PLC loop (`POLL_MS`), jadi loker yang baru dipakai lewat scan, dilepas, atau dinonaktifkan terlihat di LED dalam satu tick. PLC menyalin bit ini ke output LED loker.
-- Saat service start atau restart, semua coil permintaan buka mulai dari 0. Tidak ada coil yang tertinggal di 1.
-- Status pintu tampil "?" sampai PLC menulisnya, dan kembali "?" bila PLC hilang lebih lama dari `MODBUS_SERVER_ONLINE_MS`. Karena itu PLC sebaiknya menulis status pintu saat berubah dan juga berkala (misalnya tiap 5 detik), supaya status terisi lagi setelah service restart.
-- PLC online selama ada request valid (unit id cocok) dalam `MODBUS_SERVER_ONLINE_MS`. Kalau tidak, event `plc_offline`, alert email, dan halaman Sistem bekerja seperti mode master.
+- Saat ada perintah Buka, PLC runtime mengatur `OPEN_REQ` slot itu ke 1. PLC memberi pulse solenoid lalu mengatur `OPEN_ACK` = 1. Begitu PLC runtime melihat ack, `OPEN_REQ` kembali 0 dan perintah ditandai selesai. PLC mengembalikan `OPEN_ACK` ke 0 setelah melihat `OPEN_REQ` = 0.
+- Bila ack tidak datang sebelum perintah kedaluwarsa (15 detik sejak dibuat), `OPEN_REQ` dikembalikan ke 0 dan perintah gagal dengan `io_error`, sama seperti mode master. Pengecualian yang sama berlaku: bila PLC sudah melaporkan pintu terbuka, perintah dianggap berhasil.
+- Permintaan baru untuk loker yang `OPEN_ACK`-nya masih 1 (ack lama belum turun) baru dikirim setelah PLC menurunkan ack itu, supaya ack lama tidak dianggap jawaban permintaan baru.
+- Saat PLC offline atau tidak merespons, Buka langsung gagal dengan kode `offline` dan `OPEN_REQ` tidak dinaikkan.
+- `IN_USE` = 1 untuk loker yang sedang dipakai (tahap apa pun), dibaca ulang dari database tiap tick PLC loop (`POLL_MS`) dan sekali sebelum server mulai listen. PLC menyalakan LED loker dari bit ini.
+- Saat service start atau restart, semua `OPEN_REQ` mulai dari 0.
+- Status pintu tampil "?" sampai PLC menulis `FB`, dan kembali "?" bila PLC hilang lebih lama dari `MODBUS_SERVER_ONLINE_MS`. Perubahan `DOOR_OPEN` dari 1 ke 0 (pintu dibuka lalu ditutup) yang menyimpan atau melepas pemakaian, sama seperti mode lain.
+- PLC online selama ada request valid (unit id cocok, IP disetujui) dalam `MODBUS_SERVER_ONLINE_MS` **dan** `PLC_HB` berganti dalam 10 detik. Bila request masih masuk tetapi `PLC_HB` diam 10 detik (program PLC macet), PLC ditandai offline dengan Error terakhir `PLC not responding: PLC_HB (FB bit 15) has not changed for 10000 ms`, dan pulih sendiri saat bit itu berganti lagi. Event `plc_offline`, alert email, dan halaman Sistem bekerja seperti mode master.
 - Halaman Sistem, Koneksi PLC: driver `Modbus server (PLC sebagai client)`, alamat `listen host:port`, unit id, Client PLC (IP client saat status terakhir ditulis), dan Error terakhir. Port yang sudah dipakai program lain (`EADDRINUSE`) atau ditolak (`EACCES`) muncul di Error terakhir dan di log `loker-web`; PLC runtime mencoba listen lagi tiap 10 detik tanpa restart.
-- Alat uji I/O di mode ini: Pulse coil hanya menerima coil loker yang dipetakan dan menaikkan permintaan buka seperti tombol Buka (PLC tetap harus membaca dan ack). Baca input N menampilkan status pintu yang ditulis PLC di coil 1000 + N.
+- Loker dengan slot di luar 0 sampai 5 (data lama) membuat peta loker tidak dimuat; halaman Sistem menampilkan peringatan sampai slotnya dipindah.
 
-### Contoh konfigurasi UWP 4.0 IDE
+### Contoh konfigurasi client Modbus umum (misalnya UWP 4.0 IDE)
 
-Di UWP 4.0 IDE, buat koneksi Modbus TCP client (master) ke PC loker-nx:
-- IP: IP statis PC loker-nx di jaringan PLC, misalnya `192.168.20.10`.
-- Port: `502`.
-- Unit id: `1`.
+Untuk PLC selain Siemens yang menjadi Modbus TCP client ke PC loker-nx (IP statis PC di jaringan PLC, port `502`, unit id `1`), buat dua job yang bergantian, satu putaran paling lama 500 ms:
 
-Lalu variabel per loker. Contoh untuk loker dengan coil 3 dan input pintu 3:
-
-| Variabel | Function code | Alamat | Isi |
+| Job | Function code | Alamat | Isi |
 |---|---|---|---|
-| `Unlock_L03` | Read coils (0x01) | 3 | Dibaca berkala. 1 = buka loker |
-| `Ack_L03` | Write single coil (0x05) | 3 | Tulis 0 setelah solenoid dipicu |
-| `Door_L03` | Write single coil (0x05) | 1003 | Tulis status sensor pintu, 1 = terbuka |
+| Baca `CMD` | Read holding registers (0x03) | 0, jumlah 1 | Ambil `OPEN_REQ`, `IN_USE`, `SYS_HB` |
+| Tulis `FB` | Write single register (0x06) | 1 | Seluruh kata `FB`: `OPEN_ACK`, `DOOR_OPEN`, `PLC_HB` |
 
-Logika di PLC: bila `Unlock_L03` = 1, picu solenoid dengan timer PLC, lalu tulis `Ack_L03` = 0. Tulis `Door_L03` saat sensor berubah dan berkala. Baca beberapa loker sekaligus boleh dengan satu Read coils dari alamat 0 sepanjang jumlah coil.
-
-Alamat di atas alamat protokol mulai dari 0. Bila UWP IDE menampilkan alamat gaya 00001, coil 3 menjadi 00004. Cara UWP mengatur interval polling dan penulisan saat nilai berubah ("write on change") berbeda per versi firmware dan IDE; cocokkan dengan manual UWP 4.0. Nama menu di sini sengaja generik. Konfigurasi ini belum diuji pada UWP sungguhan.
+Logika per loker dan heartbeat mengikuti [spesifikasi-register-plc.md](spesifikasi-register-plc.md) bagian 5 sampai 9. Bila IDE menampilkan alamat gaya 40001, `CMD` = 40001 dan `FB` = 40002. Konfigurasi ini belum diuji pada UWP sungguhan.
 
 ### Keamanan port Modbus
 

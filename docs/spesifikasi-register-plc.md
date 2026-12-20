@@ -4,9 +4,9 @@ Dokumen ini khusus untuk programmer PLC. Isinya definisi dua register 16-bit yan
 
 | Hal | Keterangan |
 |---|---|
-| Versi dokumen | v2, draft untuk persetujuan, 2026-12-20 |
+| Versi dokumen | v2, 2026-12-20 |
 | Menggantikan | peta coil di `spesifikasi-plc-siemens.md` (v1) |
-| Status sisi loker-nx | **Belum diimplementasikan.** Server loker-nx saat ini masih memakai peta coil v1. Jangan mulai membuat program PLC dari dokumen ini sebelum tim loker-nx menyatakan sisi server sudah memakai v2. Tabel di dokumen ini adalah kontraknya |
+| Status sisi loker-nx | **Sudah diimplementasikan** di server Modbus loker-nx (`DRIVER=modbus-server`) pada 2026-12-20, commit `a890d5d` sampai `b101fc9`. Peta coil v1 tidak dilayani lagi. Tabel di dokumen ini adalah kontraknya |
 | Ditetapkan oleh | sisi loker-nx. Program PLC menyesuaikan |
 
 ## 1. Gambaran
@@ -168,7 +168,7 @@ Panggil `MB_CLIENT` di setiap siklus OB. Jangan mengubah `MB_MODE`, `MB_DATA_ADD
 
 **Kode lengkap siap impor ada di `docs/plc/loker-plc.scl`** (blok data, `FB_Locker`, `FB_LokerComm` dengan dua instance `MB_CLIENT`, dan instance DB), isi OB1 di `docs/plc/OB1-main.scl`, dan petunjuk impor serta pengujian di `docs/plc/README.md`. Kode itu belum dikompilasi di TIA Portal; programmer menyesuaikan nama variabel dan tipe, dan melaporkan setiap pesan compiler.
 
-Untuk mencobanya sebelum sisi server loker-nx v2 selesai, ada **server uji** di PC (`scripts/plc-bench-server.mjs`) yang meniru loker-nx pada peta register ini.
+Untuk mencobanya tanpa PC loker-nx, ada **server uji** di PC (`scripts/plc-bench-server.mjs`) yang meniru loker-nx pada peta register ini. Server loker-nx sendiri juga sudah memakai peta ini.
 
 Cuplikan di bawah hanya untuk menjelaskan logika satu loker.
 
@@ -253,7 +253,7 @@ Dua bait pertama (transaction id) berbeda tiap request, itu normal. Yang diperik
 ## 13. Uji bangku
 
 0. Tanpa loker-nx: jalankan server uji (`docs/plc/README.md`, bagian 2) dan ulangi tabel uji di langkah 4 dengan perintah `open`, `use`, dan `status` sebagai pengganti.
-1. Service `loker-web` di PC loker-nx berjalan dalam mode server Modbus, dan firewall membuka port 502 hanya untuk IP PLC. (Setelah sisi server v2 selesai, tim loker-nx memastikan ini.)
+1. Service `loker-web` di PC loker-nx berjalan dalam mode server Modbus (`DRIVER=modbus-server`), dan firewall membuka port 502 hanya untuk IP PLC. Tim loker-nx memastikan ini.
 2. Nyalakan PLC. Di halaman Sistem, kartu **PLC connection requests**, IP PLC muncul di Pending approval. Tekan **Approve**. Kartu **PLC connection** menampilkan PLC online dalam beberapa detik.
 3. Wireshark: cocokkan keempat frame di bagian 12.
 4. Tulis nilai di `CMD` dari sisi uji (atau dari alat uji I/O di halaman Sistem) dan periksa:
@@ -283,4 +283,5 @@ Dua bait pertama (transaction id) berbeda tiap request, itu normal. Yang diperik
 
 | Versi | Tanggal | Perubahan |
 |---|---|---|
-| v2 draft | 2026-12-20 | Peta register 16-bit (`CMD`, `FB`) menggantikan peta coil. Belum diimplementasikan di sisi loker-nx |
+| v2 draft | 2026-12-20 | Peta register 16-bit (`CMD`, `FB`) menggantikan peta coil |
+| v2 | 2026-12-20 | Diimplementasikan di sisi loker-nx (commit `a890d5d` sampai `b101fc9`). Slot loker = kolom slot (coil) 0 sampai 5 di halaman Sistem. `PLC_HB` yang diam 10 detik menandai PLC "tidak merespons" (offline untuk perintah buka) |
