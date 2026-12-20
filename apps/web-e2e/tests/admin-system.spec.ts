@@ -10,7 +10,10 @@ test.beforeEach(async ({ page }) => {
 test("shows the PLC link and the simulator connection", async ({ page }) => {
   await expect(page.getByText("PLC: online")).toBeVisible();
   await expect(page.getByText(/^Gateway/)).toHaveCount(0);
-  await expect(page.getByText("Simulator (no PLC)")).toBeVisible();
+  // The driver row; the same words also sit in the mode dropdown.
+  await expect(
+    page.locator("dd", { hasText: "Simulator (no PLC)" }),
+  ).toBeVisible();
 });
 
 test("a coil pulse opens the mapped door, seen on its input", async ({
@@ -30,7 +33,9 @@ test("a coil pulse opens the mapped door, seen on its input", async ({
 
 test("six lockers: the add form is replaced by the cap", async ({ page }) => {
   await expect(page.getByText("Maksimal 6 loker")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Add", exact: true }),
+  ).toHaveCount(0);
 });
 
 test("admin rewires a locker to new PLC addresses", async ({ page }) => {
@@ -58,7 +63,9 @@ test("admin dashboard is the monitor, Kelola holds the tables", async ({
   await expect(
     page.getByRole("heading", { name: "Status loker", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByRole("region", { name: "Sistem" })).toBeVisible();
+  // The PLC link state lives on the Sistem page only, never on the monitor.
+  await expect(page.getByRole("region", { name: "Sistem" })).toHaveCount(0);
+  await expect(page.getByRole("main").getByText(/PLC/i)).toHaveCount(0);
   // The wall shows no holder identity. The header names the signed-in admin,
   // so only the monitor itself is checked.
   await expect(page.getByRole("main").getByText(/@e2e\.local/)).toHaveCount(0);
