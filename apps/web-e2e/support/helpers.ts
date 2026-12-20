@@ -4,8 +4,13 @@ import {
   createSession,
   createUser,
   findUserByEmail,
+  getUserStatus,
   hashPassword,
   openDatabase,
+  scanBarcode,
+  type ScanIntent,
+  type ScanOutcome,
+  type UserStatus,
 } from "@loker/core";
 import { expect, type Page } from "@playwright/test";
 import { ADMIN, BASE_URL, DB_PATH, MAIL_DIR, SESSION_COOKIE } from "./env";
@@ -102,6 +107,41 @@ export async function loginAsAdmin(page: Page): Promise<void> {
   ]);
   await page.goto("/app/dashboard");
   await expect(page).toHaveURL(/\/app\/dashboard/);
+}
+
+/**
+ * One scan at the station, as the HMI page would send it, through core
+ * scanBarcode on the e2e database. The PLC runtime inside the web process
+ * then runs the unlock on the simulator, which closes the door again after
+ * SIM_AUTO_CLOSE_MS, and that closing moves the phase on.
+ */
+export function scanAtStation(
+  barcode: string,
+  intent: ScanIntent,
+  lockerId: string | null = null,
+): ScanOutcome {
+  const db = openDatabase(DB_PATH);
+  try {
+    const result = scanBarcode(db, barcode, intent, lockerId, new Date());
+    if (!result.ok) throw new Error(`scan refused: ${result.message}`);
+    return result.value;
+  } finally {
+    db.close();
+  }
+}
+
+/** The user's barcode and locker, read from the e2e database. */
+export function statusOf(email: string): UserStatus {
+  const db = openDatabase(DB_PATH);
+  try {
+    const user = findUserByEmail(db, email);
+    if (!user) throw new Error(`no user ${email}`);
+    const status = getUserStatus(db, user.id);
+    if (!status) throw new Error(`no status for ${email}`);
+    return status;
+  } finally {
+    db.close();
+  }
 }
 
 export async function logout(page: Page): Promise<void> {

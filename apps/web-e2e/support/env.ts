@@ -26,7 +26,6 @@ export const ADMIN = {
 /** Environment of the web server, PLC runtime settings included. */
 export const SERVER_ENV: Record<string, string> = {
   LOKER_DB_PATH: DB_PATH,
-  PRESENCE_SECRET: "e2e-presence-secret-0123456789abcdefghij",
   PUBLIC_BASE_URL: BASE_URL,
   ADMIN_EMAIL: ADMIN.email,
   ADMIN_PASSWORD: ADMIN.password,
