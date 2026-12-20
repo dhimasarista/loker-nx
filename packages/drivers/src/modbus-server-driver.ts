@@ -1,6 +1,17 @@
 import { plcAddressSchema, type LockerId } from "@loker/contracts";
 import type { ModbusClient, ModbusLocker } from "./modbus-driver.js";
 import {
+  CMD_REGISTER,
+  FB_REGISTER,
+  HEARTBEAT_BIT,
+  REGISTER_SLOTS,
+  bitOf,
+  isSlot,
+  packCmd,
+  requestBit,
+  stateBit,
+} from "./register-map.js";
+import {
   assertUnique,
   failure,
   type DoorState,
@@ -9,16 +20,16 @@ import {
   type UnlockResult,
 } from "./types.js";
 
-/** Door state of door input N lives at coil DEFAULT_DOOR_OFFSET + N. */
-export const DEFAULT_DOOR_OFFSET = 1000;
-/** "In use" LED of the locker on unlock coil N is coil DEFAULT_LED_OFFSET + N. */
-export const DEFAULT_LED_OFFSET = 2000;
 /** The PLC counts as online while a request arrived within this window. */
 export const DEFAULT_ONLINE_MS = 10_000;
 /** How long an unlock without a deadline waits for the PLC's ack. */
 export const DEFAULT_ACK_TIMEOUT_MS = 15_000;
+/** PLC_HB unchanged this long while requests arrive = PLC not responding. */
+export const DEFAULT_HEARTBEAT_MS = 10_000;
+/** SYS_HB flips every period (1 s: on for one second, off for the next). */
+export const SYS_HB_PERIOD_MS = 1000;
 
-const MAX_ADDRESS = 65_535;
+const WORD_MASK = 0xffff;
 
 /**
  * The handlers `modbus-serial`'s ServerTCP calls, in its synchronous form
@@ -36,23 +47,24 @@ export type ModbusServerVector = {
 
 export type ModbusServerDriverOptions = {
   readonly lockers?: readonly ModbusLocker[];
-  readonly doorOffset?: number;
-  /**
-   * LED coil of a locker is ledOffset + locker.coil, read by the PLC.
-   * null turns the LED coils off. Default DEFAULT_LED_OFFSET.
-   */
-  readonly ledOffset?: number | null;
   readonly onlineMs?: number;
   readonly ackTimeoutMs?: number;
+  readonly heartbeatMs?: number;
   /** Injected for deterministic tests. Default Date.now. */
   readonly clock?: () => number;
   /** Runs fn once after ms, returns a cancel function. Default setTimeout. */
   readonly schedule?: (fn: () => void, ms: number) => () => void;
 };
 
+/** Both registers as the PLC sees them; fb null = not written since the last gap. */
+export type RegisterSnapshot = {
+  readonly cmd: number;
+  readonly fb: number | null;
+};
+
 type PendingUnlock = {
   readonly lockerId: LockerId;
-  readonly coil: number;
+  readonly slot: number;
   readonly promise: Promise<UnlockResult>;
   readonly settle: (result: UnlockResult) => void;
 };
@@ -60,9 +72,7 @@ type PendingUnlock = {
 type LockerMap = {
   readonly lockers: readonly ModbusLocker[];
   readonly byId: ReadonlyMap<LockerId, ModbusLocker>;
-  readonly byCoil: ReadonlyMap<number, ModbusLocker>;
-  readonly doorAddresses: ReadonlySet<number>;
-  readonly byLed: ReadonlyMap<number, ModbusLocker>;
+  readonly bySlot: ReadonlyMap<number, ModbusLocker>;
 };
 
 const realSchedule = (fn: () => void, ms: number) => {
@@ -72,83 +82,74 @@ const realSchedule = (fn: () => void, ms: number) => {
 
 /**
  * Driver for the mode where loker-nx is the Modbus TCP server and the PLC is
- * the client. Nothing is pushed to the PLC; the PLC polls us:
- * - coil `locker.coil` is the unlock request. unlock() raises it and waits
- *   until the PLC writes it back to 0 (the ack), or clears it itself at the
- *   deadline and answers io_error (the PLC loop then checks the door).
- * - the PLC writes door state to coil `doorOffset + locker.doorInput`,
- *   ON = open. Unknown until the PLC wrote it.
- * - coil `ledOffset + locker.coil` is 1 while the locker is in use; the
- *   PLC loop feeds it with setInUse(), the PLC copies it to the locker LED.
- *   Writes from the PLC there are ignored.
- * - the PLC is online while a request arrived within `onlineMs`.
- * The network side (ServerTCP, allow list, bind retries) is @loker/plc-runtime's.
+ * the client, on register map v2 (see register-map.ts). Nothing is pushed;
+ * the PLC polls CMD and writes FB:
+ * - unlock() sets OPEN_REQ of the locker's slot and resolves once the PLC
+ *   answers OPEN_ACK = 1; OPEN_REQ then drops to 0. Without an ack by the
+ *   deadline OPEN_REQ drops and unlock() answers io_error.
+ * - IN_USE follows setInUse(); SYS_HB flips every second from the clock.
+ * - DOOR_OPEN in FB is the door state, unknown until the PLC wrote FB.
+ * - the PLC is online while a request arrived within `onlineMs` and PLC_HB
+ *   changed within `heartbeatMs`.
+ * The network side (ServerTCP, approval gate, unit ids) is @loker/plc-runtime's.
  */
 export class ModbusServerDriver implements LockerDriver, ModbusClient {
   /** unlock() resolves on the PLC's ack, so the PLC loop must not await it in line. */
   readonly waitsForAck = true;
   readonly vector: ModbusServerVector;
-  private readonly doorOffset: number;
-  private readonly ledOffset: number | null;
   private readonly onlineMs: number;
   private readonly ackTimeoutMs: number;
+  private readonly heartbeatMs: number;
   private readonly clock: () => number;
   private readonly schedule: (fn: () => void, ms: number) => () => void;
   private map: LockerMap;
   private pending: ReadonlyMap<LockerId, PendingUnlock> = new Map();
-  private doors: ReadonlyMap<number, boolean> = new Map();
+  /**
+   * Pending unlocks whose OPEN_REQ is on the wire. A request raised while
+   * the PLC still holds OPEN_ACK of an earlier one waits for that ack to
+   * drop first, so the stale ack cannot complete it.
+   */
+  private armed: ReadonlySet<LockerId> = new Set();
+  private fb: number | null = null;
   private inUse: ReadonlySet<LockerId> = new Set();
   private lastRequestAt: number | null = null;
+  private heartbeatAt: number | null = null;
   private peerHint: string | null = null;
   private peer: string | null = null;
   private listenError: string | null = null;
 
   constructor(options: ModbusServerDriverOptions = {}) {
-    this.doorOffset = checkInt(
-      "doorOffset",
-      options.doorOffset,
-      DEFAULT_DOOR_OFFSET,
-      0,
-    );
-    this.ledOffset =
-      options.ledOffset === null
-        ? null
-        : checkInt("ledOffset", options.ledOffset, DEFAULT_LED_OFFSET, 0);
-    this.onlineMs = checkInt(
-      "onlineMs",
-      options.onlineMs,
-      DEFAULT_ONLINE_MS,
-      1,
-    );
+    this.onlineMs = checkInt("onlineMs", options.onlineMs, DEFAULT_ONLINE_MS);
     this.ackTimeoutMs = checkInt(
       "ackTimeoutMs",
       options.ackTimeoutMs,
       DEFAULT_ACK_TIMEOUT_MS,
-      1,
+    );
+    this.heartbeatMs = checkInt(
+      "heartbeatMs",
+      options.heartbeatMs,
+      DEFAULT_HEARTBEAT_MS,
     );
     this.clock = options.clock ?? Date.now;
     this.schedule = options.schedule ?? realSchedule;
-    this.map = buildMap(options.lockers ?? [], this.doorOffset, this.ledOffset);
+    this.map = buildMap(options.lockers ?? []);
     this.vector = this.createVector();
   }
 
-  /** Swaps the locker map; pending unlocks of lockers that left it fail. */
+  /** Swaps the locker map; pending unlocks of lockers that moved or left fail. */
   setLockers(lockers: readonly ModbusLocker[]): void {
-    const next = buildMap(lockers, this.doorOffset, this.ledOffset);
+    const next = buildMap(lockers);
     for (const p of this.pending.values()) {
-      if (next.byId.get(p.lockerId)?.address.coil !== p.coil) {
+      if (next.byId.get(p.lockerId)?.address.coil !== p.slot) {
         p.settle(
           failure("unknown_locker", `locker ${p.lockerId} left the map`),
         );
       }
     }
     this.map = next;
-    this.doors = new Map(
-      [...this.doors].filter(([address]) => next.doorAddresses.has(address)),
-    );
   }
 
-  /** Lockers whose LED coil reads 1; every other mapped locker reads 0. */
+  /** Lockers whose IN_USE bit reads 1; every other mapped locker reads 0. */
   setInUse(lockerIds: Iterable<LockerId>): void {
     this.inUse = new Set(lockerIds);
   }
@@ -163,9 +164,14 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
     if (down) return failure("offline", down);
     const states = this.map.lockers.map((l) => ({
       lockerId: l.id,
-      door: this.doorOf(l),
+      door: this.doorOf(l.address.coil),
     }));
     return { ok: true, states };
+  }
+
+  /** CMD as the PLC reads it now, and the last FB the PLC wrote. */
+  registers(): RegisterSnapshot {
+    return { cmd: this.cmdWord(), fb: this.fb };
   }
 
   /** Remote address of the socket that sent the request being handled next. */
@@ -183,19 +189,23 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
     this.listenError = message;
   }
 
-  /** Clears every unlock coil and fails the unlocks still waiting. */
+  /** Clears every OPEN_REQ and fails the unlocks still waiting. */
   close(): void {
     for (const p of this.pending.values()) {
       p.settle(failure("offline", "modbus server stopped"));
     }
   }
 
-  /** Sistem page pulse: raises a mapped unlock coil, does not wait for the ack. */
+  /**
+   * Sistem page pulse: `address` is a register slot (the locker's coil
+   * column). Sets OPEN_REQ like the Open button and does not wait for the
+   * ack; the PLC answers within the ack timeout.
+   */
   async writeCoil(address: number, value: boolean): Promise<void> {
     if (!value) return;
-    const locker = this.map.byCoil.get(address);
+    const locker = this.map.bySlot.get(address);
     if (!locker) {
-      throw new Error(`coil ${address} is not an unlock coil of any locker`);
+      throw new Error(`register slot ${address} has no locker`);
     }
     const started = this.begin(locker.id, undefined);
     if (!("promise" in started)) {
@@ -203,15 +213,22 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
     }
   }
 
-  /** Sistem page read: door input N is the bit the PLC wrote at offset + N. */
+  /**
+   * Sistem page read: entry i is DOOR_OPEN of slot address + i from the last
+   * FB. Throws while the PLC is offline or has not written FB yet.
+   */
   async readDiscreteInputs(
     address: number,
     length: number,
   ): Promise<boolean[]> {
-    return Array.from(
-      { length },
-      (_, i) => this.doors.get(this.doorOffset + address + i) ?? false,
-    );
+    const down = this.offlineReason();
+    if (down) throw new Error(`offline: ${down}`);
+    const fb = this.fb;
+    if (fb === null) throw new Error("the PLC has not written FB (HR1) yet");
+    return Array.from({ length }, (_, i) => {
+      const slot = address + i;
+      return isSlot(slot) && bitOf(fb, stateBit(slot));
+    });
   }
 
   private begin(
@@ -238,9 +255,10 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
       resolve = r;
     });
     let cancel: () => void = () => undefined;
+    const slot = locker.address.coil;
     const entry: PendingUnlock = {
       lockerId: locker.id,
-      coil: locker.address.coil,
+      slot,
       promise,
       settle: (result) => {
         cancel();
@@ -248,10 +266,12 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
         const next = new Map(this.pending);
         next.delete(locker.id);
         this.pending = next;
+        this.disarm(locker.id);
         resolve(result);
       },
     };
     this.pending = new Map(this.pending).set(locker.id, entry);
+    if (!this.ackHeld(slot)) this.arm(locker.id);
     cancel = this.schedule(() => {
       entry.settle(
         failure(
@@ -265,49 +285,76 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
 
   private createVector(): ModbusServerVector {
     return {
-      getCoil: (address) => {
+      getCoil: () => this.touchAnd(false),
+      getDiscreteInput: () => this.touchAnd(false),
+      getInputRegister: () => this.touchAnd(0),
+      getHoldingRegister: (address) => {
         this.touch();
-        return (
-          this.pendingAt(address) !== undefined ||
-          this.doorBit(address) ||
-          this.ledBit(address)
-        );
-      },
-      getDiscreteInput: (address) => {
-        this.touch();
-        return this.doorBit(address);
-      },
-      getInputRegister: (address) => {
-        this.touch();
-        return this.doorBit(address) ? 1 : 0;
-      },
-      getHoldingRegister: () => {
-        this.touch();
+        if (address === CMD_REGISTER) return this.cmdWord();
+        if (address === FB_REGISTER) return this.fb ?? 0;
         return 0;
       },
-      setCoil: (address, value) => {
+      setCoil: () => {
         this.touch();
-        this.onCoilWrite(address, value);
       },
-      setRegister: () => {
+      setRegister: (address, value) => {
         this.touch();
+        // CMD belongs to us and other addresses mean nothing: accepted, no effect.
+        if (address === FB_REGISTER) this.onFeedback(value & WORD_MASK);
       },
     };
   }
 
-  /**
-   * Falling edge on an unlock coil is the ack; door coils store the state.
-   * LED coils belong to us, so a PLC write there changes nothing.
-   */
-  private onCoilWrite(address: number, value: boolean): void {
-    const waiting = this.pendingAt(address);
-    if (waiting && !value) {
-      waiting.settle({ ok: true });
-      return;
+  /** OPEN_ACK completes an armed request; a dropped ack arms a waiting one. */
+  private onFeedback(word: number): void {
+    const previous = this.fb;
+    if (
+      previous !== null &&
+      bitOf(previous, HEARTBEAT_BIT) !== bitOf(word, HEARTBEAT_BIT)
+    ) {
+      this.heartbeatAt = this.clock();
     }
-    if (this.map.doorAddresses.has(address)) {
-      this.doors = new Map(this.doors).set(address, value);
+    this.fb = word;
+    for (const p of this.pending.values()) {
+      const acked = bitOf(word, requestBit(p.slot));
+      if (!this.armed.has(p.lockerId)) {
+        if (!acked) this.arm(p.lockerId);
+      } else if (acked) {
+        p.settle({ ok: true });
+      }
     }
+  }
+
+  private cmdWord(): number {
+    const requests: number[] = [];
+    for (const p of this.pending.values()) {
+      if (this.armed.has(p.lockerId)) requests.push(p.slot);
+    }
+    const inUse = this.map.lockers
+      .filter((l) => this.inUse.has(l.id))
+      .map((l) => l.address.coil);
+    const sysHb = Math.floor(this.clock() / SYS_HB_PERIOD_MS) % 2 === 1;
+    return packCmd({ requests, inUse, sysHb });
+  }
+
+  private ackHeld(slot: number): boolean {
+    return this.fb !== null && bitOf(this.fb, requestBit(slot));
+  }
+
+  private arm(lockerId: LockerId): void {
+    this.armed = new Set(this.armed).add(lockerId);
+  }
+
+  private disarm(lockerId: LockerId): void {
+    if (!this.armed.has(lockerId)) return;
+    const next = new Set(this.armed);
+    next.delete(lockerId);
+    this.armed = next;
+  }
+
+  private touchAnd<T>(value: T): T {
+    this.touch();
+    return value;
   }
 
   private touch(): void {
@@ -316,8 +363,9 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
       this.lastRequestAt === null ||
       now - this.lastRequestAt >= this.onlineMs
     ) {
-      // Back after a gap: the PLC must report every door again.
-      this.doors = new Map();
+      // Back after a gap: the PLC must report FB again, PLC_HB gets a fresh window.
+      this.fb = null;
+      this.heartbeatAt = now;
     }
     this.lastRequestAt = now;
     this.peer = this.peerHint ?? this.peer;
@@ -325,29 +373,23 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
 
   private offlineReason(): string | null {
     if (this.listenError) return this.listenError;
+    const now = this.clock();
     const last = this.lastRequestAt;
-    if (last !== null && this.clock() - last < this.onlineMs) return null;
-    return `no Modbus client request within ${this.onlineMs} ms`;
+    if (last === null || now - last >= this.onlineMs) {
+      return `no Modbus client request within ${this.onlineMs} ms`;
+    }
+    if (
+      this.heartbeatAt !== null &&
+      now - this.heartbeatAt >= this.heartbeatMs
+    ) {
+      return `PLC not responding: PLC_HB (FB bit 15) has not changed for ${this.heartbeatMs} ms`;
+    }
+    return null;
   }
 
-  private pendingAt(address: number): PendingUnlock | undefined {
-    const locker = this.map.byCoil.get(address);
-    return locker ? this.pending.get(locker.id) : undefined;
-  }
-
-  private doorBit(address: number): boolean {
-    return this.doors.get(address) ?? false;
-  }
-
-  private ledBit(address: number): boolean {
-    const locker = this.map.byLed.get(address);
-    return locker !== undefined && this.inUse.has(locker.id);
-  }
-
-  private doorOf(locker: ModbusLocker): DoorState {
-    const bit = this.doors.get(this.doorOffset + locker.address.doorInput);
-    if (bit === undefined) return "unknown";
-    return bit ? "open" : "closed";
+  private doorOf(slot: number): DoorState {
+    if (this.fb === null) return "unknown";
+    return bitOf(this.fb, stateBit(slot)) ? "open" : "closed";
   }
 }
 
@@ -355,28 +397,23 @@ function checkInt(
   name: string,
   value: number | undefined,
   fallback: number,
-  min: number,
 ): number {
   const v = value ?? fallback;
-  if (!Number.isSafeInteger(v) || v < min) {
-    throw new RangeError(`${name} must be an integer >= ${min}, got ${v}`);
+  if (!Number.isSafeInteger(v) || v < 1) {
+    throw new RangeError(`${name} must be an integer >= 1, got ${v}`);
   }
   return v;
 }
 
-function buildMap(
-  lockers: readonly ModbusLocker[],
-  doorOffset: number,
-  ledOffset: number | null,
-): LockerMap {
+/** The locker's coil column is its register slot, 0..5. */
+function buildMap(lockers: readonly ModbusLocker[]): LockerMap {
   for (const locker of lockers) {
     if (!plcAddressSchema.safeParse(locker.address).success) {
       throw new RangeError(`invalid PLC address for locker ${locker.id}`);
     }
-    const door = doorOffset + locker.address.doorInput;
-    if (door > MAX_ADDRESS) {
+    if (!isSlot(locker.address.coil)) {
       throw new RangeError(
-        `door address ${door} of locker ${locker.id} is past ${MAX_ADDRESS}`,
+        `coil ${locker.address.coil} of locker ${locker.id} is not a register slot 0..${REGISTER_SLOTS - 1}`,
       );
     }
   }
@@ -386,53 +423,11 @@ function buildMap(
   );
   assertUnique(
     lockers.map((l) => l.address.coil),
-    "coil",
+    "register slot",
   );
-  assertUnique(
-    lockers.map((l) => l.address.doorInput),
-    "door input",
-  );
-  const doorAddresses = new Set(
-    lockers.map((l) => doorOffset + l.address.doorInput),
-  );
-  for (const locker of lockers) {
-    if (doorAddresses.has(locker.address.coil)) {
-      throw new RangeError(
-        `coil ${locker.address.coil} of locker ${locker.id} collides with a door address`,
-      );
-    }
-  }
-  const byCoil = new Map(lockers.map((l) => [l.address.coil, l]));
   return {
     lockers,
     byId: new Map(lockers.map((l) => [l.id, l])),
-    byCoil,
-    doorAddresses,
-    byLed: buildLedMap(lockers, ledOffset, byCoil, doorAddresses),
+    bySlot: new Map(lockers.map((l) => [l.address.coil, l])),
   };
-}
-
-function buildLedMap(
-  lockers: readonly ModbusLocker[],
-  ledOffset: number | null,
-  byCoil: ReadonlyMap<number, ModbusLocker>,
-  doorAddresses: ReadonlySet<number>,
-): ReadonlyMap<number, ModbusLocker> {
-  if (ledOffset === null) return new Map();
-  const byLed = new Map<number, ModbusLocker>();
-  for (const locker of lockers) {
-    const led = ledOffset + locker.address.coil;
-    if (led > MAX_ADDRESS) {
-      throw new RangeError(
-        `LED address ${led} of locker ${locker.id} is past ${MAX_ADDRESS}`,
-      );
-    }
-    if (byCoil.has(led) || doorAddresses.has(led)) {
-      throw new RangeError(
-        `LED address ${led} of locker ${locker.id} collides with an unlock or door address`,
-      );
-    }
-    byLed.set(led, locker);
-  }
-  return byLed;
 }
