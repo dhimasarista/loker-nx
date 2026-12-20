@@ -111,6 +111,16 @@ Public NotInheritable Class ScreenPainter
                 End Using
             End Using
             DrawText(Label, f, Palette.CellInk, pill, StringAlignment.Center, StringAlignment.Center, False)
+            right = pill.Left - 2 * U
+        End If
+
+        ' Product name, centered in the space between the wordmark and the right-hand controls.
+        Const Title As String = "SI-MAS Locker"
+        Dim titleLeft = bar.Left + logoW + 3 * U
+        Dim titleBox As New RectangleF(titleLeft, bar.Top, right - 2 * U - titleLeft, bar.Height)
+        If titleBox.Width > 4 * U Then
+            Dim titleFont = FitFont(Title, Palette.FontSemibold, Sz(18, 4.2F), FontStyle.Regular, titleBox.Size, False)
+            DrawText(Title, titleFont, Palette.Foreground, titleBox, StringAlignment.Center, StringAlignment.Center, False)
         End If
     End Sub
 

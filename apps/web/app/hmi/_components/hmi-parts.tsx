@@ -53,6 +53,9 @@ export function TopBar({
   return (
     <header className="flex h-[max(48px,10dvh)] shrink-0 items-center justify-between gap-4">
       <Logo className="text-[max(20px,4.6dvh)] text-hero-foreground" />
+      <p className="min-w-0 flex-1 truncate text-center font-display text-[max(18px,4.2dvh)] font-semibold text-hero-foreground">
+        SI-MAS Locker
+      </p>
       <div className="flex items-center gap-[2dvh]">
         {online ? null : <OfflineBadge />}
         {children}
