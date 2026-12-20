@@ -143,6 +143,32 @@ describe("system data", () => {
     expect(warnings[0]).toContain("5001");
     expect(warnings[1]).toContain("The PLC link loaded 1 lockers");
   });
+
+  it("checks slots, not door inputs, in Modbus server mode", () => {
+    const db = useMemoryDb(2);
+    updateLockerAddress(
+      db,
+      "A02",
+      { coil: 1, doorInput: 5000 },
+      "a",
+      new Date(),
+    );
+    db.prepare("UPDATE lockers SET coil = 9 WHERE id = 'A01'").run();
+    const lockers = loadSystem(db, new Date()).lockers;
+    const warnings = mappingWarnings(lockers, {
+      driver: "modbus-server",
+      endpoint: "listen 0.0.0.0:502",
+      unitId: 1,
+      pollMs: 200,
+      startedAt: new Date().toISOString(),
+      lockersLoaded: 2,
+      lastError: null,
+      lastErrorAt: null,
+    });
+    expect(warnings).toEqual([
+      "A01 is on slot 9, but register slots are 0 to 5. The Modbus server does not load the locker map until it is moved.",
+    ]);
+  });
 });
 
 describe("adminRewire", () => {
@@ -152,14 +178,37 @@ describe("adminRewire", () => {
     const user = addUser(db, "budi@example.com").user;
     const now = new Date();
     expect(
-      adminRewire(db, admin, { lockerId: "A01", coil: 9, doorInput: 9 }, now)
-        .status,
+      adminRewire(db, admin, { lockerId: "A01", coil: 5, doorInput: 9 }, now),
+    ).toEqual({
+      status: "ok",
+      message: "A01: slot 5. Koneksi PLC memuat dalam 5 detik.",
+    });
+    expect(
+      adminRewire(db, user, { lockerId: "A01", coil: 4, doorInput: 8 }, now),
+    ).toMatchObject({ status: "error" });
+    expect(
+      adminRewire(db, admin, { lockerId: "A02", coil: 5, doorInput: 7 }, now),
+    ).toMatchObject({ status: "error" });
+    expect(
+      adminRewire(db, admin, { lockerId: "A02", coil: 6 }, now),
+    ).toMatchObject({ status: "error" });
+  });
+
+  it("keeps the door input following the slot when the form sends none", () => {
+    const db = useMemoryDb(2);
+    const admin = addUser(db, "admin@example.com", "admin").user;
+    const now = new Date();
+    expect(
+      adminRewire(
+        db,
+        admin,
+        { lockerId: "A02", coil: 3, doorInput: Number.NaN },
+        now,
+      ).status,
     ).toBe("ok");
-    expect(
-      adminRewire(db, user, { lockerId: "A01", coil: 8, doorInput: 8 }, now),
-    ).toMatchObject({ status: "error" });
-    expect(
-      adminRewire(db, admin, { lockerId: "A02", coil: 9, doorInput: 7 }, now),
-    ).toMatchObject({ status: "error" });
+    expect(loadSystem(db, now).lockers[1]?.plcAddress).toEqual({
+      coil: 3,
+      doorInput: 3,
+    });
   });
 });

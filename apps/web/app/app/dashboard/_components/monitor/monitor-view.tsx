@@ -15,7 +15,7 @@ function NoLockers() {
       </h2>
       <p className="mt-2 max-w-prose">
         Monitor ini menampilkan loker dari database. Tambahkan loker beserta
-        alamat coil dan input pintunya di halaman Sistem, lalu kembali ke sini.
+        slot PLC-nya di halaman Sistem, lalu kembali ke sini.
       </p>
       <Button asChild className="mt-5">
         <Link href="/app/system">Tambah loker di Sistem</Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_LOCKERS } from "@loker/contracts";
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +18,7 @@ import { rewireLockerAction } from "@/lib/actions/admin-actions";
 import { IDLE_STATE, type ActionState } from "@/lib/action-state";
 import { ActionMessage } from "../../dashboard/_components/action-message";
 
-const MAX_REGISTER = 65535;
+const MAX_SLOT = MAX_LOCKERS - 1;
 
 type RewireDialogProps = {
   lockerId: string;
@@ -47,44 +48,33 @@ export function RewireDialog({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
           <Button type="button" variant="outline" size="sm">
-            Change address
+            Change slot
           </Button>
         </DialogTrigger>
         <DialogContent>
           <form action={formAction} className="grid gap-4">
             <DialogHeader>
-              <DialogTitle>PLC address of {lockerLabel}</DialogTitle>
+              <DialogTitle>Register slot of {lockerLabel}</DialogTitle>
               <DialogDescription>
-                To swap the addresses of two lockers, move one of them to a free
-                address first.
+                Slot 0 to {MAX_SLOT} picks the locker&apos;s bits in CMD (HR0)
+                and FB (HR1). To swap two lockers, move one of them to a free
+                slot first.
               </DialogDescription>
             </DialogHeader>
             <input type="hidden" name="lockerId" value={lockerId} />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="grid gap-2">
-                <Label htmlFor={`rewire-coil-${lockerId}`}>Coil</Label>
-                <Input
-                  id={`rewire-coil-${lockerId}`}
-                  name="coil"
-                  type="number"
-                  min={0}
-                  max={MAX_REGISTER}
-                  defaultValue={coil}
-                  required
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor={`rewire-input-${lockerId}`}>Door input</Label>
-                <Input
-                  id={`rewire-input-${lockerId}`}
-                  name="doorInput"
-                  type="number"
-                  min={0}
-                  max={MAX_REGISTER}
-                  defaultValue={doorInput}
-                  required
-                />
-              </div>
+            {/* Kept as it is: the Modbus client driver still reads it. */}
+            <input type="hidden" name="doorInput" value={doorInput} />
+            <div className="grid gap-2 sm:max-w-40">
+              <Label htmlFor={`rewire-coil-${lockerId}`}>Slot</Label>
+              <Input
+                id={`rewire-coil-${lockerId}`}
+                name="coil"
+                type="number"
+                min={0}
+                max={MAX_SLOT}
+                defaultValue={coil}
+                required
+              />
             </div>
             <ActionMessage state={state} />
             <DialogFooter>

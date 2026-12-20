@@ -71,9 +71,16 @@ export function adminRegenerateBarcode(
 export type CreateLockerInput = {
   readonly id: string;
   readonly label: string;
+  /** Register slot 0..5 (A01 = 0); the column keeps its old name. */
   readonly coil: number;
-  readonly doorInput: number;
+  /** Not used by register map v2; missing or not a number = the slot. */
+  readonly doorInput?: number;
 };
+
+/** The forms no longer send a door input: it follows the slot. */
+function doorInputOr(coil: number, doorInput: number | undefined): number {
+  return doorInput === undefined || Number.isNaN(doorInput) ? coil : doorInput;
+}
 
 /** The Sistem page hides the add-locker form once the cabinet is full. */
 export function lockerCapReached(db: Database): boolean {
@@ -92,7 +99,10 @@ export function adminCreateLocker(
     {
       id: input.id.trim(),
       label: input.label,
-      plcAddress: { coil: input.coil, doorInput: input.doorInput },
+      plcAddress: {
+        coil: input.coil,
+        doorInput: doorInputOr(input.coil, input.doorInput),
+      },
     },
     admin.id,
     now,
@@ -132,7 +142,7 @@ export function adminSetRole(
 export type RewireInput = {
   readonly lockerId: string;
   readonly coil: number;
-  readonly doorInput: number;
+  readonly doorInput?: number;
 };
 
 export function adminRewire(
@@ -145,13 +155,13 @@ export function adminRewire(
   const result = updateLockerAddress(
     db,
     input.lockerId,
-    { coil: input.coil, doorInput: input.doorInput },
+    { coil: input.coil, doorInput: doorInputOr(input.coil, input.doorInput) },
     admin.id,
     now,
   );
   return result.ok
     ? okState(
-        `${input.lockerId}: coil ${input.coil}, input ${input.doorInput}. Koneksi PLC memuat dalam 5 detik.`,
+        `${input.lockerId}: slot ${input.coil}. Koneksi PLC memuat dalam 5 detik.`,
       )
     : errorState(result.message);
 }

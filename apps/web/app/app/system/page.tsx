@@ -17,6 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function SystemPage() {
   await requireAdmin();
   const data = loadSystem(getDb(), new Date());
+  const registerMap = data.info?.driver === "modbus-server";
   const mapped = data.lockers.map((l) => ({
     id: l.id,
     coil: l.plcAddress.coil,
@@ -28,7 +29,7 @@ export default async function SystemPage() {
       <LiveUpdates />
       <PageHeader
         title="Sistem"
-        description="PLC connection, lockers with their Modbus addresses, and commissioning tools."
+        description="PLC connection, lockers with their Modbus register slots, and commissioning tools."
       />
       <ConnectionCard
         plc={data.plc}
@@ -49,8 +50,9 @@ export default async function SystemPage() {
               Register map
             </h2>
             <p className="text-sm text-muted-foreground">
-              Modbus address of each locker. Add a locker, or change an address
-              after rewiring.
+              Register slot of each locker: slot s owns bits 2s and 2s+1 of CMD
+              (HR0) and FB (HR1). Add a locker, or move it to another slot after
+              rewiring.
             </p>
           </div>
           <MappingWarnings warnings={data.warnings} />
@@ -65,11 +67,16 @@ export default async function SystemPage() {
               I/O test tools
             </h2>
             <p className="text-sm text-muted-foreground">
-              For commissioning: read the door inputs and send a pulse to a
-              coil.
+              {registerMap
+                ? "For commissioning: read the door bits the PLC writes and request a door to open."
+                : "For commissioning: read the door inputs and send a pulse to a coil."}
             </p>
           </div>
-          <IoTools mapped={mapped} loopRunning={data.plc.loopRunning} />
+          <IoTools
+            mapped={mapped}
+            loopRunning={data.plc.loopRunning}
+            registerMap={registerMap}
+          />
         </section>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { loadPlcConfig, type PlcConfig } from "@loker/plc-runtime/config";
 import { z } from "zod";
 
-/** The site has 6 lockers: A01..A06 on coils and door inputs 0..5. */
+/** The site has 6 lockers: A01..A06 on register slots (coils) 0..5. */
 const DEFAULT_SEED_LOCKERS = 6;
 
 /**

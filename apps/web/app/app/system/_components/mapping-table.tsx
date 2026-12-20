@@ -23,8 +23,7 @@ export function MappingTable({ lockers }: { lockers: readonly LockerView[] }) {
       <TableHeader>
         <TableRow>
           <TableHead className="px-4 sm:px-5">Loker</TableHead>
-          <TableHead>Coil (FC05)</TableHead>
-          <TableHead>Door input (FC02)</TableHead>
+          <TableHead>Slot</TableHead>
           <TableHead>Door</TableHead>
           <TableHead>Status</TableHead>
           <TableHead className="text-right">Action</TableHead>
@@ -41,9 +40,6 @@ export function MappingTable({ lockers }: { lockers: readonly LockerView[] }) {
             </TableCell>
             <TableCell className="font-mono">
               {locker.plcAddress.coil}
-            </TableCell>
-            <TableCell className="font-mono">
-              {locker.plcAddress.doorInput}
             </TableCell>
             <TableCell>
               {locker.door === "open" ? (

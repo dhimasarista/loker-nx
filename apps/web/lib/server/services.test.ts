@@ -43,12 +43,7 @@ describe("admin-service", () => {
       adminSetDisabled(db, u, "A01", true, now()),
       adminRelease(db, u, "A01", now()),
       adminRegenerateBarcode(db, u, u.id, now()),
-      adminCreateLocker(
-        db,
-        u,
-        { id: "B1", label: "B1", coil: 9, doorInput: 9 },
-        now(),
-      ),
+      adminCreateLocker(db, u, { id: "B1", label: "B1", coil: 4 }, now()),
       adminSetRole(db, u, { userId: u.id, role: "admin" }, now()),
     ];
     expect(results.every((r) => r.status === "error")).toBe(true);
@@ -87,25 +82,31 @@ describe("admin-service", () => {
     ).toBe("error");
   });
 
-  it("creates a locker and rejects a clashing coil", () => {
+  it("creates a locker and rejects a clashing or out-of-range slot", () => {
     const a = admin.user;
     expect(
       adminCreateLocker(
         db,
         a,
-        { id: " B01 ", label: "Loker B01", coil: 50, doorInput: 50 },
+        { id: " B01 ", label: "Loker B01", coil: 3 },
         now(),
       ).status,
     ).toBe("ok");
-    expect(listLockers(db).some((l) => l.id === "B01")).toBe(true);
+    expect(listLockers(db).find((l) => l.id === "B01")?.plcAddress).toEqual({
+      coil: 3,
+      doorInput: 3,
+    });
     expect(
       adminCreateLocker(
         db,
         a,
-        { id: "B02", label: "B02", coil: 50, doorInput: 51 },
+        { id: "B02", label: "B02", coil: 3, doorInput: 51 },
         now(),
       ).status,
     ).toBe("error");
+    expect(
+      adminCreateLocker(db, a, { id: "B03", label: "B03", coil: 6 }, now()),
+    ).toEqual({ status: "error", message: "Slot PLC (coil) harus 0 sampai 5" });
   });
 
   it("reports the six-locker cap and refuses a seventh", () => {
@@ -118,8 +119,7 @@ describe("admin-service", () => {
         {
           id: `A0${i}`,
           label: `Loker A0${i}`,
-          coil: 10 + i,
-          doorInput: 10 + i,
+          coil: i - 1,
         },
         now(),
       );
@@ -130,7 +130,7 @@ describe("admin-service", () => {
       adminCreateLocker(
         db,
         a,
-        { id: "A07", label: "Loker A07", coil: 30, doorInput: 30 },
+        { id: "A07", label: "Loker A07", coil: 5 },
         now(),
       ),
     ).toEqual({ status: "error", message: "Maksimal 6 loker" });

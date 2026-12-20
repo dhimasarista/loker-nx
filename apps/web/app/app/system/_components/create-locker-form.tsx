@@ -10,7 +10,8 @@ import { createLockerAction } from "@/lib/actions/admin-actions";
 import { IDLE_STATE } from "@/lib/action-state";
 import { ActionMessage } from "@/app/app/dashboard/_components/action-message";
 
-const MAX_REGISTER = 65535;
+/** Register slots 0..MAX_SLOT: slot s owns bits 2s and 2s+1 of CMD and FB. */
+const MAX_SLOT = MAX_LOCKERS - 1;
 
 /** The cabinet is full: no form, only the cap and what to do instead. */
 function LockerCapNote() {
@@ -22,8 +23,8 @@ function LockerCapNote() {
         description={`Maksimal ${MAX_LOCKERS} loker`}
       />
       <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">
-        All {MAX_LOCKERS} lockers exist. To move a locker to other PLC
-        addresses, use Change address in the register map.
+        All {MAX_LOCKERS} lockers exist. To move a locker to another register
+        slot, use Change slot in the register map.
       </p>
     </section>
   );
@@ -44,9 +45,9 @@ export function CreateLockerForm({ full }: { full: boolean }) {
       <PanelHeader
         level={3}
         title="Add locker"
-        description="The coil and door input must not be used by another locker. Check the register map for addresses already taken."
+        description={`The slot (0 to ${MAX_SLOT}) picks the locker's bits in CMD (HR0) and FB (HR1): slot 0 is A01, slot 5 is A06. Each slot holds one locker.`}
       />
-      <div className="grid gap-4 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
+      <div className="grid gap-4 px-4 py-4 sm:grid-cols-3 sm:px-5">
         <div className="grid gap-2">
           <Label htmlFor="new-locker-id">ID</Label>
           <Input
@@ -69,24 +70,13 @@ export function CreateLockerForm({ full }: { full: boolean }) {
           />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="new-locker-coil">Coil</Label>
+          <Label htmlFor="new-locker-coil">Slot</Label>
           <Input
             id="new-locker-coil"
             name="coil"
             type="number"
             min={0}
-            max={MAX_REGISTER}
-            required
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="new-locker-input">Door input</Label>
-          <Input
-            id="new-locker-input"
-            name="doorInput"
-            type="number"
-            min={0}
-            max={MAX_REGISTER}
+            max={MAX_SLOT}
             required
           />
         </div>

@@ -92,16 +92,9 @@ export function AdminLockersTable({
     { id: "label", header: "Label", sortKey: "label", cell: (l) => l.label },
     {
       id: "coil",
-      header: "Coil",
+      header: "Slot",
       cell: (l) => (
         <span className="font-mono tabular-nums">{l.plcAddress.coil}</span>
-      ),
-    },
-    {
-      id: "input",
-      header: "Input",
-      cell: (l) => (
-        <span className="font-mono tabular-nums">{l.plcAddress.doorInput}</span>
       ),
     },
     {

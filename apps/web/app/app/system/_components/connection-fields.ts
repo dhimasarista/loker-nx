@@ -35,7 +35,7 @@ export function visibleConnectionFields(
 export const DRIVER_HINTS: Readonly<Record<Driver, string>> = {
   simulated: "No PLC. Doors and pulses are simulated, for testing.",
   "modbus-server":
-    "The PLC (for example Siemens MB_CLIENT) connects to the address below. New clients must be approved under PLC connection requests.",
+    "The PLC (for example Siemens MB_CLIENT) connects to the address below and uses register map v2: it reads CMD at holding register 0 and writes FB to holding register 1. New clients must be approved under PLC connection requests.",
   modbus: "This system connects to the PLC as a client.",
 };
 

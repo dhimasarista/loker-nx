@@ -38,22 +38,22 @@ test("six lockers: the add form is replaced by the cap", async ({ page }) => {
   ).toHaveCount(0);
 });
 
-test("admin rewires a locker to new PLC addresses", async ({ page }) => {
+test("admin keeps a locker on its slot and cannot take another's", async ({
+  page,
+}) => {
   const row = page.getByRole("row").filter({ hasText: "A06" });
-  await row.getByRole("button", { name: "Change address" }).click();
+  await expect(row.getByRole("cell").nth(1)).toHaveText("5");
+  await row.getByRole("button", { name: "Change slot" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Coil").fill("40");
-  await dialog.getByLabel("Door input").fill("41");
+  // All six slots are taken: another locker's slot is refused.
+  await dialog.getByLabel("Slot").fill("0");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText("Slot PLC sudah dipakai A01")).toBeVisible();
+
+  await dialog.getByLabel("Slot").fill("5");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
-  await expect(row.getByRole("cell").nth(1)).toHaveText("40");
-  await expect(row.getByRole("cell").nth(2)).toHaveText("41");
-
-  // Another locker's address is refused.
-  await row.getByRole("button", { name: "Change address" }).click();
-  await dialog.getByLabel("Coil").fill("0");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByText("Alamat PLC sudah dipakai A01")).toBeVisible();
+  await expect(row.getByRole("cell").nth(1)).toHaveText("5");
 });
 
 test("admin dashboard is the monitor, Kelola holds the tables", async ({

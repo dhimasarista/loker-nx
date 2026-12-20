@@ -1,3 +1,4 @@
+import { MAX_LOCKERS } from "@loker/contracts";
 import {
   getPlcLinkInfo,
   getPlcStatus,
@@ -40,12 +41,24 @@ export function mappingWarnings(
     warnings.push("No lockers yet. Add one below.");
     return warnings;
   }
-  const inputs = lockers.map((l) => l.plcAddress.doorInput);
-  const span = Math.max(...inputs) - Math.min(...inputs) + 1;
-  if (span > MAX_DOOR_INPUT_SPAN) {
-    warnings.push(
-      `The door input range spans ${span} addresses, more than ${MAX_DOOR_INPUT_SPAN}. The PLC cannot be read in one request.`,
-    );
+  if (info?.driver === "modbus") {
+    // Only the Modbus client driver reads door inputs (FC02).
+    const inputs = lockers.map((l) => l.plcAddress.doorInput);
+    const span = Math.max(...inputs) - Math.min(...inputs) + 1;
+    if (span > MAX_DOOR_INPUT_SPAN) {
+      warnings.push(
+        `The door input range spans ${span} addresses, more than ${MAX_DOOR_INPUT_SPAN}. The PLC cannot be read in one request.`,
+      );
+    }
+  }
+  if (info?.driver === "modbus-server") {
+    for (const l of lockers) {
+      if (l.plcAddress.coil >= MAX_LOCKERS) {
+        warnings.push(
+          `${l.id} is on slot ${l.plcAddress.coil}, but register slots are 0 to ${MAX_LOCKERS - 1}. The Modbus server does not load the locker map until it is moved.`,
+        );
+      }
+    }
   }
   if (info && info.lockersLoaded !== lockers.length) {
     warnings.push(
