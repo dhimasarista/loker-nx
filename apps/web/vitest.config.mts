@@ -11,9 +11,6 @@ export default defineConfig({
     environment: "node",
     include: ["**/*.test.ts"],
     exclude: ["node_modules/**", ".next/**"],
-    env: {
-      PRESENCE_SECRET: "test-presence-secret-0123456789abcdefghij",
-    },
     testTimeout: 20_000,
     coverage: {
       provider: "v8",

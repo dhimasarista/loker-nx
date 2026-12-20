@@ -1,13 +1,5 @@
 import { loadPlcConfig, type PlcConfig } from "@loker/plc-runtime/config";
-import { MIN_SECRET_LENGTH } from "@loker/signed-token";
 import { z } from "zod";
-
-/**
- * Development-only fallbacks so `pnpm dev` works without a .env file.
- * Never used when NODE_ENV is "production".
- */
-export const DEV_PRESENCE_SECRET =
-  "dev-only-presence-secret-not-for-production";
 
 /** The site has 6 lockers: A01..A06 on coils and door inputs 0..5. */
 const DEFAULT_SEED_LOCKERS = 6;
@@ -18,7 +10,7 @@ const DEFAULT_SEED_LOCKERS = 6;
  * account or forged presence cookies.
  */
 const PLACEHOLDER = /replace|change[-_ ]?me|example|placeholder|dev-only/i;
-const PRODUCTION_SECRETS = ["PRESENCE_SECRET", "ADMIN_PASSWORD"] as const;
+const PRODUCTION_SECRETS = ["ADMIN_PASSWORD"] as const;
 
 export function placeholderSecrets(env: Readonly<Record<string, unknown>>) {
   return PRODUCTION_SECRETS.filter((name) => {
@@ -35,12 +27,6 @@ const optionalText = z
 
 const envSchema = z.object({
   LOKER_DB_PATH: optionalText,
-  PRESENCE_SECRET: z
-    .string()
-    .min(
-      MIN_SECRET_LENGTH,
-      `PRESENCE_SECRET minimal ${MIN_SECRET_LENGTH} karakter`,
-    ),
   PUBLIC_BASE_URL: optionalText.pipe(z.url().optional()),
   ADMIN_EMAIL: optionalText,
   ADMIN_PASSWORD: optionalText,
@@ -58,11 +44,7 @@ export type WebEnv = z.infer<typeof envSchema>;
 type RawEnv = Readonly<Record<string, string | undefined>>;
 
 function withDevDefaults(raw: RawEnv): RawEnv {
-  if (raw.NODE_ENV === "production") return raw;
-  return {
-    ...raw,
-    PRESENCE_SECRET: raw.PRESENCE_SECRET || DEV_PRESENCE_SECRET,
-  };
+  return raw;
 }
 
 function blankToUndefined(raw: RawEnv): RawEnv {
