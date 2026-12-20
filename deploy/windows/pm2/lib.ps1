@@ -21,7 +21,7 @@ $HealthTimeout = if ($env:HEALTH_TIMEOUT) { [int]$env:HEALTH_TIMEOUT } else { 45
 $Repo = Join-Path $Root 'repo'
 $Releases = Join-Path $Root 'releases'
 $Shared = Join-Path $Root 'shared'
-$Current = Join-Path $Root 'current'
+$CurrentLink = Join-Path $Root 'current'
 $Backups = Join-Path $Shared 'data\backups'
 $env:APP_NAME = $AppName
 
@@ -29,7 +29,15 @@ function Write-Log([string]$Message) { Write-Host "[loker] $Message" -Foreground
 function Write-Warn([string]$Message) { Write-Host "[loker] WARN: $Message" -ForegroundColor Yellow }
 function Fail([string]$Message) {
     Write-Host "[loker] ERROR: $Message" -ForegroundColor Red
-    throw $Message
+    throw "LOKER_FAIL"
+}
+
+# Top-level handler: Fail() already printed its message; anything else is a bug, show it.
+function Write-Unexpected($ErrorRecord) {
+    if ($ErrorRecord.Exception.Message -ne "LOKER_FAIL") {
+        Write-Host "[loker] ERROR: $($ErrorRecord.Exception.Message)" -ForegroundColor Red
+        Write-Host $ErrorRecord.ScriptStackTrace
+    }
 }
 
 # Runs a script block that calls a native program and fails when it exits non-zero.
@@ -83,7 +91,7 @@ function Test-Health([int]$Port) {
 # (Re)start pm2 from the ecosystem file of the release that `current` points to.
 function Invoke-Pm2Apply {
     $env:LOKER_ENV_FILE = ((Join-Path $Shared '.env') -replace '\\', '/')
-    $eco = Join-Path $Current 'deploy\pm2\ecosystem.config.cjs'
+    $eco = Join-Path $CurrentLink 'deploy\pm2\ecosystem.config.cjs'
     & pm2 startOrReload $eco --update-env | Out-Null
     if ($LASTEXITCODE -ne 0) { Fail "pm2 could not start $AppName" }
     & pm2 save 2>&1 | Out-Null
@@ -100,15 +108,15 @@ function Switch-Current([string]$Target) {
     $tmp = Join-Path $Root 'current.tmp'
     Remove-Link $tmp
     New-Item -ItemType Junction -Path $tmp -Target $Target | Out-Null
-    Remove-Link $Current
+    Remove-Link $CurrentLink
     Rename-Item -Path $tmp -NewName 'current'
     $now = Get-CurrentRelease
     if ($now.TrimEnd('\') -ne $Target.TrimEnd('\')) { Fail "could not point current at $Target (it points at '$now')" }
 }
 
 function Get-CurrentRelease {
-    if (-not (Test-Path $Current)) { return '' }
-    $t = (Get-Item $Current -Force).Target
+    if (-not (Test-Path $CurrentLink)) { return '' }
+    $t = (Get-Item $CurrentLink -Force).Target
     if ($t) { return ([string]($t | Select-Object -First 1)).TrimEnd('\') }
     return ''
 }

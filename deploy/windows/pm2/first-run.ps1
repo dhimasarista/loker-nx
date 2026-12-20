@@ -127,5 +127,6 @@ try {
     Invoke-FirstRun
     exit 0
 } catch {
+    Write-Unexpected $_
     exit 1
 }

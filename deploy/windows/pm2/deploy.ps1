@@ -136,5 +136,6 @@ try {
     Invoke-Deploy
     exit 0
 } catch {
+    Write-Unexpected $_
     exit 1
 }

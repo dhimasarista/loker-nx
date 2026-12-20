@@ -102,5 +102,6 @@ try {
     Invoke-Rollback
     exit 0
 } catch {
+    Write-Unexpected $_
     exit 1
 }
