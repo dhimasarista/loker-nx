@@ -1,4 +1,8 @@
-import { getPresenceSettings } from "@loker/core";
+import {
+  HELP_MAX_LENGTH,
+  getHelpSettings,
+  getPresenceSettings,
+} from "@loker/core";
 import { headers } from "next/headers";
 import { PageHeader } from "@/components/app/page-header";
 import { getDb } from "@/lib/server/db";
@@ -7,6 +11,7 @@ import { requireAdmin } from "@/lib/server/session";
 import { loadSystem } from "@/lib/server/system-data";
 import { LiveUpdates } from "../dashboard/_components/live-updates";
 import { PresenceCard } from "./_components/presence-card";
+import { HelpCard } from "./_components/help-card";
 import { PlcClientsCard } from "./_components/plc-clients-card";
 import { ConnectionCard } from "./_components/connection-card";
 import { CreateLockerForm } from "./_components/create-locker-form";
@@ -40,6 +45,10 @@ export default async function SystemPage() {
       <PresenceCard
         settings={getPresenceSettings(getDb())}
         yourIp={clientIp(await headers())}
+      />
+      <HelpCard
+        settings={getHelpSettings(getDb())}
+        maxLength={HELP_MAX_LENGTH}
       />
       {data.info?.driver === "modbus-server" || data.plcClients.length > 0 ? (
         <PlcClientsCard clients={data.plcClients} />
