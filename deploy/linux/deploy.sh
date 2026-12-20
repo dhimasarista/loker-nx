@@ -4,6 +4,7 @@
 #   deploy/linux/deploy.sh            deploy origin/main
 #   deploy/linux/deploy.sh <ref>      deploy a branch, tag or commit
 #   FORCE=1 deploy/linux/deploy.sh    rebuild even when that commit is running
+#   HEALTH_PATH=/x HEALTH_TIMEOUT=60  health check URL path (default /api/hmi/lockers) and seconds
 #
 # Steps: fetch, build a NEW release in its own folder (the running app is not
 # touched), snapshot the database, move `current` to the new release, restart
