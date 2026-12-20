@@ -82,7 +82,7 @@ test("admin dashboard is the monitor, Kelola holds the tables", async ({
     await expect(page.getByRole("tab", { name: tab })).toBeVisible();
   }
   await expect(
-    page.getByRole("columnheader", { name: /Tahap/ }).first(),
+    page.getByRole("columnheader", { name: /tahap/i }).first(),
   ).toBeVisible();
 });
 
