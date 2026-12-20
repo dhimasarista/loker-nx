@@ -58,8 +58,8 @@ app_port() {
 health_check() {
   local port="$1" deadline=$((SECONDS + HEALTH_TIMEOUT))
   while ((SECONDS < deadline)); do
-    if curl -fsS -o /dev/null --max-time 5 "http://127.0.0.1:$port/login" &&
-      curl -fsS -o /dev/null --max-time 5 "http://127.0.0.1:$port$HEALTH_PATH"; then
+    if curl -fs -o /dev/null --max-time 5 "http://127.0.0.1:$port/login" &&
+      curl -fs -o /dev/null --max-time 5 "http://127.0.0.1:$port$HEALTH_PATH"; then
       return 0
     fi
     sleep 2

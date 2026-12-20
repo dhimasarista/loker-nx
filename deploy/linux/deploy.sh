@@ -35,6 +35,19 @@ main() {
   local ref="${1:-main}" sha short previous port
   log "fetching $LOKER_REPO_URL"
   git -C "$REPO" fetch --prune --tags origin
+
+  # Keep these scripts current: if the clone can fast-forward and the scripts
+  # changed, start over with the new ones (once, so it cannot loop).
+  if [[ -z "${LOKER_REEXEC:-}" ]]; then
+    local before after
+    before="$(cat "$here"/deploy.sh "$here"/lib.sh | sha256sum)"
+    git -C "$REPO" merge --ff-only origin/main >/dev/null 2>&1 || true
+    after="$(cat "$here"/deploy.sh "$here"/lib.sh | sha256sum)"
+    if [[ "$before" != "$after" ]]; then
+      log "deploy scripts were updated, restarting with the new version"
+      LOKER_REEXEC=1 exec bash "$here/deploy.sh" "$@"
+    fi
+  fi
   sha="$(git -C "$REPO" rev-parse --verify --quiet "origin/$ref^{commit}" ||
     git -C "$REPO" rev-parse --verify --quiet "$ref^{commit}")" ||
     die "unknown ref '$ref'"
@@ -60,14 +73,17 @@ main() {
 
   mkdir -p "$release"
   git -C "$REPO" archive "$sha" | tar -x -C "$release"
-  ln -s "$SHARED/.env" "$release/apps/web/.env"
-  ln -s "$SHARED/data" "$release/data"
 
   log "installing dependencies"
   (cd "$release" && pnpm install --frozen-lockfile --prefer-offline)
   log "building (this takes a minute)"
   (cd "$release" && pnpm nx run @loker/web:build)
   [[ -f "$release/apps/web/.next/BUILD_ID" ]] || die "build produced no .next/BUILD_ID"
+
+  # Linked only after the build: Turbopack cannot trace a symlink that points
+  # outside the project, and shared/data holds the live database.
+  ln -s "$SHARED/.env" "$release/apps/web/.env"
+  ln -s "$SHARED/data" "$release/data"
 
   backup_db
 
@@ -79,8 +95,6 @@ main() {
   if health_check "$port"; then
     log "healthy on port $port: $(basename "$release")"
     prune_releases
-    # keep the scripts in the clone fresh for the next run (best effort)
-    git -C "$REPO" merge --ff-only "origin/main" >/dev/null 2>&1 || true
     pm2 status "$APP_NAME" || true
     return 0
   fi
