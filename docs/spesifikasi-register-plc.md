@@ -164,9 +164,13 @@ Panggil `MB_CLIENT` di setiap siklus OB. Jangan mengubah `MB_MODE`, `MB_DATA_ADD
 
 **Yang perlu dibuktikan di bangku (tidak bisa dipastikan dari dokumentasi):** mode 103 dan 106 mengirim alamat protokol apa adanya (0 dan 1), bukan bergeser satu. Bila di Wireshark alamat yang terkirim bukan 0 dan 1, yang disesuaikan adalah `MB_DATA_ADDR` di PLC, bukan peta di loker-nx. Bila mode 103 atau 106 tidak tersedia di versi `MB_CLIENT` yang dipakai, pakai mode klasik: baca 40001 (`MB_MODE` 0) dan tulis 40002 (`MB_MODE` 1), lalu periksa function code dan alamatnya di Wireshark.
 
-## 11. Contoh program (SCL, belum dikompilasi)
+## 11. Program SCL
 
-Contoh ini untuk menjelaskan logikanya. Belum dicoba di TIA Portal; programmer menyesuaikan nama variabel dan tipe.
+**Kode lengkap siap impor ada di `docs/plc/loker-plc.scl`** (blok data, `FB_Locker`, `FB_LokerComm` dengan dua instance `MB_CLIENT`, dan instance DB), isi OB1 di `docs/plc/OB1-main.scl`, dan petunjuk impor serta pengujian di `docs/plc/README.md`. Kode itu belum dikompilasi di TIA Portal; programmer menyesuaikan nama variabel dan tipe, dan melaporkan setiap pesan compiler.
+
+Untuk mencobanya sebelum sisi server loker-nx v2 selesai, ada **server uji** di PC (`scripts/plc-bench-server.mjs`) yang meniru loker-nx pada peta register ini.
+
+Cuplikan di bawah hanya untuk menjelaskan logika satu loker.
 
 Blok per loker, dipakai 6 kali sebagai instance:
 
@@ -248,6 +252,7 @@ Dua bait pertama (transaction id) berbeda tiap request, itu normal. Yang diperik
 
 ## 13. Uji bangku
 
+0. Tanpa loker-nx: jalankan server uji (`docs/plc/README.md`, bagian 2) dan ulangi tabel uji di langkah 4 dengan perintah `open`, `use`, dan `status` sebagai pengganti.
 1. Service `loker-web` di PC loker-nx berjalan dalam mode server Modbus, dan firewall membuka port 502 hanya untuk IP PLC. (Setelah sisi server v2 selesai, tim loker-nx memastikan ini.)
 2. Nyalakan PLC. Di halaman Sistem, kartu **PLC connection requests**, IP PLC muncul di Pending approval. Tekan **Approve**. Kartu **PLC connection** menampilkan PLC online dalam beberapa detik.
 3. Wireshark: cocokkan keempat frame di bagian 12.

@@ -1,0 +1,288 @@
+// =============================================================================
+// loker-nx : PLC program for 6 lockers (Siemens S7-1200 / S7-1500, TIA Portal)
+// Register map v2: docs/spesifikasi-register-plc.md
+//
+//   Holding register 0 = CMD (loker-nx writes, PLC reads)   FC03, address 0
+//   Holding register 1 = FB  (PLC writes, loker-nx reads)   FC06, address 1
+//
+// STATUS: written without access to TIA Portal. It has NOT been compiled.
+// Expect small adjustments (parameter types, names). Report every compiler
+// message verbatim so the source can be corrected.
+//
+// Import: Project tree > External source files > Add new external file >
+// select this file > right click > Generate blocks from source.
+// Then call "iDB_LokerComm" from OB1 (see OB1-main.scl).
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Global data block. Standard (non-optimized) access: MB_CLIENT needs fixed
+// addresses for its data buffers.
+// -----------------------------------------------------------------------------
+DATA_BLOCK "dbLoker"
+{ S7_Optimized_Access := 'FALSE' }
+VERSION : 0.1
+NON_RETAIN
+   STRUCT
+      Cmd : Word;                       // holding register 0, filled by MB_CLIENT (read)
+      Fb : Word;                        // holding register 1, sent by MB_CLIENT (write)
+      Connect : TCON_IP_v4;             // connection to the loker-nx PC
+      Cfg : Struct
+         ReadMode : USInt;              // MB_MODE of the read job
+         ReadAddr : UDInt;              // MB_DATA_ADDR of the read job
+         WriteMode : USInt;             // MB_MODE of the write job
+         WriteAddr : UDInt;             // MB_DATA_ADDR of the write job
+         UnitId : Byte;                 // Modbus unit id (loker-nx answers 1, also 255)
+      END_STRUCT;
+      Diag : Struct
+         LinkOk : Bool;                 // loker-nx heartbeat is alive
+         ReadStatus : Word;             // MB_CLIENT STATUS of the last failed read
+         WriteStatus : Word;            // MB_CLIENT STATUS of the last failed write
+         ReadErrors : UDInt;
+         WriteErrors : UDInt;
+         Cycles : UDInt;                // completed read+write rounds
+      END_STRUCT;
+   END_STRUCT;
+
+BEGIN
+   // --- connection: EDIT RemoteAddress and InterfaceId for the site ---------
+   Connect.InterfaceId := 64;           // PROFINET interface HW id (PLC tags > System constants)
+   Connect.ID := 1;
+   Connect.ConnectionType := 16#0B;     // TCP
+   Connect.ActiveEstablished := TRUE;   // the PLC opens the connection
+   Connect.RemoteAddress.ADDR[1] := 192;
+   Connect.RemoteAddress.ADDR[2] := 168;
+   Connect.RemoteAddress.ADDR[3] := 20;
+   Connect.RemoteAddress.ADDR[4] := 10; // IP of the loker-nx PC
+   Connect.RemotePort := 502;
+   Connect.LocalPort := 0;
+   // --- jobs: modes >= 100 select the function code directly (103 = FC03,
+   // 106 = FC06). If your MB_CLIENT version does not have them use the classic
+   // mode: ReadMode 0 / ReadAddr 40001 and WriteMode 1 / WriteAddr 40002, then
+   // check the real frame with Wireshark (docs/spesifikasi-register-plc.md, 10 and 12).
+   Cfg.ReadMode := 103;
+   Cfg.ReadAddr := 0;
+   Cfg.WriteMode := 106;
+   Cfg.WriteAddr := 1;
+   Cfg.UnitId := 1;
+END_DATA_BLOCK
+
+
+// -----------------------------------------------------------------------------
+// One locker: open handshake, solenoid pulse, LED, door polarity.
+// -----------------------------------------------------------------------------
+FUNCTION_BLOCK "FB_Locker"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      Req : Bool;           // OPEN_REQ_n from CMD
+      InUse : Bool;         // IN_USE_n from CMD
+      LinkOk : Bool;        // loker-nx heartbeat is alive
+      DoorSwitch : Bool;    // raw limit switch input
+      InvertDoor : Bool;    // TRUE if the switch input is 1 while the door is CLOSED
+   END_VAR
+
+   VAR_OUTPUT
+      Ack : Bool;           // OPEN_ACK_n to FB
+      DoorOpen : Bool;      // DOOR_OPEN_n to FB (1 = door open)
+      Solenoid : Bool;      // output: solenoid
+      Led : Bool;           // output: in-use LED
+   END_VAR
+
+   VAR
+      state : Int;          // 0 idle, 1 pulse running, 2 waiting for REQ = 0
+      pulse : TON_TIME;
+   END_VAR
+
+BEGIN
+   // Solenoid pulse of 2 s, owned by the PLC.
+   #pulse(IN := (#state = 1), PT := T#2s);
+
+   CASE #state OF
+      0:  // idle
+         #Ack := FALSE;
+         IF #Req AND #LinkOk THEN
+            #state := 1;
+         END_IF;
+      1:  // pulse running; a link loss does not cut a pulse short
+         IF #pulse.Q THEN
+            #state := 2;
+         END_IF;
+      2:  // acknowledged; hold ACK until loker-nx drops REQ
+         #Ack := TRUE;
+         IF NOT #Req THEN
+            #state := 0;
+         END_IF;
+      ELSE
+         #state := 0;
+   END_CASE;
+
+   #Solenoid := (#state = 1);
+   #Led := #InUse AND #LinkOk;
+   #DoorOpen := #DoorSwitch XOR #InvertDoor;
+END_FUNCTION_BLOCK
+
+
+// -----------------------------------------------------------------------------
+// Communication + six lockers. Call every OB1 cycle.
+// -----------------------------------------------------------------------------
+FUNCTION_BLOCK "FB_LokerComm"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_INPUT
+      DoorSwitch : Array[1..6] of Bool;   // raw limit switch inputs I0.0 .. I0.5
+      InvertDoor : Bool;                  // see FB_Locker
+   END_VAR
+
+   VAR_OUTPUT
+      Solenoid : Array[1..6] of Bool;     // Q0.0 .. Q0.5
+      Led : Array[1..6] of Bool;          // Q0.6, Q0.7, Q1.0, Q1.1, Q8.0, Q8.1
+      LinkOk : Bool;
+   END_VAR
+
+   VAR
+      mbRead : MB_CLIENT;
+      mbWrite : MB_CLIENT;
+      L1 : "FB_Locker";
+      L2 : "FB_Locker";
+      L3 : "FB_Locker";
+      L4 : "FB_Locker";
+      L5 : "FB_Locker";
+      L6 : "FB_Locker";
+      hbTimer : TON_TIME;       // PLC heartbeat generator
+      linkTimer : TON_TIME;     // loker-nx heartbeat watchdog
+      jobTimer : TON_TIME;      // one Modbus job must finish within 3 s
+      step : Int;               // 0 start read, 1 wait read, 2 start write, 3 wait write
+      readReq : Bool;
+      writeReq : Bool;
+      hb : Bool;                // PLC_HB (bit 15 of FB)
+      prevSysHb : Bool;
+      everRead : Bool;          // at least one successful read since power-up
+      cmdStable : Word;         // last complete CMD value
+   END_VAR
+
+   VAR_TEMP
+      fbWord : Word;
+      sysHb : Bool;
+   END_VAR
+
+BEGIN
+   // --- 1. PLC heartbeat: toggles every 500 ms, so the period is 1 s ---------
+   #hbTimer(IN := NOT #hbTimer.Q, PT := T#500ms);
+   IF #hbTimer.Q THEN
+      #hb := NOT #hb;
+   END_IF;
+
+   // --- 2. loker-nx heartbeat (bit 15 of CMD) must change within 10 s --------
+   #sysHb := #cmdStable.%X15;
+   #linkTimer(IN := (#sysHb = #prevSysHb), PT := T#10s);
+   #prevSysHb := #sysHb;
+   #LinkOk := #everRead AND NOT #linkTimer.Q;
+   "dbLoker".Diag.LinkOk := #LinkOk;
+
+   // --- 3. the six lockers ---------------------------------------------------
+   #L1(Req := #cmdStable.%X0,  InUse := #cmdStable.%X1,  LinkOk := #LinkOk, DoorSwitch := #DoorSwitch[1], InvertDoor := #InvertDoor);
+   #L2(Req := #cmdStable.%X2,  InUse := #cmdStable.%X3,  LinkOk := #LinkOk, DoorSwitch := #DoorSwitch[2], InvertDoor := #InvertDoor);
+   #L3(Req := #cmdStable.%X4,  InUse := #cmdStable.%X5,  LinkOk := #LinkOk, DoorSwitch := #DoorSwitch[3], InvertDoor := #InvertDoor);
+   #L4(Req := #cmdStable.%X6,  InUse := #cmdStable.%X7,  LinkOk := #LinkOk, DoorSwitch := #DoorSwitch[4], InvertDoor := #InvertDoor);
+   #L5(Req := #cmdStable.%X8,  InUse := #cmdStable.%X9,  LinkOk := #LinkOk, DoorSwitch := #DoorSwitch[5], InvertDoor := #InvertDoor);
+   #L6(Req := #cmdStable.%X10, InUse := #cmdStable.%X11, LinkOk := #LinkOk, DoorSwitch := #DoorSwitch[6], InvertDoor := #InvertDoor);
+
+   #Solenoid[1] := #L1.Solenoid;  #Led[1] := #L1.Led;
+   #Solenoid[2] := #L2.Solenoid;  #Led[2] := #L2.Led;
+   #Solenoid[3] := #L3.Solenoid;  #Led[3] := #L3.Led;
+   #Solenoid[4] := #L4.Solenoid;  #Led[4] := #L4.Led;
+   #Solenoid[5] := #L5.Solenoid;  #Led[5] := #L5.Led;
+   #Solenoid[6] := #L6.Solenoid;  #Led[6] := #L6.Led;
+
+   // --- 4. build the FB word (bit 2(n-1) = OPEN_ACK_n, bit 2(n-1)+1 = DOOR_OPEN_n)
+   #fbWord := W#16#0;
+   #fbWord.%X0  := #L1.Ack;  #fbWord.%X1  := #L1.DoorOpen;
+   #fbWord.%X2  := #L2.Ack;  #fbWord.%X3  := #L2.DoorOpen;
+   #fbWord.%X4  := #L3.Ack;  #fbWord.%X5  := #L3.DoorOpen;
+   #fbWord.%X6  := #L4.Ack;  #fbWord.%X7  := #L4.DoorOpen;
+   #fbWord.%X8  := #L5.Ack;  #fbWord.%X9  := #L5.DoorOpen;
+   #fbWord.%X10 := #L6.Ack;  #fbWord.%X11 := #L6.DoorOpen;
+   #fbWord.%X15 := #hb;
+   // The write job sends "dbLoker".Fb: only change it while no write is running.
+   IF NOT #writeReq AND NOT #mbWrite.BUSY THEN
+      "dbLoker".Fb := #fbWord;
+   END_IF;
+
+   // --- 5. Modbus client: two instances on the SAME connection, one job at a time
+   #mbRead.MB_UNIT_ID := "dbLoker".Cfg.UnitId;
+   #mbWrite.MB_UNIT_ID := "dbLoker".Cfg.UnitId;
+
+   #mbRead(REQ := #readReq,
+           DISCONNECT := FALSE,
+           MB_MODE := "dbLoker".Cfg.ReadMode,
+           MB_DATA_ADDR := "dbLoker".Cfg.ReadAddr,
+           MB_DATA_LEN := 1,
+           MB_DATA_PTR := "dbLoker".Cmd,
+           CONNECT := "dbLoker".Connect);
+
+   #mbWrite(REQ := #writeReq,
+            DISCONNECT := FALSE,
+            MB_MODE := "dbLoker".Cfg.WriteMode,
+            MB_DATA_ADDR := "dbLoker".Cfg.WriteAddr,
+            MB_DATA_LEN := 1,
+            MB_DATA_PTR := "dbLoker".Fb,
+            CONNECT := "dbLoker".Connect);
+
+   // --- 6. job sequencer: read CMD, write FB, repeat -------------------------
+   #jobTimer(IN := (#step = 1) OR (#step = 3), PT := T#3s);
+
+   CASE #step OF
+      0:  // start the read of CMD
+         #readReq := TRUE;
+         #step := 1;
+      1:  // wait for the read
+         IF #mbRead.DONE THEN
+            #cmdStable := "dbLoker".Cmd;      // the whole word arrived
+            #everRead := TRUE;
+            #readReq := FALSE;
+            #step := 2;
+         ELSIF #mbRead.ERROR THEN
+            "dbLoker".Diag.ReadStatus := #mbRead.STATUS;
+            "dbLoker".Diag.ReadErrors := "dbLoker".Diag.ReadErrors + 1;
+            #readReq := FALSE;
+            #step := 2;
+         ELSIF #jobTimer.Q THEN
+            "dbLoker".Diag.ReadErrors := "dbLoker".Diag.ReadErrors + 1;
+            #readReq := FALSE;
+            #step := 2;
+         END_IF;
+      2:  // start the write of FB
+         #writeReq := TRUE;
+         #step := 3;
+      3:  // wait for the write
+         IF #mbWrite.DONE THEN
+            "dbLoker".Diag.Cycles := "dbLoker".Diag.Cycles + 1;
+            #writeReq := FALSE;
+            #step := 0;
+         ELSIF #mbWrite.ERROR THEN
+            "dbLoker".Diag.WriteStatus := #mbWrite.STATUS;
+            "dbLoker".Diag.WriteErrors := "dbLoker".Diag.WriteErrors + 1;
+            #writeReq := FALSE;
+            #step := 0;
+         ELSIF #jobTimer.Q THEN
+            "dbLoker".Diag.WriteErrors := "dbLoker".Diag.WriteErrors + 1;
+            #writeReq := FALSE;
+            #step := 0;
+         END_IF;
+      ELSE
+         #step := 0;
+   END_CASE;
+END_FUNCTION_BLOCK
+
+
+// -----------------------------------------------------------------------------
+// Instance data block for FB_LokerComm.
+// -----------------------------------------------------------------------------
+DATA_BLOCK "iDB_LokerComm"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+NON_RETAIN
+"FB_LokerComm"
+
+BEGIN
+END_DATA_BLOCK

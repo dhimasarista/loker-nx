@@ -1,0 +1,36 @@
+// =============================================================================
+// Paste into OB1 "Main" (SCL network). Absolute addresses from the I/O list of
+// the PLC programmer. Adjust if your hardware configuration differs.
+// =============================================================================
+
+// Polarity of the door limit switches:
+//   FALSE = input is 1 while the door is OPEN
+//   TRUE  = input is 1 while the door is CLOSED   (contact closed by the door)
+"iDB_LokerComm".InvertDoor := FALSE;   // <-- CONFIRM with the wiring (spec section 14)
+
+// Door limit switches
+"iDB_LokerComm".DoorSwitch[1] := %I0.0;
+"iDB_LokerComm".DoorSwitch[2] := %I0.1;
+"iDB_LokerComm".DoorSwitch[3] := %I0.2;
+"iDB_LokerComm".DoorSwitch[4] := %I0.3;
+"iDB_LokerComm".DoorSwitch[5] := %I0.4;
+"iDB_LokerComm".DoorSwitch[6] := %I0.5;
+
+// Communication and locker logic (must be called EVERY cycle)
+"iDB_LokerComm"();
+
+// Solenoids
+%Q0.0 := "iDB_LokerComm".Solenoid[1];
+%Q0.1 := "iDB_LokerComm".Solenoid[2];
+%Q0.2 := "iDB_LokerComm".Solenoid[3];
+%Q0.3 := "iDB_LokerComm".Solenoid[4];
+%Q0.4 := "iDB_LokerComm".Solenoid[5];
+%Q0.5 := "iDB_LokerComm".Solenoid[6];
+
+// In-use LEDs
+%Q0.6 := "iDB_LokerComm".Led[1];
+%Q0.7 := "iDB_LokerComm".Led[2];
+%Q1.0 := "iDB_LokerComm".Led[3];
+%Q1.1 := "iDB_LokerComm".Led[4];
+%Q8.0 := "iDB_LokerComm".Led[5];
+%Q8.1 := "iDB_LokerComm".Led[6];
