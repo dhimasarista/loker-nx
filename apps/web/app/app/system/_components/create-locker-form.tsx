@@ -23,7 +23,7 @@ function LockerCapNote() {
       />
       <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">
         All {MAX_LOCKERS} lockers exist. To move a locker to other PLC
-        addresses, use Rewire in the register map.
+        addresses, use Change address in the register map.
       </p>
     </section>
   );

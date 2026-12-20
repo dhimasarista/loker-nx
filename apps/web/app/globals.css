@@ -193,17 +193,20 @@ html:has([data-wall-mode]) {
 /* Cetak on the status page and Akun: only the barcode block is printed,
    black on white whatever the theme. */
 @media print {
+  html:has([data-print-area]) body {
+    background: #fff;
+  }
   html:has([data-print-area]) body * {
     visibility: hidden;
   }
-  [data-print-area],
-  [data-print-area] * {
+  html:has([data-print-area]) [data-print-area],
+  html:has([data-print-area]) [data-print-area] * {
     visibility: visible;
   }
-  [data-print-area] {
-    position: absolute;
-    inset: 0 auto auto 0;
-    width: 100%;
+  html:has([data-print-area]) [data-print-area] {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 50;
     border: 0;
     background: #fff;
     color: #000;
