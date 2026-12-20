@@ -6,7 +6,7 @@
 // Polarity of the door limit switches:
 //   FALSE = input is 1 while the door is OPEN
 //   TRUE  = input is 1 while the door is CLOSED   (contact closed by the door)
-"iDB_LokerComm".InvertDoor := FALSE;   // <-- CONFIRM with the wiring (spec section 14)
+"iDB_LokerComm".InvertDoor := TRUE;   // confirmed 2026-12-20: limit switch input = 1 means door CLOSED (spec section 14)
 
 // Door limit switches
 "iDB_LokerComm".DoorSwitch[1] := %I0.0;
