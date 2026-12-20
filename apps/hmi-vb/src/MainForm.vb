@@ -54,8 +54,9 @@ Public NotInheritable Class MainForm
             FormBorderStyle = FormBorderStyle.None
             StartPosition = FormStartPosition.Manual
             Bounds = Screen.PrimaryScreen.Bounds
-            TopMost = True
-            ShowInTaskbar = False
+            ' Only the locked-down kiosk stays on top and out of the taskbar.
+            TopMost = config.Kiosk
+            ShowInTaskbar = Not config.Kiosk
         End If
 
         _timer.Interval = TickMs
@@ -221,13 +222,13 @@ Public NotInheritable Class MainForm
         If now - _lastPoll >= FlowTimings.PollMs Then PollLockers()
         If now - _lastHelpPoll >= FlowTimings.HelpPollMs Then PollHelp()
         ' A notification or dialog may take focus; the scanner types into whatever has it.
-        If Not _config.Windowed.HasValue AndAlso Not ContainsFocus Then Activate()
+        If _config.Kiosk AndAlso Not ContainsFocus Then Activate()
     End Sub
 
     Protected Overrides Sub OnFormClosing(e As FormClosingEventArgs)
-        ' Alt+F4 must not end the kiosk; only the staff gesture or Ctrl+Shift+Q does.
+        ' In --kiosk mode Alt+F4 must not end the app; only the staff gesture or Ctrl+Shift+Q does.
         If e.CloseReason = CloseReason.UserClosing AndAlso Not _exitRequested AndAlso
-           Not _config.Windowed.HasValue Then e.Cancel = True
+           _config.Kiosk Then e.Cancel = True
         MyBase.OnFormClosing(e)
     End Sub
 

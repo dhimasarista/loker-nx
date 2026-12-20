@@ -12,13 +12,16 @@ Public NotInheritable Class AppConfig
     ''' <summary>Client size of a normal window; Nothing = borderless fullscreen.</summary>
     Public ReadOnly Windowed As Size?
     Public ReadOnly HideCursor As Boolean
+    ''' <summary>Locked-down fullscreen: always on top, Alt+F4 blocked, focus pulled back. Off by default.</summary>
+    Public ReadOnly Kiosk As Boolean
     ''' <summary>Problems found while reading the options, for the README's troubleshooting.</summary>
     Public ReadOnly Warning As String
 
-    Private Sub New(server As String, windowed As Size?, hideCursor As Boolean, warning As String)
+    Private Sub New(server As String, windowed As Size?, hideCursor As Boolean, kiosk As Boolean, warning As String)
         Me.Server = server
         Me.Windowed = windowed
         Me.HideCursor = hideCursor
+        Me.Kiosk = kiosk
         Me.Warning = warning
     End Sub
 
@@ -39,6 +42,7 @@ Public NotInheritable Class AppConfig
         Dim server As String = Nothing
         Dim windowed As Size? = Nothing
         Dim hide = False
+        Dim kiosk = False
         Dim warning As String = Nothing
         Dim i = 0
         While i < args.Length
@@ -53,6 +57,8 @@ Public NotInheritable Class AppConfig
                     If windowed.HasValue Then i += 1 Else windowed = New Size(800, 480)
                 Case "--hide-cursor"
                     hide = True
+                Case "--kiosk"
+                    kiosk = True
                 Case Else
                     warning = "Opsi tidak dikenal: " & args(i)
             End Select
@@ -61,7 +67,8 @@ Public NotInheritable Class AppConfig
         If server Is Nothing Then server = IniValue(iniText, "server")
         Dim clean = CleanServer(server)
         If server IsNot Nothing AndAlso clean Is Nothing Then warning = "Alamat server tidak valid: " & server
-        Return New AppConfig(If(clean, DefaultServer), windowed, hide, warning)
+        If Not kiosk Then kiosk = String.Equals(IniValue(iniText, "kiosk"), "true", StringComparison.OrdinalIgnoreCase)
+        Return New AppConfig(If(clean, DefaultServer), windowed, hide, kiosk AndAlso Not windowed.HasValue, warning)
     End Function
 
     ''' <summary>"800x480" to a size; Nothing when it is not WxH.</summary>

@@ -32,11 +32,12 @@ Alamat server dibaca dengan urutan berikut:
 
 Opsi lain:
 
-| Opsi                 | Arti                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------ |
-| `--windowed 800x480` | Jendela biasa dengan border, client area seukuran itu. Untuk tes dan screenshot.     |
-| `--hide-cursor`      | Sembunyikan kursor mouse (untuk monitor sentuh).                                     |
-| (tanpa `--windowed`) | Default: borderless, menutupi seluruh layar utama, TopMost, tidak muncul di taskbar. |
+| Opsi                 | Arti                                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--windowed 800x480` | Jendela biasa dengan border, client area seukuran itu. Untuk tes dan screenshot.                                                                             |
+| `--hide-cursor`      | Sembunyikan kursor mouse (untuk monitor sentuh).                                                                                                             |
+| `--kiosk`            | Layar penuh terkunci: selalu di atas, tidak di taskbar, Alt+F4 diblokir, fokus ditarik kembali. Untuk PC HMI di lokasi. Bisa juga `kiosk=true` di `hmi.ini`. |
+| (tanpa opsi)         | Default: borderless, menutupi seluruh layar utama, **bisa ditutup** (Alt+F4, Ctrl+Shift+Q).                                                                  |
 
 Server `https://` didukung (TLS 1.2 aktif).
 
@@ -59,9 +60,9 @@ Aplikasi hanya berjalan satu instance. Menjalankan exe kedua kali tidak membuka 
 
 ## Keluar (khusus petugas)
 
-Tidak ada tombol close. Ada dua cara:
+Dalam mode jendela (`--windowed`) pakai tombol X biasa. Dalam layar penuh tanpa `--kiosk`, `Alt + F4` juga berfungsi. Dalam `--kiosk` tidak ada tombol close, dan ada dua cara yang selalu berfungsi:
 
-- Ketuk wordmark **LOKER** di kiri atas **5 kali dalam 3 detik**.
+- Ketuk tulisan **SI-MAS Locker** di kiri atas **5 kali dalam 3 detik**.
 - Dengan keyboard: `Ctrl + Shift + Q`.
 
 `Esc` membatalkan layar scan (dan berfungsi seperti Batal/Kembali di layar lain).
@@ -121,11 +122,11 @@ Barcode uji: `LKGOODSTORE1` (Simpan berhasil, server memberi A03), `LKGOODTAKE01
 
 ## API yang dipakai
 
-| Request                                | Jawaban                                                                                                                          |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/hmi/lockers`                 | `{"lockers":[{"id","label","state":"available"\|"used"\|"disabled"}]}`, opsional `help` di dalamnya                              |
-| `GET /api/hmi/help`                    | `{"title","lines":[{"label","value","large"}]}`                                                                                  |
-| `POST /api/hmi/scan` `{code, intent}`  | 200 `{"ok":true,"action","lockerId","lockerLabel","firstName","instruction"}` atau 4xx/5xx `{"ok":false,"code","message","hint"}` |
+| Request                               | Jawaban                                                                                                                           |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/hmi/lockers`                | `{"lockers":[{"id","label","state":"available"\|"used"\|"disabled"}]}`, opsional `help` di dalamnya                               |
+| `GET /api/hmi/help`                   | `{"title","lines":[{"label","value","large"}]}`                                                                                   |
+| `POST /api/hmi/scan` `{code, intent}` | 200 `{"ok":true,"action","lockerId","lockerLabel","firstName","instruction"}` atau 4xx/5xx `{"ok":false,"code","message","hint"}` |
 
 Timeout: 5 detik untuk status dan Bantuan, 10 detik untuk scan (sama dengan web). Bantuan diperbarui setiap 30 detik.
 
