@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  CMD_REGISTER,
-  FB_REGISTER,
+  DEFAULT_CMD_OFFSET,
+  DEFAULT_FB_OFFSET,
+  DEFAULT_S7_DB,
   HEARTBEAT_BIT,
   REGISTER_SLOTS,
   bitOf,
@@ -13,10 +14,11 @@ import {
   unpackFb,
 } from "./register-map.js";
 
-describe("register map v2", () => {
-  it("puts CMD at HR0 and FB at HR1, six slots, heartbeat at bit 15", () => {
-    expect(CMD_REGISTER).toBe(0);
-    expect(FB_REGISTER).toBe(1);
+describe("CMD/FB word map", () => {
+  it("puts CMD at DB10.DBW0 and FB at DB10.DBW2, six slots, heartbeat at bit 15", () => {
+    expect(DEFAULT_S7_DB).toBe(10);
+    expect(DEFAULT_CMD_OFFSET).toBe(0);
+    expect(DEFAULT_FB_OFFSET).toBe(2);
     expect(REGISTER_SLOTS).toBe(6);
     expect(HEARTBEAT_BIT).toBe(15);
   });

@@ -1,8 +1,9 @@
-import { plcAddressSchema, type LockerId } from "@loker/contracts";
-import type { ModbusClient, ModbusLocker } from "./modbus-driver.js";
 import {
-  CMD_REGISTER,
-  FB_REGISTER,
+  plcAddressSchema,
+  type LockerId,
+  type PlcAddress,
+} from "@loker/contracts";
+import {
   HEARTBEAT_BIT,
   REGISTER_SLOTS,
   bitOf,
@@ -20,33 +21,25 @@ import {
   type UnlockResult,
 } from "./types.js";
 
-/** The PLC counts as online while a request arrived within this window. */
+/** The PLC counts as online while an exchange succeeded within this window. */
 export const DEFAULT_ONLINE_MS = 10_000;
 /** How long an unlock without a deadline waits for the PLC's ack. */
 export const DEFAULT_ACK_TIMEOUT_MS = 15_000;
-/** PLC_HB unchanged this long while requests arrive = PLC not responding. */
+/** PLC_HB unchanged this long while exchanges succeed = PLC not responding. */
 export const DEFAULT_HEARTBEAT_MS = 10_000;
 /** SYS_HB flips every period (1 s: on for one second, off for the next). */
 export const SYS_HB_PERIOD_MS = 1000;
 
 const WORD_MASK = 0xffff;
 
-/**
- * The handlers `modbus-serial`'s ServerTCP calls, in its synchronous form
- * (address, unitID) for reads and (address, value, unitID) for writes. The
- * unit id is checked by the server before a handler runs.
- */
-export type ModbusServerVector = {
-  getCoil(address: number, unitId: number): boolean;
-  getDiscreteInput(address: number, unitId: number): boolean;
-  getInputRegister(address: number, unitId: number): number;
-  getHoldingRegister(address: number, unitId: number): number;
-  setCoil(address: number, value: boolean, unitId: number): void;
-  setRegister(address: number, value: number, unitId: number): void;
+/** A locker and where it sits on the PLC: `coil` is its register slot 0..5. */
+export type MappedLocker = {
+  readonly id: LockerId;
+  readonly address: PlcAddress;
 };
 
-export type ModbusServerDriverOptions = {
-  readonly lockers?: readonly ModbusLocker[];
+export type RegisterLinkOptions = {
+  readonly lockers?: readonly MappedLocker[];
   readonly onlineMs?: number;
   readonly ackTimeoutMs?: number;
   readonly heartbeatMs?: number;
@@ -56,7 +49,7 @@ export type ModbusServerDriverOptions = {
   readonly schedule?: (fn: () => void, ms: number) => () => void;
 };
 
-/** Both registers as the PLC sees them; fb null = not written since the last gap. */
+/** Both words as loker-nx sees them; fb null = not read since the link came up. */
 export type RegisterSnapshot = {
   readonly cmd: number;
   readonly fb: number | null;
@@ -70,55 +63,49 @@ type PendingUnlock = {
 };
 
 type LockerMap = {
-  readonly lockers: readonly ModbusLocker[];
-  readonly byId: ReadonlyMap<LockerId, ModbusLocker>;
-  readonly bySlot: ReadonlyMap<number, ModbusLocker>;
+  readonly lockers: readonly MappedLocker[];
+  readonly byId: ReadonlyMap<LockerId, MappedLocker>;
+  readonly bySlot: ReadonlyMap<number, MappedLocker>;
 };
 
-const realSchedule = (fn: () => void, ms: number) => {
+export const realSchedule = (fn: () => void, ms: number) => {
   const timer = setTimeout(fn, ms);
   return () => clearTimeout(timer);
 };
 
 /**
- * Driver for the mode where loker-nx is the Modbus TCP server and the PLC is
- * the client, on register map v2 (see register-map.ts). Nothing is pushed;
- * the PLC polls CMD and writes FB:
- * - unlock() sets OPEN_REQ of the locker's slot and resolves once the PLC
- *   answers OPEN_ACK = 1; OPEN_REQ then drops to 0. Without an ack by the
- *   deadline OPEN_REQ drops and unlock() answers io_error.
+ * The CMD/FB lifecycle of docs/spesifikasi-s7-plc.md, independent of how
+ * the two words travel. A transport reads FB, hands it to feedback(), writes
+ * cmdWord() back and reports exchanged() or linkDown():
+ * - unlock() sets OPEN_REQ of the locker's slot and resolves once FB shows
+ *   OPEN_ACK = 1; OPEN_REQ then drops to 0. Without an ack by the deadline
+ *   OPEN_REQ drops and unlock() answers io_error. A request raised while
+ *   the PLC still holds the ack of an earlier one waits for that ack to
+ *   drop first, so the stale ack cannot complete it.
  * - IN_USE follows setInUse(); SYS_HB flips every second from the clock.
- * - DOOR_OPEN in FB is the door state, unknown until the PLC wrote FB.
- * - the PLC is online while a request arrived within `onlineMs` and PLC_HB
- *   changed within `heartbeatMs`.
- * The network side (ServerTCP, approval gate, unit ids) is @loker/plc-runtime's.
+ * - DOOR_OPEN in FB is the door state, unknown until FB was read.
+ * - the PLC is online while an exchange succeeded within `onlineMs`, the
+ *   last one did not fail, and PLC_HB changed within `heartbeatMs`.
  */
-export class ModbusServerDriver implements LockerDriver, ModbusClient {
+export class RegisterLink implements LockerDriver {
   /** unlock() resolves on the PLC's ack, so the PLC loop must not await it in line. */
   readonly waitsForAck = true;
-  readonly vector: ModbusServerVector;
+  protected readonly clock: () => number;
+  protected readonly schedule: (fn: () => void, ms: number) => () => void;
   private readonly onlineMs: number;
   private readonly ackTimeoutMs: number;
   private readonly heartbeatMs: number;
-  private readonly clock: () => number;
-  private readonly schedule: (fn: () => void, ms: number) => () => void;
   private map: LockerMap;
   private pending: ReadonlyMap<LockerId, PendingUnlock> = new Map();
-  /**
-   * Pending unlocks whose OPEN_REQ is on the wire. A request raised while
-   * the PLC still holds OPEN_ACK of an earlier one waits for that ack to
-   * drop first, so the stale ack cannot complete it.
-   */
+  /** Pending unlocks whose OPEN_REQ is in CMD. */
   private armed: ReadonlySet<LockerId> = new Set();
   private fb: number | null = null;
   private inUse: ReadonlySet<LockerId> = new Set();
-  private lastRequestAt: number | null = null;
+  private exchangedAt: number | null = null;
   private heartbeatAt: number | null = null;
-  private peerHint: string | null = null;
-  private peer: string | null = null;
-  private listenError: string | null = null;
+  private down: string | null = null;
 
-  constructor(options: ModbusServerDriverOptions = {}) {
+  constructor(options: RegisterLinkOptions = {}) {
     this.onlineMs = checkInt("onlineMs", options.onlineMs, DEFAULT_ONLINE_MS);
     this.ackTimeoutMs = checkInt(
       "ackTimeoutMs",
@@ -133,11 +120,10 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
     this.clock = options.clock ?? Date.now;
     this.schedule = options.schedule ?? realSchedule;
     this.map = buildMap(options.lockers ?? []);
-    this.vector = this.createVector();
   }
 
   /** Swaps the locker map; pending unlocks of lockers that moved or left fail. */
-  setLockers(lockers: readonly ModbusLocker[]): void {
+  setLockers(lockers: readonly MappedLocker[]): void {
     const next = buildMap(lockers);
     for (const p of this.pending.values()) {
       if (next.byId.get(p.lockerId)?.address.coil !== p.slot) {
@@ -169,43 +155,84 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
     return { ok: true, states };
   }
 
-  /** CMD as the PLC reads it now, and the last FB the PLC wrote. */
+  /** CMD as loker-nx writes it now, and the last FB read. */
   registers(): RegisterSnapshot {
     return { cmd: this.cmdWord(), fb: this.fb };
   }
 
-  /** Remote address of the socket that sent the request being handled next. */
-  noteClient(address: string): void {
-    this.peerHint = address;
+  /** Epoch ms of the last complete exchange, null before the first one. */
+  lastExchangeAt(): number | null {
+    return this.exchangedAt;
   }
 
-  /** Client address of the last valid request, null before the first one. */
-  lastClient(): string | null {
-    return this.peer;
+  /**
+   * The CMD word: OPEN_REQ of armed unlocks, IN_USE of lockers in use,
+   * SYS_HB from the clock. Bits 12..14 stay 0.
+   */
+  cmdWord(): number {
+    const requests: number[] = [];
+    for (const p of this.pending.values()) {
+      if (this.armed.has(p.lockerId)) requests.push(p.slot);
+    }
+    const inUse = this.map.lockers
+      .filter((l) => this.inUse.has(l.id))
+      .map((l) => l.address.coil);
+    const sysHb = Math.floor(this.clock() / SYS_HB_PERIOD_MS) % 2 === 1;
+    return packCmd({ requests, inUse, sysHb });
   }
 
-  /** Set by the network side when listening fails; null once it listens. */
-  setListenError(message: string | null): void {
-    this.listenError = message;
+  /**
+   * FB as just read from the PLC. OPEN_ACK completes an armed request, a
+   * dropped ack arms a waiting one, a PLC_HB change restarts its window.
+   * The first FB after the link came up opens a fresh PLC_HB window.
+   */
+  feedback(fb: number): void {
+    const word = fb & WORD_MASK;
+    const previous = this.fb;
+    if (
+      previous === null ||
+      bitOf(previous, HEARTBEAT_BIT) !== bitOf(word, HEARTBEAT_BIT)
+    ) {
+      this.heartbeatAt = this.clock();
+    }
+    this.fb = word;
+    for (const p of this.pending.values()) {
+      const acked = bitOf(word, requestBit(p.slot));
+      if (!this.armed.has(p.lockerId)) {
+        if (!acked) this.arm(p.lockerId);
+      } else if (acked) {
+        p.settle({ ok: true });
+      }
+    }
   }
 
-  /** Clears every OPEN_REQ and fails the unlocks still waiting. */
+  /** A whole exchange (FB read, CMD written when due) succeeded. */
+  exchanged(): void {
+    this.exchangedAt = this.clock();
+    this.down = null;
+  }
+
+  /** The transport failed: offline with this reason, FB forgotten. */
+  linkDown(reason: string): void {
+    this.down = reason;
+    this.fb = null;
+  }
+
+  /** Fails the unlocks still waiting; CMD then carries no OPEN_REQ. */
   close(): void {
     for (const p of this.pending.values()) {
-      p.settle(failure("offline", "modbus server stopped"));
+      p.settle(failure("offline", "PLC link stopped"));
     }
   }
 
   /**
-   * Sistem page pulse: `address` is a register slot (the locker's coil
-   * column). Sets OPEN_REQ like the Open button and does not wait for the
-   * ack; the PLC answers within the ack timeout.
+   * Sistem page: sets OPEN_REQ of a register slot like the Open button and
+   * does not wait for the ack; the PLC answers within the ack timeout.
    */
-  async writeCoil(address: number, value: boolean): Promise<void> {
-    if (!value) return;
-    const locker = this.map.bySlot.get(address);
+  async requestOpen(slot: number): Promise<void> {
+    const locker = this.map.bySlot.get(slot);
     if (!locker) {
-      throw new Error(`register slot ${address} has no locker`);
+      throw new Error(`register slot ${slot} has no locker`);
     }
     const started = this.begin(locker.id, undefined);
     if (!("promise" in started)) {
@@ -214,20 +241,17 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
   }
 
   /**
-   * Sistem page read: entry i is DOOR_OPEN of slot address + i from the last
-   * FB. Throws while the PLC is offline or has not written FB yet.
+   * Sistem page: entry i is DOOR_OPEN of slot `slot + i` from the last FB.
+   * Throws while the PLC is offline or FB has not been read yet.
    */
-  async readDiscreteInputs(
-    address: number,
-    length: number,
-  ): Promise<boolean[]> {
+  async readDoorBits(slot: number, count: number): Promise<boolean[]> {
     const down = this.offlineReason();
     if (down) throw new Error(`offline: ${down}`);
     const fb = this.fb;
-    if (fb === null) throw new Error("the PLC has not written FB (HR1) yet");
-    return Array.from({ length }, (_, i) => {
-      const slot = address + i;
-      return isSlot(slot) && bitOf(fb, stateBit(slot));
+    if (fb === null) throw new Error("FB has not been read from the PLC yet");
+    return Array.from({ length: count }, (_, i) => {
+      const s = slot + i;
+      return isSlot(s) && bitOf(fb, stateBit(s));
     });
   }
 
@@ -249,7 +273,7 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
     return this.raise(locker, waitMs);
   }
 
-  private raise(locker: ModbusLocker, waitMs: number): PendingUnlock {
+  private raise(locker: MappedLocker, waitMs: number): PendingUnlock {
     let resolve!: (result: UnlockResult) => void;
     const promise = new Promise<UnlockResult>((r) => {
       resolve = r;
@@ -283,60 +307,6 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
     return entry;
   }
 
-  private createVector(): ModbusServerVector {
-    return {
-      getCoil: () => this.touchAnd(false),
-      getDiscreteInput: () => this.touchAnd(false),
-      getInputRegister: () => this.touchAnd(0),
-      getHoldingRegister: (address) => {
-        this.touch();
-        if (address === CMD_REGISTER) return this.cmdWord();
-        if (address === FB_REGISTER) return this.fb ?? 0;
-        return 0;
-      },
-      setCoil: () => {
-        this.touch();
-      },
-      setRegister: (address, value) => {
-        this.touch();
-        // CMD belongs to us and other addresses mean nothing: accepted, no effect.
-        if (address === FB_REGISTER) this.onFeedback(value & WORD_MASK);
-      },
-    };
-  }
-
-  /** OPEN_ACK completes an armed request; a dropped ack arms a waiting one. */
-  private onFeedback(word: number): void {
-    const previous = this.fb;
-    if (
-      previous !== null &&
-      bitOf(previous, HEARTBEAT_BIT) !== bitOf(word, HEARTBEAT_BIT)
-    ) {
-      this.heartbeatAt = this.clock();
-    }
-    this.fb = word;
-    for (const p of this.pending.values()) {
-      const acked = bitOf(word, requestBit(p.slot));
-      if (!this.armed.has(p.lockerId)) {
-        if (!acked) this.arm(p.lockerId);
-      } else if (acked) {
-        p.settle({ ok: true });
-      }
-    }
-  }
-
-  private cmdWord(): number {
-    const requests: number[] = [];
-    for (const p of this.pending.values()) {
-      if (this.armed.has(p.lockerId)) requests.push(p.slot);
-    }
-    const inUse = this.map.lockers
-      .filter((l) => this.inUse.has(l.id))
-      .map((l) => l.address.coil);
-    const sysHb = Math.floor(this.clock() / SYS_HB_PERIOD_MS) % 2 === 1;
-    return packCmd({ requests, inUse, sysHb });
-  }
-
   private ackHeld(slot: number): boolean {
     return this.fb !== null && bitOf(this.fb, requestBit(slot));
   }
@@ -352,31 +322,13 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
     this.armed = next;
   }
 
-  private touchAnd<T>(value: T): T {
-    this.touch();
-    return value;
-  }
-
-  private touch(): void {
+  protected offlineReason(): string | null {
+    if (this.down) return this.down;
+    const last = this.exchangedAt;
+    if (last === null) return "no exchange with the PLC yet";
     const now = this.clock();
-    if (
-      this.lastRequestAt === null ||
-      now - this.lastRequestAt >= this.onlineMs
-    ) {
-      // Back after a gap: the PLC must report FB again, PLC_HB gets a fresh window.
-      this.fb = null;
-      this.heartbeatAt = now;
-    }
-    this.lastRequestAt = now;
-    this.peer = this.peerHint ?? this.peer;
-  }
-
-  private offlineReason(): string | null {
-    if (this.listenError) return this.listenError;
-    const now = this.clock();
-    const last = this.lastRequestAt;
-    if (last === null || now - last >= this.onlineMs) {
-      return `no Modbus client request within ${this.onlineMs} ms`;
+    if (now - last >= this.onlineMs) {
+      return `no successful exchange with the PLC within ${this.onlineMs} ms`;
     }
     if (
       this.heartbeatAt !== null &&
@@ -393,7 +345,7 @@ export class ModbusServerDriver implements LockerDriver, ModbusClient {
   }
 }
 
-function checkInt(
+export function checkInt(
   name: string,
   value: number | undefined,
   fallback: number,
@@ -406,7 +358,7 @@ function checkInt(
 }
 
 /** The locker's coil column is its register slot, 0..5. */
-function buildMap(lockers: readonly ModbusLocker[]): LockerMap {
+function buildMap(lockers: readonly MappedLocker[]): LockerMap {
   for (const locker of lockers) {
     if (!plcAddressSchema.safeParse(locker.address).success) {
       throw new RangeError(`invalid PLC address for locker ${locker.id}`);

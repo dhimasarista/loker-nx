@@ -1,17 +1,19 @@
 /**
- * Register map v2 of the Modbus server mode (docs/spesifikasi-register-plc.md).
- * Two 16-bit holding registers, one owner each:
- * - HR0 `CMD`, written by loker-nx, read by the PLC (FC03).
- * - HR1 `FB`, written by the PLC (FC06/FC16), read by loker-nx.
+ * The CMD/FB word map of docs/spesifikasi-s7-plc.md. Two 16-bit words in the
+ * PLC's data block `dbLoker`, one owner each:
+ * - `Cmd` (default DB10.DBW0), written by loker-nx, read by the PLC program.
+ * - `Fb` (default DB10.DBW2), written by the PLC program, read by loker-nx.
  * Locker slot s (0..5, the locker's `coil` column; locker n = s + 1) owns
- * bits 2s and 2s+1 of both registers. Bit 15 is each side's heartbeat.
+ * bits 2s and 2s+1 of both words. Bit 15 is each side's heartbeat.
  */
 
-/** Protocol address of the command register (loker-nx writes). */
-export const CMD_REGISTER = 0;
-/** Protocol address of the feedback register (the PLC writes). */
-export const FB_REGISTER = 1;
-/** Lockers the two registers can carry: slots 0..5. */
+/** Default data block number of `dbLoker`. */
+export const DEFAULT_S7_DB = 10;
+/** Default byte offset of `Cmd` in the data block. */
+export const DEFAULT_CMD_OFFSET = 0;
+/** Default byte offset of `Fb` in the data block. */
+export const DEFAULT_FB_OFFSET = 2;
+/** Lockers the two words can carry: slots 0..5. */
 export const REGISTER_SLOTS = 6;
 /** SYS_HB in CMD and PLC_HB in FB. */
 export const HEARTBEAT_BIT = 15;

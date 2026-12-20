@@ -28,8 +28,8 @@ export type ReadStateResult =
  */
 export interface LockerDriver {
   /**
-   * True when unlock() settles only after the PLC acknowledges (Modbus server
-   * mode), which can take seconds. The PLC loop then runs each unlock beside
+   * True when unlock() settles only after the PLC acknowledges (the S7
+   * driver), which can take seconds. The PLC loop then runs each unlock beside
    * the poll loop instead of waiting for it, and passes the command deadline.
    */
   readonly waitsForAck?: boolean;
