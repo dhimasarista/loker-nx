@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_LOCKERS } from "@loker/contracts";
 import { useActionState } from "react";
 import { PanelHeader } from "@/components/app/panel";
 import { Button } from "@/components/ui/button";
@@ -11,11 +12,29 @@ import { ActionMessage } from "@/app/app/dashboard/_components/action-message";
 
 const MAX_REGISTER = 65535;
 
-export function CreateLockerForm() {
+/** The cabinet is full: no form, only the cap and what to do instead. */
+function LockerCapNote() {
+  return (
+    <section className="overflow-hidden rounded-xl border bg-card">
+      <PanelHeader
+        level={3}
+        title="Add locker"
+        description={`Maksimal ${MAX_LOCKERS} loker`}
+      />
+      <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">
+        All {MAX_LOCKERS} lockers exist. To move a locker to other PLC
+        addresses, use Rewire in the register map.
+      </p>
+    </section>
+  );
+}
+
+export function CreateLockerForm({ full }: { full: boolean }) {
   const [state, formAction, pending] = useActionState(
     createLockerAction,
     IDLE_STATE,
   );
+  if (full) return <LockerCapNote />;
 
   return (
     <form
@@ -33,7 +52,7 @@ export function CreateLockerForm() {
           <Input
             id="new-locker-id"
             name="id"
-            placeholder="A13"
+            placeholder="A06"
             maxLength={32}
             pattern="[A-Za-z0-9_\-]+"
             required
@@ -44,7 +63,7 @@ export function CreateLockerForm() {
           <Input
             id="new-locker-label"
             name="label"
-            placeholder="Loker A13"
+            placeholder="Loker A06"
             maxLength={64}
             required
           />

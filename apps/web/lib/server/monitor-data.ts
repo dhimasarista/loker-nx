@@ -4,27 +4,23 @@ import {
   getPlcStatus,
   lastPlcOfflineAt,
   listLockerActivity,
-  listMonitorLockers,
+  listLockers,
   lockersInUseAt,
   lockersInUseByHour,
   usersRegisteredByDay,
   type Database,
   type DoorState,
-  type MonitorLocker,
 } from "@loker/core";
-import type { LockerStatus } from "@loker/contracts";
+import type { AssignmentPhase, LockerStatus } from "@loker/contracts";
 import {
   activityLine,
   formatClock,
   formatHour,
-  formatRemaining,
   formatShortTime,
 } from "@/lib/monitor-format";
 
 export const ACTIVITY_LIMIT = 8;
 export const USAGE_HOURS = 24;
-/** Rentals ending within this window are listed under "Segera berakhir". */
-export const ENDING_SOON_MS = 24 * 60 * 60 * 1000;
 /** Days of new-account counts behind the Pengguna terdaftar sparkline. */
 export const REGISTRATION_DAYS = 14;
 /** Window for the "+N dalam 7 hari" chip on Pengguna terdaftar. */
@@ -36,10 +32,8 @@ export type MonitorTile = {
   readonly label: string;
   readonly status: LockerStatus;
   readonly door: DoorState;
-  /** "sisa 2 hari" while in use, otherwise null. */
-  readonly remaining: string | null;
-  /** In use and ending within ENDING_SOON_MS. */
-  readonly endingSoon: boolean;
+  /** Step of the two-scan flow while in use, otherwise null. */
+  readonly phase: AssignmentPhase | null;
 };
 
 /**
@@ -81,11 +75,6 @@ export type MonitorData = {
   };
   readonly system: SystemState;
   readonly attention: Attention;
-  readonly endingSoon: readonly {
-    readonly id: string;
-    readonly label: string;
-    readonly remaining: string;
-  }[];
   readonly activity: readonly {
     readonly id: number;
     readonly text: string;
@@ -135,14 +124,6 @@ function trendsOf(db: Database, now: Date): MonitorTrends {
   };
 }
 
-function endsSoon(l: MonitorLocker, now: Date): boolean {
-  return (
-    l.status === "assigned" &&
-    l.endsAt !== null &&
-    Date.parse(l.endsAt) - now.getTime() <= ENDING_SOON_MS
-  );
-}
-
 function usageOf(db: Database, now: Date, timeZone?: string) {
   const hourly = lockersInUseByHour(db, now, USAGE_HOURS);
   return hourly.some((h) => h.count > 0)
@@ -153,7 +134,7 @@ function usageOf(db: Database, now: Date, timeZone?: string) {
     : [];
 }
 
-function countsOf(db: Database, lockers: readonly MonitorLocker[]) {
+function countsOf(db: Database, lockers: readonly MonitorTile[]) {
   return {
     total: lockers.length,
     inUse: lockers.filter((l) => l.status === "assigned").length,
@@ -169,35 +150,23 @@ export function loadMonitor(
   now: Date,
   timeZone?: string,
 ): MonitorData {
-  const lockers = listMonitorLockers(db, now);
-  const tiles = lockers.map((l) => ({
+  // Fields picked one by one: the holder email never reaches the wall.
+  const tiles: MonitorTile[] = listLockers(db).map((l) => ({
     id: l.id,
     label: l.label,
     status: l.status,
     door: l.door,
-    remaining:
-      l.status === "assigned" && l.endsAt
-        ? formatRemaining(l.endsAt, now)
-        : null,
-    endingSoon: endsSoon(l, now),
+    phase: l.status === "assigned" ? l.phase : null,
   }));
-  const counts = countsOf(db, lockers);
+  const counts = countsOf(db, tiles);
   const system = systemState(db, now, timeZone);
   const systemDown = !system.plcOnline;
   const attention: Attention =
-    lockers.length > 0 && systemDown
+    tiles.length > 0 && systemDown
       ? "system"
       : counts.doorsOpen > 0
         ? "doors"
         : null;
-  const endingSoon = lockers
-    .filter((l) => endsSoon(l, now))
-    .sort((a, b) => Date.parse(a.endsAt!) - Date.parse(b.endsAt!))
-    .map((l) => ({
-      id: l.id,
-      label: l.label,
-      remaining: formatRemaining(l.endsAt!, now),
-    }));
   const activity = listLockerActivity(db, ACTIVITY_LIMIT).map((a) => ({
     id: a.id,
     text: activityLine(a.lockerLabel, a.kind),
@@ -208,7 +177,6 @@ export function loadMonitor(
     counts,
     system,
     attention,
-    endingSoon,
     activity,
     usage: usageOf(db, now, timeZone),
     trends: trendsOf(db, now),

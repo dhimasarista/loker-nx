@@ -49,8 +49,14 @@ const MENU: readonly NavItem[] = [
 const RAIL_FOCUS =
   "outline-none focus-visible:ring-2 focus-visible:ring-hero-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-hero";
 
+/** Users land on their barcode and locker status; admins on the monitor. */
 function itemsFor(role: Identity["role"]): readonly NavItem[] {
-  return MENU.filter((item) => !item.adminOnly || role === "admin");
+  return MENU.filter((item) => !item.adminOnly || role === "admin").map(
+    (item) =>
+      role !== "admin" && item.url === "/app/dashboard"
+        ? { ...item, title: "Status" }
+        : item,
+  );
 }
 
 function isActive(pathname: string, url: string): boolean {

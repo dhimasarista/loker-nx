@@ -1,4 +1,5 @@
 import { KeyRound } from "lucide-react";
+import { BarcodeCard } from "@/components/app/barcode-card";
 import { PageHeader } from "@/components/app/page-header";
 import { StatusChip } from "@/components/app/status-chip";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -14,7 +15,10 @@ export default async function AccountPage() {
 
   return (
     <div className="space-y-6 lg:space-y-8">
-      <PageHeader title="Akun" description="Data akun dan password." />
+      <PageHeader
+        title="Akun"
+        description="Data akun, barcode, dan password."
+      />
       {user.mustChangePassword ? (
         <Alert variant="destructive">
           <KeyRound />
@@ -58,6 +62,9 @@ export default async function AccountPage() {
           </dl>
         </section>
         <ChangePasswordForm />
+      </div>
+      <div className="lg:max-w-xl">
+        <BarcodeCard barcode={user.barcode} name={user.name} />
       </div>
     </div>
   );

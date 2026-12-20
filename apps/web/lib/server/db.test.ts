@@ -35,7 +35,7 @@ describe("db", () => {
     });
     await initializeDatabase(db, env);
     await initializeDatabase(db, env);
-    expect(listLockers(db, new Date())).toHaveLength(2);
+    expect(listLockers(db)).toHaveLength(2);
     expect(findUserByEmail(db, "admin@contoh.com")?.role).toBe("admin");
   });
 
@@ -61,7 +61,7 @@ describe("db", () => {
     const db = await dbReady();
     expect(existsSync(file)).toBe(true);
     expect(getDb()).toBe(db);
-    expect(listLockers(db, new Date())).toHaveLength(1);
+    expect(listLockers(db)).toHaveLength(1);
     db.close();
   });
 });

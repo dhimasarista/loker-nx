@@ -1,7 +1,6 @@
 import {
   RATE_LIMITS,
   appendEvent,
-  assignLocker,
   createSession,
   ensureAdmin,
   hitRateLimit,
@@ -33,7 +32,6 @@ import {
 } from "./sse";
 import { handleUnlock } from "./unlock-handlers";
 
-const SECRET = "x".repeat(40);
 const PASSWORD = "rahasia-123";
 
 describe("login rate limits", () => {
@@ -87,36 +85,25 @@ describe("login rate limits", () => {
 });
 
 describe("production secrets", () => {
-  const base = {
-    NODE_ENV: "production",
-    PRESENCE_SECRET: SECRET,
-  };
-
-  it("refuses values copied from the example or dev defaults", () => {
+  it("refuses an admin password copied from the example", () => {
     expect(() =>
       getEnv({
-        ...base,
-        PRESENCE_SECRET: "replace-with-at-least-32-random-characters",
+        NODE_ENV: "production",
+        ADMIN_PASSWORD: "replace-me-min-8-chars",
       }),
-    ).toThrow(/PRESENCE_SECRET masih berisi contoh/);
-    expect(() =>
-      getEnv({
-        ...base,
-        PRESENCE_SECRET: "dev-only-presence-secret-not-for-production",
-      }),
-    ).toThrow(/PRESENCE_SECRET/);
-    expect(() =>
-      getEnv({ ...base, ADMIN_PASSWORD: "replace-me-min-8-chars" }),
-    ).toThrow(/ADMIN_PASSWORD/);
-    expect(getEnv(base).PRESENCE_SECRET).toBe(SECRET);
+    ).toThrow(/ADMIN_PASSWORD masih berisi contoh/);
+    expect(
+      getEnv({ NODE_ENV: "production", ADMIN_PASSWORD: "k9-rahasia-panjang" })
+        .ADMIN_PASSWORD,
+    ).toBe("k9-rahasia-panjang");
   });
 
   it("allows dev placeholders outside production", () => {
-    expect(
-      placeholderSecrets({ PRESENCE_SECRET: "change-me-0123456789" }),
-    ).toEqual(["PRESENCE_SECRET"]);
+    expect(placeholderSecrets({ ADMIN_PASSWORD: "change-me-0123" })).toEqual([
+      "ADMIN_PASSWORD",
+    ]);
     expect(() =>
-      getEnv({ PRESENCE_SECRET: "replace-with-at-least-32-random-characters" }),
+      getEnv({ ADMIN_PASSWORD: "replace-me-min-8-chars" }),
     ).not.toThrow();
   });
 });
@@ -130,11 +117,6 @@ describe("temporary password blocks the APIs", () => {
     const admin = addUser(db, "admin@contoh.com", "admin");
     updatePasswordHash(db, admin.user.id, "x", true);
     plcUp(db);
-    assignLocker(
-      db,
-      { userId: admin.user.id, lockerId: "A01", days: 1, actor: admin.user.id },
-      new Date(),
-    );
     const cookies = sessionCookie(admin.token);
     const unlock = handleUnlock(
       makeRequest("/api/lockers/A01/unlock", {

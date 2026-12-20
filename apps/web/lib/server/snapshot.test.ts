@@ -1,6 +1,5 @@
-import { assignLocker } from "@loker/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { addUser, plcUp, useMemoryDb } from "@/test/helpers";
+import { addUser, holdLocker, plcUp, useMemoryDb } from "@/test/helpers";
 import { setDb } from "./db";
 import { buildSnapshot, snapshotKey } from "./snapshot";
 
@@ -10,11 +9,7 @@ describe("buildSnapshot", () => {
   it("hides PLC wiring and holder email", () => {
     const db = useMemoryDb();
     const { user } = addUser(db, "holder@contoh.com");
-    assignLocker(
-      db,
-      { userId: user.id, actor: user.id, lockerId: "A02", days: 1 },
-      new Date(),
-    );
+    holdLocker(db, user, "A02");
     const snapshot = buildSnapshot(db, new Date());
     const json = JSON.stringify(snapshot);
     expect(json).not.toContain("plcAddress");
@@ -47,11 +42,7 @@ describe("buildSnapshot", () => {
     expect(a.generatedAt).not.toBe(b.generatedAt);
     expect(snapshotKey(a)).toBe(snapshotKey(b));
     const { user } = addUser(db, "holder@contoh.com");
-    assignLocker(
-      db,
-      { userId: user.id, actor: user.id, lockerId: "A01", days: 1 },
-      now,
-    );
+    holdLocker(db, user, "A01", "depositing", now);
     expect(snapshotKey(a)).not.toBe(snapshotKey(buildSnapshot(db, now)));
   });
 });

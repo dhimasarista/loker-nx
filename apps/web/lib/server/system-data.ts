@@ -9,6 +9,7 @@ import {
   type PlcLinkInfo,
   type PlcStatus,
 } from "@loker/core";
+import { lockerCapReached } from "./admin-service";
 import {
   connectionFormValues,
   effectivePlcConfig,
@@ -21,6 +22,8 @@ export type SystemData = {
   readonly plc: PlcStatus;
   readonly info: PlcLinkInfo | null;
   readonly lockers: readonly LockerView[];
+  /** MAX_LOCKERS reached: the add-locker form is replaced by a note. */
+  readonly lockerCapReached: boolean;
   readonly warnings: readonly string[];
   readonly plcClients: readonly PlcClient[];
   /** What the connection form starts with: saved settings over .env over defaults. */
@@ -62,12 +65,13 @@ function loadConnectionValues(db: Database): Record<string, string> {
 }
 
 export function loadSystem(db: Database, now: Date): SystemData {
-  const lockers = listLockers(db, now);
+  const lockers = listLockers(db);
   const info = getPlcLinkInfo(db);
   return {
     plc: getPlcStatus(db, now),
     info,
     lockers,
+    lockerCapReached: lockerCapReached(db),
     warnings: mappingWarnings(lockers, info),
     plcClients: listPlcClients(db),
     connection: loadConnectionValues(db),

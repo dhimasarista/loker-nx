@@ -2,6 +2,7 @@
 
 import { CircleHelp, DoorClosed, DoorOpen } from "lucide-react";
 import { useEffect, useState } from "react";
+import { PHASE_LABEL } from "@/lib/labels";
 import type { MonitorTile } from "@/lib/server/monitor-data";
 import { cn } from "@/lib/utils";
 
@@ -10,26 +11,24 @@ const DENSE_FROM = 24;
 const HIGHLIGHT_MS = 1600;
 
 type Mode = "status" | "door";
-type CellTone = "ok" | "use" | "warn" | "alert" | "off";
+type CellTone = "ok" | "use" | "alert" | "off";
 
 /** Cell colours on the dark hero; text on them is always --cell-ink. */
 const CELL: Readonly<Record<CellTone, string>> = {
   ok: "bg-ok-cell text-cell-ink",
   use: "bg-use-cell text-cell-ink",
-  warn: "bg-warn-cell text-cell-ink",
   alert: "bg-alert-cell text-cell-ink",
   off: "hatch border border-dashed border-off-edge bg-off-cell text-hero-foreground",
 };
 
-const STATUS_KEYS = ["available", "assigned", "ending", "disabled"] as const;
-type StatusKey = (typeof STATUS_KEYS)[number];
+const STATUS_KEYS = ["available", "assigned", "disabled"] as const;
+type StatusKey = MonitorTile["status"];
 
 const STATUS: Readonly<
   Record<StatusKey, { readonly text: string; readonly tone: CellTone }>
 > = {
   available: { text: "Tersedia", tone: "ok" },
   assigned: { text: "Dipakai", tone: "use" },
-  ending: { text: "Segera berakhir", tone: "warn" },
   disabled: { text: "Nonaktif", tone: "off" },
 };
 
@@ -50,12 +49,6 @@ const DOOR: Readonly<
   unknown: { text: "Belum terbaca", tone: "off", Icon: CircleHelp },
 };
 
-function statusKey(tile: MonitorTile): StatusKey {
-  if (tile.status === "assigned")
-    return tile.endingSoon ? "ending" : "assigned";
-  return tile.status;
-}
-
 function changedIds(
   before: readonly MonitorTile[],
   after: readonly MonitorTile[],
@@ -65,7 +58,12 @@ function changedIds(
     after
       .filter((t) => {
         const prev = old.get(t.id);
-        return prev && (prev.status !== t.status || prev.door !== t.door);
+        return (
+          prev &&
+          (prev.status !== t.status ||
+            prev.door !== t.door ||
+            prev.phase !== t.phase)
+        );
       })
       .map((t) => t.id),
   );
@@ -100,11 +98,12 @@ function Cell({
   showDoor: boolean;
   fill: boolean;
 }) {
-  const status = STATUS[statusKey(tile)];
+  const status = STATUS[tile.status];
   const door = DOOR[tile.door];
   const tone = mode === "status" ? status.tone : door.tone;
+  const phase = tile.phase ? PHASE_LABEL[tile.phase] : null;
   const name = `${tile.label}: ${status.text}${
-    tile.remaining ? `, ${tile.remaining}` : ""
+    phase ? `, ${phase.toLowerCase()}` : ""
   }, pintu ${door.text.toLowerCase()}`;
   return (
     <li
@@ -125,9 +124,7 @@ function Cell({
         {mode === "status" ? (
           <>
             <span className="block font-semibold">{status.text}</span>
-            {tile.remaining ? (
-              <span className="block tabular-nums">{tile.remaining}</span>
-            ) : null}
+            {phase ? <span className="block">{phase}</span> : null}
             {showDoor && tile.door === "open" ? (
               <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-cell-ink px-1.5 py-0.5 font-semibold whitespace-nowrap text-hero-foreground">
                 <DoorOpen className="size-[1em]" />
@@ -167,7 +164,7 @@ function Legend({
       ? STATUS_KEYS.map((key) => ({
           key,
           ...STATUS[key],
-          count: tiles.filter((t) => statusKey(t) === key).length,
+          count: tiles.filter((t) => t.status === key).length,
         }))
       : DOOR_KEYS.map((key) => ({
           key,

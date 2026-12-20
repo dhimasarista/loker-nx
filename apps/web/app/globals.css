@@ -190,6 +190,26 @@ html:has([data-wall-mode]) {
   font-size: clamp(16px, 1.25vw, 40px);
 }
 
+/* Cetak on the status page and Akun: only the barcode block is printed,
+   black on white whatever the theme. */
+@media print {
+  html:has([data-print-area]) body * {
+    visibility: hidden;
+  }
+  [data-print-area],
+  [data-print-area] * {
+    visibility: visible;
+  }
+  [data-print-area] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    border: 0;
+    background: #fff;
+    color: #000;
+  }
+}
+
 /* Disabled and unread cells: stripes say "off" without needing a colour. */
 @utility hatch {
   background-image: repeating-linear-gradient(

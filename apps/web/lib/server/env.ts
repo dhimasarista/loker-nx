@@ -5,9 +5,8 @@ import { z } from "zod";
 const DEFAULT_SEED_LOCKERS = 6;
 
 /**
- * Values copied from .env.example or the dev fallbacks pass the length
- * check, yet are public. In production they would give anyone the admin
- * account or forged presence cookies.
+ * Values copied from .env.example are public. In production they would give
+ * anyone the admin account.
  */
 const PLACEHOLDER = /replace|change[-_ ]?me|example|placeholder|dev-only/i;
 const PRODUCTION_SECRETS = ["ADMIN_PASSWORD"] as const;
@@ -43,10 +42,6 @@ export type WebEnv = z.infer<typeof envSchema>;
 
 type RawEnv = Readonly<Record<string, string | undefined>>;
 
-function withDevDefaults(raw: RawEnv): RawEnv {
-  return raw;
-}
-
 function blankToUndefined(raw: RawEnv): RawEnv {
   return Object.fromEntries(
     Object.entries(raw).map(([k, v]) => [k, v === "" ? undefined : v]),
@@ -58,7 +53,7 @@ function blankToUndefined(raw: RawEnv): RawEnv {
  * change process.env freely. Throws with every problem listed.
  */
 export function getEnv(raw: RawEnv = process.env): WebEnv {
-  const parsed = envSchema.safeParse(withDevDefaults(blankToUndefined(raw)));
+  const parsed = envSchema.safeParse(blankToUndefined(raw));
   if (!parsed.success) {
     const issues = parsed.error.issues
       .map((i) => `${String(i.path[0] ?? "env")}: ${i.message}`)

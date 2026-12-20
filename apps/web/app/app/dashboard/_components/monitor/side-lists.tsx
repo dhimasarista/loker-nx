@@ -1,44 +1,38 @@
-import { CircleCheck, DoorOpen, TriangleAlert } from "lucide-react";
+import { CircleCheck, DoorOpen } from "lucide-react";
 import { Panel, PanelHeader } from "@/components/app/panel";
-import { StatusChip, type StatusTone } from "@/components/app/status-chip";
+import { StatusChip } from "@/components/app/status-chip";
 import type { MonitorData } from "@/lib/server/monitor-data";
 import { cn } from "@/lib/utils";
 import { ActivityList } from "./activity-list";
 
 type AttentionItem = {
   readonly key: string;
-  readonly tone: Extract<StatusTone, "alert" | "warn">;
   readonly title: string;
   readonly detail: string;
-  readonly chip: string;
-  readonly door?: boolean;
 };
 
-/** Action first: open doors, then rentals about to end. */
+/**
+ * Open doors. A locker only moves on when its door closes, so an open door
+ * is always the thing to look at; while it is held the detail says which
+ * step it is waiting in.
+ */
 function attentionItems(data: MonitorData): AttentionItem[] {
   // Stored door states are stale while the PLC link is down, so none show then.
-  const doorsKnown = data.attention !== "system";
-  const doors = data.tiles
-    .filter((t) => doorsKnown && t.door === "open")
-    .map<AttentionItem>((t) => ({
+  if (data.attention === "system") return [];
+  return data.tiles
+    .filter((t) => t.door === "open")
+    .map((t) => ({
       key: `door-${t.id}`,
-      tone: "alert",
       title: t.label,
       detail:
-        t.status === "assigned"
-          ? "Pintu terbuka, loker sedang dipakai"
-          : "Pintu terbuka, loker tidak dipakai",
-      chip: "Pintu terbuka",
-      door: true,
+        t.phase === "depositing"
+          ? "Pintu terbuka, menunggu barang disimpan"
+          : t.phase === "retrieving"
+            ? "Pintu terbuka, menunggu barang diambil"
+            : t.status === "assigned"
+              ? "Pintu terbuka, loker sedang dipakai"
+              : "Pintu terbuka, loker tidak dipakai",
     }));
-  const ending = data.endingSoon.map<AttentionItem>((e) => ({
-    key: `end-${e.id}`,
-    tone: "warn",
-    title: e.label,
-    detail: "Masa pakai habis dalam 24 jam",
-    chip: e.remaining,
-  }));
-  return [...doors, ...ending];
 }
 
 /** Rows shown before the rest are summarised, so the wall never scrolls. */
@@ -63,9 +57,6 @@ export function AttentionList({
         titleId="monitor-attention"
         className={wall ? "py-2" : undefined}
         title="Perlu perhatian"
-        description={
-          items.length > 0 && !wall ? "Pintu dulu, lalu masa pakai." : undefined
-        }
       />
       {items.length === 0 ? (
         <p className="flex items-start gap-3 px-4 py-4 sm:px-5">
@@ -78,8 +69,7 @@ export function AttentionList({
               Tidak ada yang perlu ditindak
             </span>
             <span className="block text-sm text-muted-foreground">
-              Tidak ada pintu terbuka dan tidak ada masa pakai yang habis dalam
-              24 jam.
+              Semua pintu tertutup.
             </span>
           </span>
         </p>
@@ -101,18 +91,8 @@ export function AttentionList({
                   {item.detail}
                 </span>
               </span>
-              <StatusChip
-                tone={item.tone}
-                icon={
-                  item.door
-                    ? DoorOpen
-                    : item.tone === "alert"
-                      ? TriangleAlert
-                      : undefined
-                }
-                className="mt-0.5"
-              >
-                {item.chip}
+              <StatusChip tone="alert" icon={DoorOpen} className="mt-0.5">
+                Pintu terbuka
               </StatusChip>
             </li>
           ))}
@@ -146,8 +126,8 @@ export function RecentActivity({
       />
       {shown.length === 0 ? (
         <p className="px-4 py-4 text-muted-foreground sm:px-5">
-          Belum ada aktivitas loker. Pemakaian, pintu dibuka, dan pelepasan
-          muncul di sini.
+          Belum ada aktivitas loker. Pemakaian, pintu dibuka, barang tersimpan,
+          dan pelepasan muncul di sini.
         </p>
       ) : (
         <ActivityList

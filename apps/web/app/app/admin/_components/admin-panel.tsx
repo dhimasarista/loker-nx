@@ -17,14 +17,7 @@ function ActiveTable({
     case "lockers":
       return (
         <div className={CARD}>
-          <AdminLockersTable
-            lockers={data.page.items}
-            page={data.page}
-            users={data.users.map((user) => ({
-              id: user.id,
-              label: `${user.name} (${user.email})`,
-            }))}
-          />
+          <AdminLockersTable lockers={data.page.items} page={data.page} />
         </div>
       );
     case "users":

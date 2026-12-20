@@ -1,7 +1,9 @@
+import { MAX_LOCKERS } from "@loker/contracts";
 import {
   appendAudit,
-  assignLocker,
+  countLockers,
   createLocker,
+  regenerateBarcode,
   releaseLockerByAdmin,
   setLockerDisabled,
   setUserRole,
@@ -50,23 +52,19 @@ export function adminRelease(
     : errorState(result.message);
 }
 
-export type AssignInput = {
-  readonly userId: string;
-  readonly lockerId: string;
-  readonly days: number;
-};
-
-export function adminAssign(
+/** Issues a new barcode; the old one stops working at once. */
+export function adminRegenerateBarcode(
   db: Database,
   admin: Admin,
-  input: AssignInput,
+  userId: string,
   now: Date,
 ): ActionState {
   if (!isAdmin(admin)) return FORBIDDEN;
-  if (!input.userId) return errorState("Pilih pengguna dulu");
-  const result = assignLocker(db, { ...input, actor: admin.id }, now);
+  const result = regenerateBarcode(db, userId, admin, now);
   return result.ok
-    ? okState(`${result.value.lockerLabel} ditetapkan`)
+    ? okState(
+        `Barcode baru untuk ${result.value.email}: ${result.value.barcode}`,
+      )
     : errorState(result.message);
 }
 
@@ -76,6 +74,11 @@ export type CreateLockerInput = {
   readonly coil: number;
   readonly doorInput: number;
 };
+
+/** The Sistem page hides the add-locker form once the cabinet is full. */
+export function lockerCapReached(db: Database): boolean {
+  return countLockers(db) >= MAX_LOCKERS;
+}
 
 export function adminCreateLocker(
   db: Database,

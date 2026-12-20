@@ -1,12 +1,12 @@
-import { getActiveAssignment } from "@loker/core";
 import { PageHeader } from "@/components/app/page-header";
 import { parseAdminTab } from "@/lib/admin-tabs";
 import { loadAdminTab } from "@/lib/server/admin-data";
+import { loadUserStatus } from "@/lib/server/dashboard-data";
 import { getDb } from "@/lib/server/db";
 import { requireAdmin } from "@/lib/server/session";
 import { parseTableParams, type SearchParamsInput } from "@/lib/table-params";
 import { LiveUpdates } from "../dashboard/_components/live-updates";
-import { MyLockerCard } from "../dashboard/_components/my-locker-card";
+import { LockerStatusCard } from "../dashboard/_components/locker-status-card";
 import { AdminPanel } from "./_components/admin-panel";
 
 export const dynamic = "force-dynamic";
@@ -24,14 +24,12 @@ export default async function AdminPage({
 }) {
   const user = await requireAdmin();
   const params = await searchParams;
-  const now = new Date();
   const db = getDb();
-  const assignment = getActiveAssignment(db, user.id, now);
+  const { assignment } = loadUserStatus(db, user);
   const data = loadAdminTab(
     db,
     parseAdminTab(params.tab),
     parseTableParams(params),
-    now,
   );
 
   return (
@@ -41,7 +39,7 @@ export default async function AdminPage({
         title="Kelola"
         description="Atur loker, kelola akun pengguna, dan baca catatan audit. Loker baru ditambahkan di halaman Sistem."
       />
-      {assignment ? <MyLockerCard assignment={assignment} now={now} /> : null}
+      {assignment ? <LockerStatusCard assignment={assignment} /> : null}
       <AdminPanel data={data} currentUserId={user.id} />
     </div>
   );

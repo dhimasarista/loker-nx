@@ -1,34 +1,19 @@
 import {
-  getActiveAssignment,
-  getPresenceSettings,
-  type ActiveAssignment,
+  getUserStatus,
   type Database,
   type User,
+  type UserStatus,
 } from "@loker/core";
-import { evaluatePresence, type PresenceStatus } from "./presence-policy";
-import { buildSnapshot, type Snapshot } from "./snapshot";
 
-export type DashboardData = {
-  /** What the admin requires before a locker opens, and what is still missing. */
-  readonly access: PresenceStatus;
-  readonly assignment: ActiveAssignment | null;
-  readonly snapshot: Snapshot;
-};
-
-/** The phone view's data. Admin tables load separately, one page at a time. */
-export function loadDashboard(
+/**
+ * The user's status page: their barcode and their locker, if any. A session
+ * whose user row vanished mid-request still shows the barcode it carried.
+ */
+export function loadUserStatus(
   db: Database,
-  user: Pick<User, "id">,
-  now: Date,
-  extra: { geoToken?: string; ip?: string } = {},
-): DashboardData {
-  return {
-    access: evaluatePresence(getPresenceSettings(db), {
-      geoToken: extra.geoToken,
-      ip: extra.ip ?? "local",
-      now,
-    }),
-    assignment: getActiveAssignment(db, user.id, now),
-    snapshot: buildSnapshot(db, now),
-  };
+  user: Pick<User, "id" | "barcode">,
+): UserStatus {
+  return (
+    getUserStatus(db, user.id) ?? { barcode: user.barcode, assignment: null }
+  );
 }

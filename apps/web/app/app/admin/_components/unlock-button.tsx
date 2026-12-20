@@ -3,7 +3,6 @@
 import { LockOpen } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { STRONG_FOCUS } from "@/lib/focus-ring";
 import { cn } from "@/lib/utils";
 import { runUnlock, type UnlockOutcome } from "./unlock-command";
 
@@ -16,18 +15,13 @@ type UnlockButtonProps = {
   lockerId: string;
   size?: "default" | "sm" | "lg";
   label?: string;
-  /** Full width and 44 px tall, for the phone view. */
-  fullWidth?: boolean;
-  /** Presence not proven yet: the banner above says what is missing. */
-  disabled?: boolean;
 };
 
+/** Admin opens a locker from the Kelola table (requestAdminUnlock). */
 export function UnlockButton({
   lockerId,
   size = "default",
   label = "Buka",
-  fullWidth = false,
-  disabled = false,
 }: UnlockButtonProps) {
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
 
@@ -38,18 +32,12 @@ export function UnlockButton({
   };
 
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-1",
-        fullWidth ? "items-stretch" : "items-start",
-      )}
-    >
+    <div className="flex flex-col items-start gap-1">
       <Button
         type="button"
         size={size}
         onClick={unlock}
-        disabled={disabled || phase.kind === "working"}
-        className={cn(fullWidth && "h-11 w-full", fullWidth && STRONG_FOCUS)}
+        disabled={phase.kind === "working"}
       >
         <LockOpen className="h-4 w-4" />
         {phase.kind === "working" ? "Membuka..." : label}

@@ -15,7 +15,7 @@ export type Snapshot = {
 export function buildSnapshot(db: Database, now: Date): Snapshot {
   const plc = getPlcStatus(db, now);
   return {
-    lockers: listPublicLockers(db, now).map(({ id, label, status, door }) => ({
+    lockers: listPublicLockers(db).map(({ id, label, status, door }) => ({
       id,
       label,
       status,

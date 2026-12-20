@@ -1,5 +1,4 @@
 import {
-  listUserOptions,
   queryAudit,
   queryLockers,
   queryUsers,
@@ -8,17 +7,12 @@ import {
   type LockerView,
   type Page,
   type User,
-  type UserOption,
 } from "@loker/core";
 import type { AdminTab } from "@/lib/admin-tabs";
 import type { TableRequest } from "@/lib/table-params";
 
 export type AdminTabData =
-  | {
-      readonly tab: "lockers";
-      readonly page: Page<LockerView>;
-      readonly users: readonly UserOption[];
-    }
+  | { readonly tab: "lockers"; readonly page: Page<LockerView> }
   | { readonly tab: "users"; readonly page: Page<User> }
   | { readonly tab: "audit"; readonly page: Page<AuditEntry> };
 
@@ -30,7 +24,6 @@ export function loadAdminTab(
   db: Database,
   tab: AdminTab,
   request: TableRequest,
-  now: Date,
 ): AdminTabData {
   switch (tab) {
     case "users":
@@ -38,10 +31,6 @@ export function loadAdminTab(
     case "audit":
       return { tab, page: queryAudit(db, request) };
     case "lockers":
-      return {
-        tab,
-        page: queryLockers(db, request, now),
-        users: listUserOptions(db),
-      };
+      return { tab, page: queryLockers(db, request) };
   }
 }

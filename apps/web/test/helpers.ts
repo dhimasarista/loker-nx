@@ -1,8 +1,11 @@
+import type { AssignmentPhase } from "@loker/contracts";
 import {
+  applyDoorStates,
   createSession,
   createUser,
   openDatabase,
   recordHeartbeat,
+  scanBarcode,
   seedLockers,
   type Database,
   type Role,
@@ -10,7 +13,6 @@ import {
 } from "@loker/core";
 import { NextRequest } from "next/server";
 import { setDb } from "@/lib/server/db";
-import { createGeoToken } from "@/lib/server/presence";
 import { SESSION_COOKIE } from "@/lib/server/session";
 
 export const BASE_URL = "http://192.168.1.10:3000";
@@ -40,12 +42,41 @@ export function addUser(
   return { user: created.value, token: session.token };
 }
 
-export function plcUp(db: Database): void {
-  recordHeartbeat(db, true, new Date());
+export function plcUp(db: Database, now = new Date()): void {
+  recordHeartbeat(db, true, now);
 }
 
-export function geoToken(now = new Date()): string {
-  return createGeoToken(now);
+function scanOrThrow(
+  db: Database,
+  barcode: string,
+  intent: "store" | "retrieve",
+  lockerId: string | null,
+  now: Date,
+): void {
+  const result = scanBarcode(db, barcode, intent, lockerId, now);
+  if (!result.ok) throw new Error(result.message);
+}
+
+/**
+ * Drives the real station flow up to `phase`: Simpan scan (depositing), the
+ * door opening and closing (stored), then the Ambil scan (retrieving). The
+ * PLC loop is marked running at `now`, since a scan needs it.
+ */
+export function holdLocker(
+  db: Database,
+  user: Pick<User, "barcode">,
+  lockerId: string,
+  phase: AssignmentPhase = "stored",
+  now = new Date(),
+): void {
+  plcUp(db, now);
+  scanOrThrow(db, user.barcode, "store", lockerId, now);
+  if (phase === "depositing") return;
+  applyDoorStates(db, [{ lockerId, door: "open" }], now);
+  applyDoorStates(db, [{ lockerId, door: "closed" }], now);
+  if (phase === "retrieving") {
+    scanOrThrow(db, user.barcode, "retrieve", null, now);
+  }
 }
 
 type RequestOptions = {

@@ -1,12 +1,8 @@
-import { getPresenceSettings } from "@loker/core";
-import { headers } from "next/headers";
 import { PageHeader } from "@/components/app/page-header";
 import { getDb } from "@/lib/server/db";
-import { clientIp } from "@/lib/server/http";
 import { requireAdmin } from "@/lib/server/session";
 import { loadSystem } from "@/lib/server/system-data";
 import { LiveUpdates } from "../dashboard/_components/live-updates";
-import { PresenceCard } from "./_components/presence-card";
 import { PlcClientsCard } from "./_components/plc-clients-card";
 import { ConnectionCard } from "./_components/connection-card";
 import { CreateLockerForm } from "./_components/create-locker-form";
@@ -37,10 +33,6 @@ export default async function SystemPage() {
         info={data.info}
         values={data.connection}
       />
-      <PresenceCard
-        settings={getPresenceSettings(getDb())}
-        yourIp={clientIp(await headers())}
-      />
       {data.info?.driver === "modbus-server" || data.plcClients.length > 0 ? (
         <PlcClientsCard clients={data.plcClients} />
       ) : null}
@@ -59,7 +51,7 @@ export default async function SystemPage() {
           <div className="overflow-hidden rounded-xl border bg-card">
             <MappingTable lockers={data.lockers} />
           </div>
-          <CreateLockerForm />
+          <CreateLockerForm full={data.lockerCapReached} />
         </section>
         <section aria-labelledby="system-io" className="min-w-0 space-y-3">
           <div>

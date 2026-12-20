@@ -5,19 +5,6 @@ import type { LockerActivityKind } from "@loker/core";
  * zone (the site's local time), so the client never re-formats them.
  */
 
-const MINUTE_MS = 60_000;
-const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
-
-/** "sisa 2 hari", "sisa 5 jam", "sisa 40 menit", or "berakhir". */
-export function formatRemaining(endsAt: string, now: Date): string {
-  const left = Date.parse(endsAt) - now.getTime();
-  if (left <= 0) return "berakhir";
-  if (left >= DAY_MS) return `sisa ${Math.floor(left / DAY_MS)} hari`;
-  if (left >= HOUR_MS) return `sisa ${Math.floor(left / HOUR_MS)} jam`;
-  return `sisa ${Math.max(1, Math.floor(left / MINUTE_MS))} menit`;
-}
-
 type Part = "hour" | "minute" | "second" | "day" | "month";
 
 function parts(
@@ -75,9 +62,8 @@ export function formatShortTime(
 const ACTIVITY_VERB: Readonly<Record<LockerActivityKind, string>> = {
   taken: "dipakai",
   opened: "dibuka",
+  stored: "terisi",
   released: "dilepas",
-  extended: "diperpanjang",
-  expired: "kedaluwarsa",
 };
 
 export function activityLine(label: string, kind: LockerActivityKind): string {

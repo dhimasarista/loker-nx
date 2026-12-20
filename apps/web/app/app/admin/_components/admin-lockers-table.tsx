@@ -12,12 +12,9 @@ import {
   adminReleaseAction,
   setLockerDisabledAction,
 } from "@/lib/actions/admin-actions";
-import { DOOR_LABEL, LOCKER_STATUS_LABEL, formatDateTime } from "@/lib/labels";
+import { DOOR_LABEL, LOCKER_STATUS_LABEL, PHASE_LABEL } from "@/lib/labels";
 import { ActionButton } from "@/app/app/dashboard/_components/action-button";
-import { AssignDialog } from "./assign-dialog";
-import { UnlockButton } from "@/app/app/dashboard/_components/unlock-button";
-
-type UserOption = { readonly id: string; readonly label: string };
+import { UnlockButton } from "./unlock-button";
 
 const STATUS_TONE: Readonly<Record<LockerView["status"], StatusTone>> = {
   available: "ok",
@@ -40,25 +37,12 @@ function DoorCell({ door }: { door: LockerView["door"] }) {
   );
 }
 
-function LockerActions({
-  locker,
-  users,
-}: {
-  locker: LockerView;
-  users: readonly UserOption[];
-}) {
+function LockerActions({ locker }: { locker: LockerView }) {
   const fields = { lockerId: locker.id };
   return (
     <div className="flex flex-wrap items-start gap-2">
       {locker.status !== "disabled" ? (
         <UnlockButton lockerId={locker.id} size="sm" />
-      ) : null}
-      {locker.status === "available" ? (
-        <AssignDialog
-          lockerId={locker.id}
-          lockerLabel={locker.label}
-          users={users}
-        />
       ) : null}
       {locker.status === "assigned" ? (
         <ActionButton
@@ -67,7 +51,7 @@ function LockerActions({
           fields={fields}
           confirm={{
             title: `Lepas ${locker.label}?`,
-            description: `Pemakaian oleh ${locker.holder ?? "pengguna"} diakhiri sekarang.`,
+            description: `Pemakaian oleh ${locker.holder ?? "pengguna"} diakhiri sekarang. Barang yang masih di dalam menjadi tanggung jawab admin.`,
             confirmLabel: "Lepas loker",
           }}
         />
@@ -92,11 +76,9 @@ function LockerActions({
 
 export function AdminLockersTable({
   lockers,
-  users,
   page,
 }: {
   lockers: readonly LockerView[];
-  users: readonly UserOption[];
   page: DataTablePage;
 }) {
   const columns: DataTableColumn<LockerView>[] = [
@@ -135,16 +117,16 @@ export function AdminLockersTable({
     { id: "door", header: "Pintu", cell: (l) => <DoorCell door={l.door} /> },
     { id: "holder", header: "Pemegang", cell: (l) => l.holder ?? "-" },
     {
-      id: "endsAt",
-      header: "Sampai",
-      sortKey: "endsAt",
-      cell: (l) => formatDateTime(l.endsAt),
+      id: "phase",
+      header: "Tahap",
+      sortKey: "phase",
+      cell: (l) => (l.phase ? PHASE_LABEL[l.phase] : "-"),
     },
     {
       id: "actions",
       header: "Aksi",
       className: "md:min-w-[28rem]",
-      cell: (l) => <LockerActions locker={l} users={users} />,
+      cell: (l) => <LockerActions locker={l} />,
     },
   ];
   return (

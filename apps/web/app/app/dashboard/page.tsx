@@ -1,16 +1,13 @@
-import { cookies, headers } from "next/headers";
+import { BarcodeCard } from "@/components/app/barcode-card";
 import { PageHeader } from "@/components/app/page-header";
 import { getDb } from "@/lib/server/db";
-import { loadDashboard } from "@/lib/server/dashboard-data";
+import { loadUserStatus } from "@/lib/server/dashboard-data";
 import { loadMonitor } from "@/lib/server/monitor-data";
-import { clientIp } from "@/lib/server/http";
-import { GEO_COOKIE } from "@/lib/server/presence";
 import { requireReadyUser } from "@/lib/server/session";
-import { AvailableLockers } from "./_components/available-lockers";
+import { HowItWorks } from "./_components/how-it-works";
 import { LiveUpdates } from "./_components/live-updates";
+import { LockerStatusCard } from "./_components/locker-status-card";
 import { MonitorView } from "./_components/monitor/monitor-view";
-import { MyLockerCard } from "./_components/my-locker-card";
-import { PresenceBanner } from "./_components/status-banners";
 
 export const dynamic = "force-dynamic";
 
@@ -20,49 +17,24 @@ type DashboardPageProps = {
   searchParams: Promise<Params>;
 };
 
-/** The phone view: own locker, or book one. */
-async function PersonalView({
+/** The user's status page: barcode, the two-scan flow, and their locker. */
+function StatusView({
   user,
 }: {
-  user: { id: string; name: string; role: "user" | "admin" };
+  user: { id: string; name: string; barcode: string };
 }) {
-  const store = await cookies();
-  const now = new Date();
-  const data = loadDashboard(getDb(), user, now, {
-    geoToken: store.get(GEO_COOKIE)?.value,
-    ip: clientIp(await headers()),
-  });
-  const available = data.snapshot.lockers.filter(
-    (locker) => locker.status === "available",
-  );
-
+  const status = loadUserStatus(getDb(), user);
   return (
     <div className="space-y-6">
       <LiveUpdates />
-      <PageHeader
-        title={data.assignment ? "Loker kamu" : "Pilih loker"}
-        description={`Halo, ${user.name}.`}
-      />
-      <PresenceBanner access={data.access} />
-      {data.assignment ? (
-        <MyLockerCard
-          assignment={data.assignment}
-          now={now}
-          canUnlock={data.access.ok}
-        />
-      ) : (
-        <section aria-labelledby="available-heading" className="space-y-4">
-          <h2
-            id="available-heading"
-            className="font-display text-xl font-semibold"
-          >
-            Loker tersedia
-          </h2>
-          <AvailableLockers
-            lockers={available.map(({ id, label }) => ({ id, label }))}
-          />
-        </section>
-      )}
+      <PageHeader title="Status" description={`Halo, ${user.name}.`} />
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+        <BarcodeCard barcode={status.barcode} name={user.name} />
+        <div className="space-y-6">
+          <LockerStatusCard assignment={status.assignment} />
+          <HowItWorks />
+        </div>
+      </div>
     </div>
   );
 }
@@ -80,5 +52,5 @@ export default async function DashboardPage({
       />
     );
   }
-  return <PersonalView user={user} />;
+  return <StatusView user={user} />;
 }

@@ -4,8 +4,8 @@ import type { User } from "@loker/core";
 import { revalidatePath } from "next/cache";
 import { errorState, type ActionState } from "@/lib/action-state";
 import {
-  adminAssign,
   adminCreateLocker,
+  adminRegenerateBarcode,
   adminRelease,
   adminRewire,
   adminSetDisabled,
@@ -66,21 +66,12 @@ export async function adminReleaseAction(
   );
 }
 
-export async function adminAssignAction(
+export async function regenerateBarcodeAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   return runAsAdmin(formData, (user, data, now) =>
-    adminAssign(
-      getDb(),
-      user,
-      {
-        userId: formText(data, "userId"),
-        lockerId: formText(data, "lockerId"),
-        days: formInt(data, "days"),
-      },
-      now,
-    ),
+    adminRegenerateBarcode(getDb(), user, formText(data, "userId"), now),
   );
 }
 
