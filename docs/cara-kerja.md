@@ -1,0 +1,114 @@
+# Cara kerja loker-nx
+
+Dokumen ini menjelaskan bagaimana sistem bekerja dari awal sampai akhir: komponen, alur pengguna, apa yang terjadi di dalam, dan batasannya. Untuk pemasangan dan pengoperasian lihat [operasional.md](operasional.md), untuk layar HMI lihat [hmi.md](hmi.md), untuk programmer PLC lihat [spesifikasi-register-plc.md](spesifikasi-register-plc.md) dan folder [plc/](plc/).
+
+Status per 2026-12-20: komunikasi dengan PLC di `main` memakai Modbus TCP (peta register v2). Penggantian ke protokol S7 sedang dikerjakan di branch terpisah `feat/s7-protocol`, belum digabung, dan belum diuji pada PLC sungguhan.
+
+## 1. Gambaran
+
+loker-nx adalah sistem loker yang dibuka dengan barcode. Server web memutuskan siapa boleh membuka loker mana. PLC menggerakkan solenoid, membaca sensor pintu, dan menyalakan lampu tiap loker. Pengguna tidak memilih durasi dan tidak ada tombol buka di HP.
+
+```
+ Scanner USB ──ketik kode──> HMI (web /hmi atau aplikasi VB)
+                                   │  HTTP JSON (/api/hmi/scan)
+                                   ▼
+              ┌──────────── satu proses: loker-web ────────────┐
+ HP / admin ─>│  Web (Next.js)  +  PLC runtime  +  SQLite      │
+  (browser)   └───────────────────────┬────────────────────────┘
+                                      │ Modbus TCP (dua register)
+                                      ▼
+                       PLC Siemens: solenoid, sensor pintu, lampu
+```
+
+## 2. Komponen
+
+| Komponen | Peran |
+|---|---|
+| `loker-web` | Satu proses Node.js berisi halaman web, API, dan PLC runtime. Database SQLite (`node:sqlite`) |
+| HMI | Layar di lokasi dengan tombol Simpan, Ambil, Bantuan, dan status 6 loker. Dua versi dengan aturan yang sama: halaman web `/hmi` dan aplikasi Windows `apps/hmi-vb` (VB.NET) |
+| Scanner USB | Bekerja seperti keyboard: mengetik kode barcode lalu Enter. Tidak butuh driver |
+| PLC Siemens | Memulse solenoid 2 detik, membaca limit switch pintu, menyalakan LED terpakai |
+| Simulator | Pengganti PLC untuk demo dan preview. Membuka pintu tiruan lalu menutupnya sendiri setelah 5 detik |
+
+## 3. Alur pengguna
+
+1. **Daftar** di web. Sistem membuat **barcode statis** unik per pengguna (`LK` + 10 karakter), tampil di halaman Status dan Akun dan bisa dicetak.
+2. **Simpan** di HMI: pilih Simpan, lalu scan barcode. Server memilih satu loker kosong **secara acak**, mencatatnya milik pengguna (tahap *menyimpan*), dan meminta PLC membukanya.
+3. Pengguna menaruh barang dan menutup pintu. Sensor pintu mendeteksi **terbuka lalu tertutup**: loker menjadi *tersimpan* dan tetap terkunci.
+4. **Ambil**: scan barcode lagi. Loker milik pengguna dibuka (tahap *mengambil*).
+5. Pintu terbuka lalu tertutup lagi: loker **dilepas** dan kembali **Tersedia**.
+
+Aturannya:
+- Satu pengguna memegang paling banyak satu loker.
+- **Tidak ada batas waktu** antara Simpan dan Ambil. Tidak ada perpanjangan, kedaluwarsa, maupun pengingat.
+- Maksimal **6 loker** (A01 sampai A06).
+- Simpan hanya diterima kalau pengguna belum punya loker; Ambil hanya kalau ia sudah menyimpan.
+
+## 4. Tahap penyimpanan
+
+| Tahap | Arti | Berpindah saat |
+|---|---|---|
+| `depositing` (menyimpan) | Loker dibuka untuk menaruh barang | Pintu terbuka lalu tertutup: menjadi `stored` |
+| `stored` (tersimpan) | Barang di dalam, loker terkunci | Scan Ambil: menjadi `retrieving` |
+| `retrieving` (mengambil) | Loker dibuka untuk mengambil barang | Pintu terbuka lalu tertutup: loker **dilepas** |
+
+Hanya transisi nyata **terbuka lalu tertutup** yang dihitung. Pintu yang tidak pernah dibuka, atau pembacaan status "tidak diketahui", tidak mengubah apa pun. Kalau scan Simpan diulang saat tahap `depositing` (pintu macet), loker dibuka lagi. Kalau scan Ambil dilakukan saat `depositing`, diperlakukan sebagai Ambil.
+
+## 5. Yang terjadi di dalam
+
+1. HMI mengirim `POST /api/hmi/scan` dengan `{code, intent}` (`store` atau `retrieve`).
+2. Server menjalankan aturan scan (`scanBarcode`) dalam **satu transaksi** database: memeriksa barcode dan batas laju, memilih loker (acak, hanya yang tersedia, tidak nonaktif, pintu tidak sedang terbuka), memperbarui status, mencatat audit, dan **mengantrekan perintah buka**.
+3. **PLC runtime** mengambil perintah itu dan menyampaikannya ke PLC lewat peta register (bagian 6).
+4. Status pintu yang dilaporkan PLC masuk ke satu jalur (`applyDoorStates`). Di situlah transisi terbuka lalu tertutup memindahkan tahap (bagian 4).
+5. HMI menampilkan hasilnya: label loker, nama depan pengguna, dan satu kalimat petunjuk. Layar kembali ke Home otomatis.
+
+Kalau PLC offline, scan ditolak dengan "perangkat loker sedang offline", supaya tidak ada yang diberi loker yang tidak bisa dibuka.
+
+## 6. Komunikasi dengan PLC (Modbus v2)
+
+Dua register 16-bit (holding register), satu per arah, sehingga tidak ada tabrakan tulis:
+
+| Register | Alamat protokol | Ditulis oleh | Isi |
+|---|---|---|---|
+| **CMD** | 0 (40001) | loker-nx | `OPEN_REQ` dan `IN_USE` per loker, heartbeat sistem (bit 15) |
+| **FB** | 1 (40002) | PLC | `OPEN_ACK` dan `DOOR_OPEN` per loker, heartbeat PLC (bit 15) |
+
+Handshake buka: loker-nx menaikkan `OPEN_REQ`, PLC memulse solenoid lalu menaikkan `OPEN_ACK`, loker-nx menurunkan `OPEN_REQ` dan menandai perintah selesai, PLC menurunkan `OPEN_ACK`. Tanpa ack dalam 15 detik perintah dianggap gagal. Heartbeat di dua arah mendeteksi koneksi putus atau program PLC macet (10 detik): lampu mati dan scan ditolak. Susunan bit lengkap, contoh nilai, dan kode PLC ada di [spesifikasi-register-plc.md](spesifikasi-register-plc.md) dan [plc/](plc/).
+
+## 7. Data
+
+| Tabel | Isi |
+|---|---|
+| `users` | Akun, peran (user atau admin), barcode, status nonaktif |
+| `lockers` | Enam loker: status (tersedia, terpakai, nonaktif), status pintu, slot register |
+| `assignments` | Siapa memegang loker mana, tahap, kapan dilepas |
+| `commands` | Perintah buka yang diantrekan ke PLC dan hasilnya |
+| `events`, `audit_log` | Kejadian pintu dan catatan audit (scan, ubah pengaturan, reset password) |
+| `sessions`, `rate_limits` | Sesi login dan penghitung batas laju |
+| `plc_status`, `plc_settings`, `plc_clients`, `app_settings` | Status koneksi PLC, pengaturan koneksi, persetujuan IP PLC, kontak Bantuan |
+
+## 8. Halaman untuk admin
+
+- **Dashboard** menampilkan status loker, jumlah terpakai dan kosong, pintu terbuka, dan aktivitas terbaru. Mode dinding `?wall=1` untuk layar penuh.
+- **Kelola**: pengguna (jadikan admin, nonaktifkan, reset password, barcode baru), loker (lepas paksa, nonaktifkan, buka), dan audit.
+- **Sistem**: koneksi PLC, persetujuan IP PLC, tambah loker, alat uji I/O, dan kontak Bantuan HMI. Status koneksi PLC hanya tampil di sini.
+
+Semua perubahan penting tercatat di audit.
+
+## 9. Keamanan dan batasannya
+
+- Kata sandi di-hash dengan scrypt, sesi memakai cookie, ada batas laju per IP dan per barcode, dan kueri database berparameter.
+- `/hmi` dan aksi scan sengaja **publik tanpa login**; pengamannya adalah barcode itu sendiri. Barcode statis bisa difoto atau dilihat orang lain, sehingga situs sebaiknya hanya bisa dijangkau dari jaringan lokasi, bukan dari internet.
+- Modbus TCP tidak punya autentikasi. Satu-satunya kontrol adalah persetujuan IP PLC oleh admin. Jaringan PLC sebaiknya terpisah.
+- HTTP di Wi-Fi lokasi tidak terenkripsi. Nyalakan client isolation di access point.
+
+## 10. Cara menjalankan
+
+- **PC lokasi (Windows):** `loker-web` sebagai service WinSW, tersambung ke PLC lewat jaringan lokal. Skrip di `deploy/windows`.
+- **Preview lewat internet:** VPS dengan simulator, dibuka lewat Cloudflare Tunnel (service HTTP ke port 3000). `PUBLIC_BASE_URL` berisi alamat `https://` supaya cookie sesi bertanda `Secure`.
+- **Demo lokal:** `pnpm demo` membuat enam loker dan pengguna `demo1` sampai `demo8@loker.local`.
+- **Aplikasi VB:** `apps\hmi-vb\build.cmd` menghasilkan `LokerHmi.exe`. Pakai `--kiosk` hanya di PC HMI di lokasi.
+
+## 11. Yang belum teruji
+
+Program PLC (SCL) belum pernah dikompilasi di TIA Portal dan belum tersambung ke PLC Siemens sungguhan. Scanner USB asli, layar sentuh 7 inci asli, dan skala layar monitor aslinya juga belum dicoba. Uji bangku di lokasi memverifikasinya dengan daftar periksa di spesifikasi.
