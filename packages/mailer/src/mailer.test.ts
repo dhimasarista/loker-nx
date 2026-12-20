@@ -145,11 +145,11 @@ describe("templates", () => {
     const offline = plcOfflineEmail({
       since: new Date("2026-12-07T10:00:00Z"),
       reason: "offline: timeout",
-      endpoint: "tcp 192.168.10.5:502",
+      endpoint: "s7 192.168.10.5:102 rack 0 slot 1",
     });
     expect(offline.subject).toContain("PLC");
     expect(offline.text).toContain("offline: timeout");
-    expect(offline.text).toContain("tcp 192.168.10.5:502");
+    expect(offline.text).toContain("s7 192.168.10.5:102 rack 0 slot 1");
 
     expect(
       plcOnlineEmail({ downForMs: 90 * 60_000, endpoint: "rtu COM3 9600" })

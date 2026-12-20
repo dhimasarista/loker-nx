@@ -38,7 +38,7 @@ function setup(options: { fail?: boolean; admins?: string[] } = {}) {
     mailer: mail.mailer,
     now: clock.now,
     log,
-    endpoint: "tcp 10.0.0.5:502",
+    endpoint: "s7 10.0.0.5:102 rack 0 slot 1",
   });
   return { clock, log, alerter, sent: mail.sent };
 }
