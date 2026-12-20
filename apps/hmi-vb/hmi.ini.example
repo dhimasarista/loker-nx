@@ -1,0 +1,3 @@
+# Loker HMI settings. Copy next to LokerHmi.exe as hmi.ini.
+# Address of the Loker web server (the PC that runs the web app).
+server=http://localhost:3000
