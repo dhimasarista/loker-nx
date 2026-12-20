@@ -90,12 +90,20 @@ function Invoke-Pm2Apply {
 }
 
 # Junction (no administrator rights needed) pointing `current` at a release.
+function Remove-Link([string]$Path) {
+    # Directory.Delete without recurse removes only the junction, never its target.
+    # `cmd /c rmdir` was unreliable here ("directory is not empty").
+    if (Test-Path $Path) { [System.IO.Directory]::Delete($Path) }
+}
+
 function Switch-Current([string]$Target) {
     $tmp = Join-Path $Root 'current.tmp'
-    if (Test-Path $tmp) { & cmd /c rmdir "$tmp" | Out-Null }
+    Remove-Link $tmp
     New-Item -ItemType Junction -Path $tmp -Target $Target | Out-Null
-    if (Test-Path $Current) { & cmd /c rmdir "$Current" | Out-Null }
+    Remove-Link $Current
     Rename-Item -Path $tmp -NewName 'current'
+    $now = Get-CurrentRelease
+    if ($now.TrimEnd('\') -ne $Target.TrimEnd('\')) { Fail "could not point current at $Target (it points at '$now')" }
 }
 
 function Get-CurrentRelease {
