@@ -64,12 +64,29 @@ export async function startPlcRuntime(
 
   const modbusServer =
     config.driver === "modbus-server"
-      ? new ModbusServerDriver({
-          doorOffset: config.modbusServer.doorOffset,
-          ledOffset: config.modbusServer.ledOffset,
-          onlineMs: config.modbusServer.onlineMs,
-        })
+      ? new ModbusServerDriver({ onlineMs: config.modbusServer.onlineMs })
       : null;
+  const drivers = createDriverManager({
+    db,
+    config,
+    now,
+    log,
+    ...(config.driver === "modbus"
+      ? { modbusClient: new ModbusSerialClient({ config: config.modbus, log }) }
+      : {}),
+    ...(modbusServer ? { modbusServer } : {}),
+  });
+  if (modbusServer) {
+    // CMD starts with every OPEN_REQ at 0 and IN_USE from the assignments.
+    try {
+      await drivers.getDriver();
+      drivers.refreshIndicators();
+    } catch (error) {
+      log.warn("cannot load lockers in use before listening", {
+        error: describeError(error),
+      });
+    }
+  }
   // Before the loop starts, so a bind error is the first "last error" shown.
   const serverHost = modbusServer
     ? await (options.listen ?? startModbusServer)({
@@ -81,16 +98,6 @@ export async function startPlcRuntime(
       })
     : null;
 
-  const drivers = createDriverManager({
-    db,
-    config,
-    now,
-    log,
-    ...(config.driver === "modbus"
-      ? { modbusClient: new ModbusSerialClient({ config: config.modbus, log }) }
-      : {}),
-    ...(modbusServer ? { modbusServer } : {}),
-  });
   const mailer = options.mailer ?? null;
   const alerter = mailer
     ? createPlcAlerter({

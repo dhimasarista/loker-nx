@@ -1,4 +1,4 @@
-import { DEFAULT_DOOR_OFFSET, ModbusServerDriver } from "@loker/drivers";
+import { ModbusServerDriver, packFb } from "@loker/drivers";
 import { describe, expect, it } from "vitest";
 import { readLockerMap } from "./drivers.js";
 import { createPlcLoop } from "./loop.js";
@@ -42,9 +42,12 @@ function setup() {
     now: clock.now,
     log,
   });
-  /** The PLC client polling the unlock coil of A01. */
-  const plcReadsCoil0 = () => driver.vector.getCoil(0, 1);
-  return { ...f, clock, advance, driver, loop, log, plcReadsCoil0 };
+  /** The PLC client reading CMD (HR0): OPEN_REQ of A01 is bit 0. */
+  const plcReadsCoil0 = () =>
+    (driver.vector.getHoldingRegister(0, 1) & 1) === 1;
+  /** The PLC client writing FB (HR1). */
+  const writeFb = (word: number) => driver.vector.setRegister(1, word, 1);
+  return { ...f, clock, advance, driver, loop, log, plcReadsCoil0, writeFb };
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -58,17 +61,17 @@ describe("loop with a driver that waits for the PLC ack", () => {
     expect(command(t.db, id).status).toBe("sent");
     expect(t.plcReadsCoil0()).toBe(true);
 
-    t.driver.vector.setCoil(DEFAULT_DOOR_OFFSET, true, 1);
+    t.writeFb(packFb({ doorsOpen: [0] }));
     await t.loop.tick();
     expect(command(t.db, id).status).toBe("sent");
 
-    t.driver.vector.setCoil(0, false, 1);
+    t.writeFb(packFb({ acks: [0], doorsOpen: [0] }));
     await t.loop.drain();
     expect(command(t.db, id).status).toBe("done");
     expect(t.plcReadsCoil0()).toBe(false);
   });
 
-  it("clears the coil at the command deadline and fails like io_error", async () => {
+  it("clears OPEN_REQ at the command deadline and fails like io_error", async () => {
     const t = setup();
     t.plcReadsCoil0();
     const id = requestA01(t, t.clock.now());
@@ -90,7 +93,7 @@ describe("loop with a driver that waits for the PLC ack", () => {
     const id = requestA01(t, t.clock.now());
     await t.loop.tick();
     t.advance(14_000);
-    t.driver.vector.setCoil(DEFAULT_DOOR_OFFSET, true, 1);
+    t.writeFb(packFb({ doorsOpen: [0] }));
     t.advance(1_000);
     await t.loop.drain();
     expect(command(t.db, id).status).toBe("done");

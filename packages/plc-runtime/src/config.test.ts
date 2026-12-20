@@ -25,8 +25,6 @@ describe("loadPlcConfig", () => {
       modbusServer: {
         host: "0.0.0.0",
         port: 502,
-        doorOffset: 1000,
-        ledOffset: 2000,
         onlineMs: 10_000,
         unitAny: false,
         allow: [],
@@ -81,8 +79,6 @@ describe("loadPlcConfig", () => {
       modbusServer: {
         host: "0.0.0.0",
         port: 502,
-        doorOffset: 1000,
-        ledOffset: 2000,
         onlineMs: 10_000,
         unitAny: false,
         allow: [],
@@ -137,8 +133,6 @@ describe("loadPlcConfig", () => {
         DRIVER: "modbus-server",
         MODBUS_SERVER_HOST: "192.168.20.1",
         MODBUS_SERVER_PORT: "1502",
-        MODBUS_SERVER_DOOR_OFFSET: "2000",
-        MODBUS_SERVER_LED_OFFSET: "3000",
         MODBUS_SERVER_ONLINE_MS: "5000",
         MODBUS_SERVER_UNIT_ANY: "TRUE",
         MODBUS_SERVER_ALLOW: " 192.168.20.5, ,10.0.0.7 ",
@@ -151,28 +145,19 @@ describe("loadPlcConfig", () => {
     expect(config.modbusServer).toEqual({
       host: "192.168.20.1",
       port: 1502,
-      doorOffset: 2000,
-      ledOffset: 3000,
       onlineMs: 5000,
       unitAny: true,
       allow: ["192.168.20.5", "10.0.0.7"],
     });
   });
 
-  it("turns the LED coils off with offset 0 and checks the LED settings", () => {
-    expect(
-      loadPlcConfig({ MODBUS_SERVER_LED_OFFSET: "0" }, cwd).modbusServer
-        .ledOffset,
-    ).toBeNull();
-    expect(() =>
-      loadPlcConfig({ MODBUS_SERVER_DOOR_OFFSET: "2000" }, cwd),
-    ).toThrow(/MODBUS_SERVER_LED_OFFSET must differ/);
-    expect(
-      loadPlcConfig(
-        { MODBUS_SERVER_DOOR_OFFSET: "0", MODBUS_SERVER_LED_OFFSET: "0" },
-        cwd,
-      ).modbusServer,
-    ).toMatchObject({ doorOffset: 0, ledOffset: null });
+  it("ignores the coil-map offsets of v1 left in an old .env", () => {
+    const config = loadPlcConfig(
+      { MODBUS_SERVER_DOOR_OFFSET: "nonsense", MODBUS_SERVER_LED_OFFSET: "0" },
+      cwd,
+    );
+    expect(config.modbusServer).not.toHaveProperty("doorOffset");
+    expect(config.modbusServer).not.toHaveProperty("ledOffset");
   });
 
   it("reads MODBUS_SERVER_UNIT_ANY as a boolean", () => {

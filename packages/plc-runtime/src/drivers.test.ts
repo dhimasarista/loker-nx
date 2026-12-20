@@ -41,10 +41,11 @@ function addLocker(
   id: string,
   n: number,
   now: Date,
+  doorInput = n,
 ) {
   const result = createLocker(
     db,
-    { id, label: id, plcAddress: { coil: n, doorInput: n } },
+    { id, label: id, plcAddress: { coil: n, doorInput } },
     "admin",
     now,
   );
@@ -124,7 +125,7 @@ describe("createDriverManager (simulated)", () => {
     const first = (await t.manager.getDriver()) as AutoCloseSimulator;
     await first.unlock("A01");
 
-    addLocker(t.db, "B01", 10, t.clock.now());
+    addLocker(t.db, "B01", 5, t.clock.now());
     expect(await t.manager.getDriver()).toBe(first);
 
     t.clock.advance(LOCKER_MAP_RELOAD_MS);
@@ -208,7 +209,7 @@ describe("createDriverManager (modbus)", () => {
     });
     const first = await manager.getDriver();
     // Inputs 0 and 5000 span more than one FC02 read: ModbusDriver refuses.
-    addLocker(db, "Z99", 5000, clock.now());
+    addLocker(db, "Z99", 4, clock.now(), 5000);
     clock.advance(LOCKER_MAP_RELOAD_MS);
     expect(await manager.getDriver()).toBe(first);
     expect(log.lines.map((l) => l.level)).toContain("error");
@@ -273,7 +274,7 @@ describe("DriverManager in Modbus server mode", () => {
       "A01",
       "A02",
     ]);
-    addLocker(db, "Z99", 50, clock.now());
+    addLocker(db, "Z99", 5, clock.now());
     clock.advance(LOCKER_MAP_RELOAD_MS);
     expect(await manager.getDriver()).toBe(server);
     expect(manager.lockersLoaded()).toBe(3);
@@ -299,7 +300,7 @@ describe("DriverManager in Modbus server mode", () => {
     expect(await pending).toMatchObject({ ok: false, code: "offline" });
   });
 
-  it("feeds the lockers in use into the LED coils", async () => {
+  it("feeds the lockers in use into the IN_USE bits of CMD", async () => {
     const clock = fakeClock();
     const { db } = fixture(clock.now(), 2);
     const server = new ModbusServerDriver();
@@ -312,12 +313,12 @@ describe("DriverManager in Modbus server mode", () => {
     });
     await manager.getDriver();
     manager.refreshIndicators();
-    expect(server.vector.getCoil(2000, 1)).toBe(true);
-    expect(server.vector.getCoil(2001, 1)).toBe(false);
+    // A01 in use = bit 1, A02 free = bit 3 clear.
+    expect(server.registers().cmd & 0x7fff).toBe(0b10);
     // No time limit: still in use days later.
     clock.advance(2 * 24 * 60 * 60 * 1000);
     manager.refreshIndicators();
-    expect(server.vector.getCoil(2000, 1)).toBe(true);
+    expect(server.registers().cmd & 0x7fff).toBe(0b10);
   });
 
   it("refreshes no indicators for the other drivers", () => {

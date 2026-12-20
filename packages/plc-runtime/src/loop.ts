@@ -67,8 +67,8 @@ export type PlcLoopOptions = {
   readonly identity?: PlcIdentity;
   readonly lockersLoaded?: () => number;
   /**
-   * Run at the start of every tick, e.g. to show which lockers are in use
-   * on the PLC's LED coils. A throw is logged, the tick goes on.
+   * Run at the start of every tick, e.g. to publish which lockers are in
+   * use (IN_USE bits for the PLC's LEDs). A throw is logged, the tick goes on.
    */
   readonly refreshIndicators?: () => void;
   /** Modbus server mode: the PLC client's address, stored with the info. */

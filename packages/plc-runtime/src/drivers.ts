@@ -12,7 +12,7 @@ import { SimulatedRawIo, type RawIo } from "./raw-io.js";
 import type { Scheduler } from "./scheduler.js";
 import { AutoCloseSimulator } from "./sim-driver.js";
 
-/** How often the locker map (id, coil, door input) is re-read from the db. */
+/** How often the locker map (id, coil or register slot, door input) is re-read from the db. */
 export const LOCKER_MAP_RELOAD_MS = 5000;
 
 export type ClosableModbusClient = ModbusClient & { close(): void };
@@ -37,8 +37,9 @@ export type DriverManager = {
   /** Lockers in the map the current driver was built from. */
   lockersLoaded(): number;
   /**
-   * Modbus server mode: re-reads which lockers are in use and feeds the
-   * LED coils. A no-op for the other drivers. Cheap enough for every tick.
+   * Modbus server mode: re-reads which lockers have an active assignment
+   * and feeds their IN_USE bits in CMD (HR0). A no-op for the other
+   * drivers. Cheap enough for every tick.
    */
   refreshIndicators(): void;
   close(): void;

@@ -18,10 +18,7 @@ export type ModbusConfig = {
 export type ModbusServerConfig = {
   readonly host: string;
   readonly port: number;
-  /** Door state of door input N is written by the PLC at coil offset + N. */
-  readonly doorOffset: number;
-  /** "In use" LED of the locker on coil N is at offset + N; null = off. */
-  readonly ledOffset: number | null;
+  /** A request within this window, and PLC_HB changing within it, = PLC online. */
   readonly onlineMs: number;
   /**
    * Answer every unit id. Otherwise only MODBUS_UNIT_ID and 255 (the
@@ -133,18 +130,9 @@ function readModbusServer(
       );
     }
   }
-  const doorOffset = read.int("MODBUS_SERVER_DOOR_OFFSET", 1000, 0, 65_535);
-  const led = read.int("MODBUS_SERVER_LED_OFFSET", 2000, 0, 65_535);
-  if (led !== 0 && led === doorOffset) {
-    issues.push(
-      "MODBUS_SERVER_LED_OFFSET must differ from MODBUS_SERVER_DOOR_OFFSET",
-    );
-  }
   return {
     host: read.text("MODBUS_SERVER_HOST") ?? "0.0.0.0",
     port: read.int("MODBUS_SERVER_PORT", 502, 1, 65_535),
-    doorOffset,
-    ledOffset: led === 0 ? null : led,
     onlineMs: read.int("MODBUS_SERVER_ONLINE_MS", 10_000, 100, 3_600_000),
     unitAny: read.bool("MODBUS_SERVER_UNIT_ANY", false),
     allow,
