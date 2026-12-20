@@ -1,5 +1,7 @@
 # Spesifikasi program PLC Siemens untuk loker-nx
 
+> **Peta coil (v1) ini adalah yang diimplementasikan sistem saat ini.** Usulan peta dua register 16-bit (v2) ada di [spesifikasi-register-plc.md](spesifikasi-register-plc.md). Ikuti v2 hanya setelah tim loker-nx menyatakan sisi server sudah memakainya.
+
 Dokumen ini untuk programmer PLC. Isinya alamat Modbus, ketentuan yang wajib diikuti program PLC, dan langkah uji di bangku (bench) untuk lokasi dengan 6 loker dan PLC Siemens S7-1200 atau S7-1500 (TIA Portal). Spesifikasi ini ditetapkan dari sisi loker-nx; program PLC menyesuaikan.
 
 ## Tujuan
