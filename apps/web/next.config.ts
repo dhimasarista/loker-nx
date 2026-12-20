@@ -26,6 +26,10 @@ const nextConfig: NextConfig = {
     "@loker/plc-runtime",
     "modbus-serial",
   ],
+  // `next dev` only: let another PC on the site network (an HMI browser) open
+  // the dev server by IP. Without this its HMR socket is refused and the page
+  // never becomes interactive. Ignored by `next start` / server.mjs.
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*"],
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
