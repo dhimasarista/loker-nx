@@ -20,7 +20,11 @@ module.exports = {
       cwd: path.join(root, "current", "apps", "web"),
       script: "server.mjs",
       interpreter: "node",
-      node_args: ["--env-file-if-exists=.env"],
+      // LOKER_ENV_FILE is an absolute path on Windows (no symlinks there);
+      // Linux uses the .env symlink inside the release.
+      node_args: [
+        "--env-file-if-exists=" + (process.env.LOKER_ENV_FILE || ".env"),
+      ],
       exec_mode: "fork",
       instances: 1,
       autorestart: true,
