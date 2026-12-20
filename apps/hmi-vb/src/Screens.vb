@@ -14,9 +14,7 @@ Public NotInheritable Class ScreenPainter
     Public Const ActHelp As String = "help"
     Public Const ActHelpClose As String = "help-close"
     Public Const ActLogo As String = "logo"
-    Public Const ActConfirm As String = "confirm"
     Public Const ActCancel As String = "cancel"
-    Public Const ActSelect As String = "select:"
 
     Public Sub New(g As Graphics, size As Size, pressed As String)
         MyBase.New(g, size, pressed)
@@ -74,8 +72,8 @@ Public NotInheritable Class ScreenPainter
         Select Case state.Screen
             Case ScreenName.Home
                 PaintHome(content, state.Lockers)
-            Case ScreenName.Choose
-                PaintChoose(content, state)
+            Case ScreenName.AllUsed
+                PaintAllUsed(content)
             Case ScreenName.Scan
                 PaintScan(content, state)
             Case ScreenName.Result
@@ -156,76 +154,7 @@ Public NotInheritable Class ScreenPainter
         AddRegion(box, action)
     End Sub
 
-    ' ---- Choose ---------------------------------------------------------------
-
-    Private Sub PaintChoose(content As RectangleF, state As HmiState)
-        Dim selected = state.FindLocker(state.SelectedId)
-        If state.Available().Count = 0 OrElse selected Is Nothing Then
-            PaintAllUsed(content)
-            Return
-        End If
-        Dim headFont = GetFont(Palette.FontBody, HeadlinePx, FontStyle.Bold)
-        Dim headW = TextWidth("Pilih loker", headFont)
-        Dim headH = headFont.GetHeight(G)
-        DrawText("Pilih loker", headFont, Palette.Foreground, New RectangleF(content.Left, content.Top, headW + 4, headH),
-                 StringAlignment.Near, StringAlignment.Center, False)
-        Dim hasNotice = Not String.IsNullOrEmpty(state.Notice)
-        Dim note = If(hasNotice, state.Notice, "Satu sudah dipilihkan. Ketuk yang lain untuk ganti.")
-        Dim noteBox = RectangleF.FromLTRB(content.Left + headW + 2 * U, content.Top, content.Right, content.Top + headH)
-        DrawFitted(note, If(hasNotice, Palette.FontSemibold, Palette.FontBody), SmallPx, FontStyle.Regular,
-                   If(hasNotice, Palette.AlertCell, Palette.Muted), noteBox, StringAlignment.Far, StringAlignment.Center, True)
-
-        Dim buttonsTop = content.Bottom - ButtonH
-        Dim grid = RectangleF.FromLTRB(content.Left + U, content.Top + headH + Gap, content.Right - U, buttonsTop - Gap)
-        PaintChoiceGrid(grid, state.Lockers, state.SelectedId)
-
-        Dim cancelW = ButtonWidth("Batal", BodyPx)
-        DrawButton(New Rectangle(CInt(content.Left), CInt(buttonsTop), cancelW, ButtonH),
-                   ButtonKind.Secondary, "Batal", BodyPx, ActCancel)
-        Dim goLeft = CInt(content.Left + cancelW + Gap)
-        DrawButton(New Rectangle(goLeft, CInt(buttonsTop), CInt(content.Right) - goLeft, ButtonH),
-                   ButtonKind.Primary, "Lanjut dengan " & LockerCell.ShortLabel(selected.Label), BodyPx, ActConfirm)
-    End Sub
-
-    Private Sub PaintChoiceGrid(grid As RectangleF, lockers As IList(Of LockerCell), selectedId As String)
-        Dim cols = Math.Max(1, Math.Min(lockers.Count, 3))
-        Dim rows = CInt(Math.Ceiling(lockers.Count / cols))
-        Dim cellGap = 2.5F * U
-        Dim w = (grid.Width - cellGap * (cols - 1)) / cols
-        Dim h = (grid.Height - cellGap * (rows - 1)) / Math.Max(1, rows)
-        Dim ring = Sz(4, 0.9F)
-        Dim offset = Sz(3, 0.7F)
-        For i = 0 To lockers.Count - 1
-            Dim locker = lockers(i)
-            Dim r As New RectangleF(grid.Left + (i Mod cols) * (w + cellGap), grid.Top + (i \ cols) * (h + cellGap), w, h)
-            Dim isSelected = locker.Id = selectedId
-            If isSelected Then r = RectangleF.Inflate(r, -(ring + offset), -(ring + offset))
-            ChoiceCell(r, locker, isSelected, ring, offset)
-        Next
-    End Sub
-
-    Private Sub ChoiceCell(r As RectangleF, locker As LockerCell, isSelected As Boolean, ring As Single, offset As Single)
-        Dim choosable = locker.State = LockerState.Available
-        Dim label = LockerCell.ShortLabel(locker.Label)
-        If choosable Then
-            FillRounded(r, Palette.OkCell)
-            DrawCellText(r, label, Sz(32, 8.5F), If(isSelected, "Dipilih", StateWord(locker.State)), Palette.CellInk)
-            AddRegion(Rectangle.Round(r), ActSelect & locker.Id)
-        Else
-            FillRounded(r, Palette.OffCell, Palette.OffEdge)
-            Hatch(r)
-            DrawCellText(r, label, Sz(32, 8.5F), StateWord(locker.State), Palette.Foreground)
-        End If
-        If Not isSelected Then Return
-        Dim outer = RectangleF.Inflate(r, offset + ring / 2, offset + ring / 2)
-        Using path = Rounded(outer, Radius + offset)
-            Using p As New Pen(Palette.Foreground, ring)
-                G.DrawPath(p, path)
-            End Using
-        End Using
-        Dim icon = Sz(22, 5)
-        DrawCheck(New RectangleF(r.Right - icon - 1.5F * U, r.Top + 1.5F * U, icon, icon), Palette.CellInk)
-    End Sub
+    ' ---- All used ----------------------------------------------------------------
 
     Private Sub PaintAllUsed(content As RectangleF)
         Dim headFont = FitFont("Semua loker sedang dipakai", Palette.FontBody, HeadlinePx, FontStyle.Bold,
@@ -266,22 +195,15 @@ Public NotInheritable Class ScreenPainter
     End Sub
 
     Private Sub PaintScan(content As RectangleF, state As HmiState)
-        Dim column = content
-        If state.Intent = ScanIntent.Store AndAlso state.LockerLabel IsNot Nothing Then
-            Dim w = content.Width * 0.38F
-            LockerBlock(New RectangleF(content.Left, content.Top, w, content.Height), "Loker pilihan",
-                        LockerCell.ShortLabel(state.LockerLabel), Math.Min(24 * U, 0.15F * Area.Width))
-            column = RectangleF.FromLTRB(content.Left + w + Gap, content.Top, content.Right, content.Bottom)
-        End If
         Dim status As String
         If state.Pending Then
             status = "Memeriksa..."
         ElseIf state.Intent = ScanIntent.Store Then
-            status = "Dekatkan barcode ke pemindai. Loker akan terbuka."
+            status = "Loker dipilihkan otomatis." & vbLf & "Dekatkan barcode ke pemindai. Loker akan terbuka."
         Else
             status = "Dekatkan barcode ke pemindai. Loker kamu akan terbuka."
         End If
-        TextColumn(column, Nothing, "Scan barcode kamu", status, "Batal", ButtonKind.Secondary, ActCancel,
+        TextColumn(content, Nothing, "Scan barcode kamu", status, "Batal", ButtonKind.Secondary, ActCancel,
                    Nothing, Not state.Pending)
     End Sub
 

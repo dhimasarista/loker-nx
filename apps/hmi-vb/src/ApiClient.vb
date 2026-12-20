@@ -3,9 +3,9 @@
 '
 '   GET  /api/hmi/lockers -> {lockers:[{id,label,state}], help?}
 '   GET  /api/hmi/help    -> {title, lines:[{label,value,large}]}
-'   POST /api/hmi/scan    {code, intent, lockerId?}
+'   POST /api/hmi/scan    {code, intent}  (Simpan: the server picks a random free locker)
 '        200 {ok:true, action, lockerId, lockerLabel, firstName, instruction}
-'        4xx/5xx {ok:false, code, message, hint?, chooseAgain?}
+'        4xx/5xx {ok:false, code, message, hint?}
 
 Imports System.Collections.Generic
 Imports System.IO
@@ -52,12 +52,11 @@ Public NotInheritable Class ApiClient
         Return ParseHelp(Deserialize(body))
     End Function
 
-    Public Function Scan(code As String, intent As ScanIntent, lockerId As String) As ScanReply
+    Public Function Scan(code As String, intent As ScanIntent) As ScanReply
         Dim payload As New Dictionary(Of String, Object) From {
             {"code", code},
             {"intent", If(intent = ScanIntent.Store, "store", "retrieve")}
         }
-        If intent = ScanIntent.Store AndAlso lockerId IsNot Nothing Then payload("lockerId") = lockerId
         Dim status As Integer
         Dim body = Send("POST", "/api/hmi/scan", New JavaScriptSerializer().Serialize(payload),
                         ScanTimeoutMs, status)
@@ -207,8 +206,8 @@ Public NotInheritable Class ApiClient
         Dim message = Text(root, "message")
         If String.IsNullOrWhiteSpace(message) Then
             Return ScanReply.Failure("internal", "Scan tidak bisa diproses",
-                                     "Scan sekali lagi. Kalau masih gagal, tekan Bantuan.", False)
+                                     "Scan sekali lagi. Kalau masih gagal, tekan Bantuan.")
         End If
-        Return ScanReply.Failure(Text(root, "code"), message, Text(root, "hint"), Flag(root, "chooseAgain"))
+        Return ScanReply.Failure(Text(root, "code"), message, Text(root, "hint"))
     End Function
 End Class

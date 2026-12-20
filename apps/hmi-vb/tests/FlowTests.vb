@@ -6,7 +6,6 @@ Imports System.Linq
 
 Public Module FlowTests
     Private _now As Long
-    Private _pick As Integer
     Private _failures As Integer
     Private _count As Integer
 
@@ -14,14 +13,9 @@ Public Module FlowTests
         Return _now
     End Function
 
-    Private Function Pick(max As Integer) As Integer
-        Return _pick
-    End Function
-
     Private Function NewFlow(ParamArray cells As LockerCell()) As HmiFlow
         _now = 1000
-        _pick = 0
-        Dim flow As New HmiFlow(AddressOf Clock, AddressOf Pick)
+        Dim flow As New HmiFlow(AddressOf Clock)
         flow.Lockers(cells)
         Return flow
     End Function
@@ -54,7 +48,11 @@ Public Module FlowTests
     End Sub
 
     Private Function Taken() As ScanReply
-        Return ScanReply.Failure("conflict", "Loker itu baru saja dipakai orang lain. Pilih loker lain.", Nothing, False)
+        Return ScanReply.Failure("conflict", "Loker itu baru saja dipakai orang lain. Pilih loker lain.", Nothing)
+    End Function
+
+    Private Function AllUsedLockers() As LockerCell()
+        Return {Cell("A01", LockerState.Used), Cell("A02", LockerState.Disabled), Cell("A03", LockerState.Used)}
     End Function
 
     Private Function Assigned() As ScanReply
@@ -62,76 +60,102 @@ Public Module FlowTests
     End Function
 
     Public Function Main() As Integer
-        Test("home -> choose preselects a free locker with the injected random", Sub()
-            Dim flow = NewFlow(SixLockers())
-            _pick = 1
-            flow.Store()
-            Check(flow.State.Screen = ScreenName.Choose, "screen is Choose")
-            Check(flow.State.SelectedId = "A03", "second free locker picked (A03), got " & flow.State.SelectedId)
-        End Sub)
-
-        Test("random out of range is clamped", Sub()
-            Dim flow = NewFlow(SixLockers())
-            _pick = 99
-            flow.Store()
-            Check(flow.State.SelectedId = "A05", "clamped to the last free locker")
-        End Sub)
-
-        Test("select only accepts available lockers, confirm goes to scan", Sub()
+        Test("simpan goes straight to the store scan prompt", Sub()
             Dim flow = NewFlow(SixLockers())
             flow.Store()
-            flow.SelectLocker("A01")
-            Check(flow.State.SelectedId = "A02", "used locker A01 not selectable")
-            flow.SelectLocker("A04")
-            Check(flow.State.SelectedId = "A02", "disabled locker A04 not selectable")
-            flow.SelectLocker("A05")
-            Check(flow.State.SelectedId = "A05", "available A05 selected")
-            flow.Confirm()
             Check(flow.State.Screen = ScreenName.Scan, "screen is Scan")
             Check(flow.State.Intent = ScanIntent.Store, "intent store")
-            Check(flow.State.LockerId = "A05" AndAlso flow.State.LockerLabel = "Loker A05", "chosen locker carried")
+            Check(flow.State.CanSubmit(), "a scan is accepted")
         End Sub)
 
-        Test("all used: choose has no selection and confirm does nothing", Sub()
-            Dim flow = NewFlow(Cell("A01", LockerState.Used), Cell("A02", LockerState.Disabled))
+        Test("simpan with a single free locker still goes to the scan prompt", Sub()
+            Dim flow = NewFlow(Cell("A01", LockerState.Used), Cell("A02", LockerState.Available))
             flow.Store()
-            Check(flow.State.Screen = ScreenName.Choose AndAlso flow.State.SelectedId Is Nothing, "no selection")
-            flow.Confirm()
-            Check(flow.State.Screen = ScreenName.Choose, "still Choose")
+            Check(flow.State.Screen = ScreenName.Scan AndAlso flow.State.Intent = ScanIntent.Store, "scan store")
+        End Sub)
+
+        Test("simpan with no free locker shows all-used, Kembali goes home", Sub()
+            Dim flow = NewFlow(AllUsedLockers())
+            flow.Store()
+            Check(flow.State.Screen = ScreenName.AllUsed, "all-used screen")
+            Check(Not flow.State.CanSubmit(), "no scan accepted on all-used")
             flow.Cancel()
             Check(flow.State.Screen = ScreenName.Home, "Kembali goes home")
         End Sub)
 
-        Test("poll keeps a still-free choice and re-picks a taken one", Sub()
-            Dim flow = NewFlow(SixLockers())
+        Test("simpan before any poll (no lockers known) shows all-used", Sub()
+            _now = 1000
+            Dim flow As New HmiFlow(AddressOf Clock)
             flow.Store()
-            flow.SelectLocker("A05")
-            flow.Lockers(SixLockers())
-            Check(flow.State.SelectedId = "A05", "kept A05")
-            Dim changed = SixLockers().Select(Function(l) If(l.Id = "A05", l.WithState(LockerState.Used), l)).ToArray()
-            flow.Lockers(changed)
-            Check(flow.State.SelectedId = "A02", "re-picked A02, got " & flow.State.SelectedId)
+            Check(flow.State.Screen = ScreenName.AllUsed, "all-used without locker data")
         End Sub)
 
-        Test("retrieve goes straight to scan without a locker", Sub()
+        Test("all-used follows the latest poll", Sub()
+            Dim flow = NewFlow(SixLockers())
+            flow.Lockers(AllUsedLockers())
+            flow.Store()
+            Check(flow.State.Screen = ScreenName.AllUsed, "all used after the poll")
+            flow.Cancel()
+            flow.Lockers(SixLockers())
+            flow.Store()
+            Check(flow.State.Screen = ScreenName.Scan, "scan once a locker is free again")
+        End Sub)
+
+        Test("a poll on the all-used screen does not change the screen", Sub()
+            Dim flow = NewFlow(AllUsedLockers())
+            flow.Store()
+            flow.Lockers(SixLockers())
+            Check(flow.State.Screen = ScreenName.AllUsed, "still all-used until Kembali")
+        End Sub)
+
+        Test("all-used returns home by itself after 8 s", Sub()
+            Dim flow = NewFlow(AllUsedLockers())
+            flow.Store()
+            _now += 7999 : flow.Tick()
+            Check(flow.State.Screen = ScreenName.AllUsed, "still all-used at 7.999 s")
+            _now += 1 : flow.Tick()
+            Check(flow.State.Screen = ScreenName.Home, "home at 8 s")
+        End Sub)
+
+        Test("simpan and ambil only act on Home", Sub()
+            Dim flow = NewFlow(SixLockers())
+            flow.Retrieve()
+            flow.Store()
+            Check(flow.State.Screen = ScreenName.Scan AndAlso flow.State.Intent = ScanIntent.Retrieve, "store ignored on scan")
+            flow.Cancel()
+            flow.Store()
+            flow.Retrieve()
+            Check(flow.State.Intent = ScanIntent.Store, "retrieve ignored on scan")
+        End Sub)
+
+        Test("cancel on the scan prompt goes home, cancel on Home does nothing", Sub()
+            Dim flow = NewFlow(SixLockers())
+            Dim home = flow.State
+            flow.Cancel()
+            Check(flow.State Is home, "no change on Home")
+            flow.Store()
+            flow.Cancel()
+            Check(flow.State.Screen = ScreenName.Home, "Batal goes home")
+        End Sub)
+
+        Test("retrieve goes straight to scan", Sub()
             Dim flow = NewFlow(SixLockers())
             flow.Retrieve()
             Check(flow.State.Screen = ScreenName.Scan AndAlso flow.State.Intent = ScanIntent.Retrieve, "scan retrieve")
-            Check(flow.State.LockerId Is Nothing, "no locker")
         End Sub)
 
-        Test("idle timers: scan 15 s, choose 30 s, result 8 s, home never", Sub()
+        Test("idle timers: store scan 15 s, retrieve scan 15 s, result 8 s, home never", Sub()
             Dim flow = NewFlow(SixLockers())
-            flow.Retrieve()
+            flow.Store()
             _now += 14999 : flow.Tick()
-            Check(flow.State.Screen = ScreenName.Scan, "scan still at 14.999 s")
+            Check(flow.State.Screen = ScreenName.Scan, "store scan still at 14.999 s")
             _now += 1 : flow.Tick()
             Check(flow.State.Screen = ScreenName.Home, "home at 15 s")
-            flow.Store()
-            _now += 29999 : flow.Tick()
-            Check(flow.State.Screen = ScreenName.Choose, "choose still at 29.999 s")
+            flow.Retrieve()
+            _now += 14999 : flow.Tick()
+            Check(flow.State.Screen = ScreenName.Scan, "retrieve scan still at 14.999 s")
             _now += 1 : flow.Tick()
-            Check(flow.State.Screen = ScreenName.Home, "home at 30 s")
+            Check(flow.State.Screen = ScreenName.Home, "home at 15 s")
             _now += 600000 : flow.Tick()
             Check(flow.State.Screen = ScreenName.Home, "home stays")
             flow.Retrieve()
@@ -146,7 +170,7 @@ Public Module FlowTests
 
         Test("a pending scan never times out and cannot be cancelled", Sub()
             Dim flow = NewFlow(SixLockers())
-            flow.Retrieve()
+            flow.Store()
             Check(flow.Submit(), "submit accepted")
             Check(Not flow.Submit(), "second submit refused while pending")
             _now += 60000 : flow.Tick()
@@ -162,39 +186,43 @@ Public Module FlowTests
             Check(flow.State.Screen = ScreenName.Scan, "ignored")
         End Sub)
 
-        Test("success shows the outcome", Sub()
+        Test("store success shows the locker the server assigned", Sub()
             Dim flow = NewFlow(SixLockers())
-            flow.Store() : flow.SelectLocker("A03") : flow.Confirm()
+            flow.Store()
             flow.Submit()
             flow.Reply(Assigned())
             Check(flow.State.Screen = ScreenName.Result, "result")
+            Check(flow.State.Outcome.LockerLabel = "Loker A03", "server's locker label")
             Check(flow.State.Outcome.FirstName = "Budi", "first name")
+            Check(flow.State.Outcome.Instruction = "Taruh barangmu, lalu tutup pintu.", "server's instruction")
+            flow.Cancel()
+            Check(flow.State.Screen = ScreenName.Home, "Selesai goes home")
         End Sub)
 
-        Test("taken locker on store returns to choose with a notice and greys it", Sub()
+        Test("taken conflict on store is a plain error, then home", Sub()
             Dim flow = NewFlow(SixLockers())
-            flow.Store() : flow.SelectLocker("A02") : flow.Confirm()
+            flow.Store()
             flow.Submit()
             flow.Reply(Taken())
-            Check(flow.State.Screen = ScreenName.Choose, "back to choose")
-            Check(flow.State.Notice.StartsWith(ScanReply.TakenPrefix), "notice shown")
-            Check(flow.State.FindLocker("A02").State = LockerState.Used, "A02 greyed")
-            Check(flow.State.SelectedId = "A03", "new pick is A03, got " & flow.State.SelectedId)
+            Check(flow.State.Screen = ScreenName.Fault, "error screen")
+            Check(flow.State.Message.StartsWith("Loker itu baru saja dipakai"), "server message as-is")
+            _now += 8000 : flow.Tick()
+            Check(flow.State.Screen = ScreenName.Home, "home after 8 s")
         End Sub)
 
-        Test("chooseAgain flag also routes back to choose", Sub()
+        Test("no-answer timeout on store shows its own error", Sub()
             Dim flow = NewFlow(SixLockers())
-            flow.Store() : flow.Confirm()
+            flow.Store()
             flow.Submit()
-            flow.Reply(ScanReply.Failure("conflict", "Pesan lain", Nothing, True))
-            Check(flow.State.Screen = ScreenName.Choose, "back to choose")
+            flow.Reply(ScanReply.NoAnswer())
+            Check(flow.State.Screen = ScreenName.Fault AndAlso flow.State.Message = "Belum ada jawaban dari server", "timeout error")
         End Sub)
 
         Test("other failures show the error screen with message and hint", Sub()
             Dim flow = NewFlow(SixLockers())
             flow.Retrieve()
             flow.Submit()
-            flow.Reply(ScanReply.Failure("not_found", "Barcode tidak dikenal", "Pakai barcode dari akun kamu.", False))
+            flow.Reply(ScanReply.Failure("not_found", "Barcode tidak dikenal", "Pakai barcode dari akun kamu."))
             Check(flow.State.Screen = ScreenName.Fault, "error screen")
             Check(flow.State.Message = "Barcode tidak dikenal", "message as-is")
             Check(flow.State.Hint = "Pakai barcode dari akun kamu.", "hint")
@@ -220,7 +248,7 @@ Public Module FlowTests
             Dim flow = NewFlow(SixLockers())
             flow.Retrieve() : flow.Submit()
             flow.Reply(Taken())
-            Check(flow.State.Screen = ScreenName.Fault, "error, not choose")
+            Check(flow.State.Screen = ScreenName.Fault, "error screen")
         End Sub)
 
         Test("help overlay opens, closes, and closes itself after 60 s", Sub()
@@ -250,6 +278,7 @@ Public Module FlowTests
             Dim before = flow.State
             flow.Store()
             Check(before.Screen = ScreenName.Home, "old snapshot still Home")
+            Check(flow.State.Screen = ScreenName.Scan, "new snapshot is Scan")
             Check(flow.State IsNot before, "new snapshot")
         End Sub)
 
@@ -312,10 +341,10 @@ Public Module FlowTests
             Check(ScanReply.NoAnswer().Message <> ScanReply.Offline().Message, "timeout is not reported as offline")
             Dim ok = ApiClient.ParseScan(200, "{""ok"":true,""action"":""assign"",""lockerId"":""a3"",""lockerLabel"":""Loker A03"",""firstName"":""Budi"",""instruction"":""Taruh barangmu, lalu tutup pintu.""}")
             Check(ok.Ok AndAlso ok.Outcome.LockerLabel = "Loker A03" AndAlso ok.Outcome.FirstName = "Budi", "success")
-            Dim bad = ApiClient.ParseScan(404, "{""ok"":false,""code"":""not_found"",""message"":""Barcode tidak dikenal"",""hint"":null,""chooseAgain"":false}")
+            Dim bad = ApiClient.ParseScan(404, "{""ok"":false,""code"":""not_found"",""message"":""Barcode tidak dikenal"",""hint"":null}")
             Check(Not bad.Ok AndAlso bad.Message = "Barcode tidak dikenal" AndAlso bad.Hint Is Nothing, "failure as-is")
-            Dim taken = ApiClient.ParseScan(409, "{""ok"":false,""code"":""conflict"",""message"":""Loker itu baru saja dipakai orang lain. Pilih loker lain.""}")
-            Check(taken.ChooseAgain, "conflict + taken message implies chooseAgain")
+            Dim taken = ApiClient.ParseScan(409, "{""ok"":false,""code"":""conflict"",""message"":""Semua loker sedang dipakai"",""chooseAgain"":true}")
+            Check(Not taken.Ok AndAlso taken.Code = "conflict" AndAlso taken.Message = "Semua loker sedang dipakai", "conflict is a plain failure, extra fields ignored")
             Dim junk = ApiClient.ParseScan(502, "Bad Gateway")
             Check(Not junk.Ok AndAlso junk.Message.Length > 0, "non-JSON error gets a generic message")
             Check(LockerCell.ShortLabel("Loker A03") = "A03" AndAlso LockerCell.ShortLabel("B1") = "B1", "short label")

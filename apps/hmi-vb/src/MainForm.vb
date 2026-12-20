@@ -36,8 +36,7 @@ Public NotInheritable Class MainForm
     Public Sub New(config As AppConfig)
         _config = config
         _api = New ApiClient(config.Server)
-        Dim rng As New Random()
-        _flow = New HmiFlow(Function() _clock.ElapsedMilliseconds, Function(max) rng.Next(max))
+        _flow = New HmiFlow(Function() _clock.ElapsedMilliseconds)
         AddHandler _flow.StateChanged, AddressOf OnStateChanged
 
         Text = "Loker HMI"
@@ -143,16 +142,10 @@ Public NotInheritable Class MainForm
                 _flow.OpenHelp()
             Case ScreenPainter.ActHelpClose
                 _flow.CloseHelp()
-            Case ScreenPainter.ActConfirm
-                _flow.Confirm()
             Case ScreenPainter.ActCancel
                 _flow.Cancel()
             Case ScreenPainter.ActLogo
                 If _gesture.Tap(_clock.ElapsedMilliseconds) Then RequestExit()
-            Case Else
-                If action.StartsWith(ScreenPainter.ActSelect, StringComparison.Ordinal) Then
-                    _flow.SelectLocker(action.Substring(ScreenPainter.ActSelect.Length))
-                End If
         End Select
     End Sub
 
@@ -197,7 +190,6 @@ Public NotInheritable Class MainForm
     Private Async Sub StartScan(code As String)
         Dim s = _flow.State
         Dim intent = s.Intent
-        Dim lockerId = s.LockerId
         If Not _flow.Submit() Then Return
         _scanToken += 1
         _pollGeneration += 1
@@ -206,7 +198,7 @@ Public NotInheritable Class MainForm
         Try
             ' HttpWebRequest timeouts do not cover every stall (DNS, a slow
             ' drip), so the wait has its own hard deadline.
-            Dim work = Task.Run(Function() _api.Scan(code, intent, lockerId))
+            Dim work = Task.Run(Function() _api.Scan(code, intent))
             Dim first = Await Task.WhenAny(work, Task.Delay(ApiClient.ScanTimeoutMs + ScanGraceMs))
             reply = If(first Is work, work.Result, ScanReply.NoAnswer())
         Catch ex As Exception

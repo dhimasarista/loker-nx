@@ -1,6 +1,6 @@
 # Loker HMI (Windows, VB.NET)
 
-Aplikasi Windows native untuk layar HMI di dekat loker. Fungsinya sama dengan halaman `/hmi` di web Loker: pengguna memilih **Simpan** atau **Ambil**, lalu scan barcode pribadi mereka dengan USB barcode scanner. Aplikasi ini hanya front-end. Semua aturan (siapa boleh membuka loker mana, rate limit, status PLC) tetap di server, lewat public HTTP API `/api/hmi/*`.
+Aplikasi Windows native untuk layar HMI di dekat loker. Fungsinya sama dengan halaman `/hmi` di web Loker: pengguna memilih **Simpan** atau **Ambil**, lalu scan barcode pribadi mereka dengan USB barcode scanner. Saat Simpan, pengguna tidak memilih loker: server memilihkan satu loker kosong secara acak. Aplikasi ini hanya front-end. Semua aturan (siapa boleh membuka loker mana, rate limit, status PLC) tetap di server, lewat public HTTP API `/api/hmi/*`.
 
 Dibuat dengan VB.NET WinForms di atas .NET Framework 4.8, yang sudah terpasang di Windows 10 dan 11. Tidak perlu Visual Studio, NuGet, atau DLL tambahan.
 
@@ -70,11 +70,12 @@ Tidak ada tombol close. Ada dua cara:
 
 Sama dengan web `/hmi`:
 
-- **Home**: tombol besar Simpan dan Ambil, tombol Bantuan di kanan atas, deretan sel loker (maksimal 6) dengan status Tersedia, Terpakai, atau Nonaktif. Status diperbarui setiap 3 detik.
-- **Pilih loker** (Simpan): satu loker kosong sudah dipilihkan secara acak, pengguna boleh mengetuk loker kosong lain, lalu **Lanjut dengan A03**. Kalau semua terpakai: "Semua loker sedang dipakai" dan Kembali. Kembali ke Home setelah 30 detik tanpa aksi.
+- **Home**: tombol besar Simpan dan Ambil, tombol Bantuan di kanan atas, deretan sel loker (maksimal 6) dengan status Tersedia, Terpakai, atau Nonaktif. Sel loker hanya informasi, tidak bisa diketuk. Status diperbarui setiap 3 detik.
+- **Simpan**: langsung ke "Scan barcode kamu" dengan keterangan "Loker dipilihkan otomatis." Request scan hanya berisi `code` dan `intent: "store"`, tanpa `lockerId`; server memilih loker kosong secara acak. Kalau status terakhir tidak punya loker Tersedia, layar scan tidak muncul: tampil "Semua loker sedang dipakai" dengan tombol Kembali (kembali ke Home sendiri setelah 8 detik).
+- **Ambil**: langsung ke "Scan barcode kamu".
 - **Scan barcode kamu**: menunggu scanner. Kembali ke Home setelah 15 detik tanpa scan. Saat request berjalan tampil "Memeriksa..." dan input diabaikan.
-- **Hasil**: label loker besar, "Halo {nama depan}." dan instruksi dari server. Kembali ke Home setelah 8 detik.
-- **Error**: pesan dari server apa adanya, langkah berikutnya, Kembali dan Bantuan. Kembali ke Home setelah 8 detik. Kalau server menjawab loker yang dipilih baru saja dipakai orang lain, aplikasi kembali ke Pilih loker dengan pesan itu.
+- **Hasil**: label loker dari jawaban server (misalnya A03) besar, "Halo {nama depan}." dan instruksi dari server. Kembali ke Home setelah 8 detik.
+- **Error**: pesan dari server apa adanya (termasuk kalau loker habis tepat saat scan), langkah berikutnya, Kembali dan Bantuan. Kembali ke Home setelah 8 detik.
 - **Bantuan**: kontak dari admin (telepon dan WhatsApp tampil besar), tombol Tutup, tertutup sendiri setelah 60 detik.
 
 Barcode tidak pernah ditampilkan di layar.
@@ -116,15 +117,15 @@ node apps\hmi-vb\tests\mock-server.mjs --port 3015
 apps\hmi-vb\bin\LokerHmi.exe --server http://127.0.0.1:3015 --windowed 800x480
 ```
 
-Barcode uji: `LKGOODSTORE1` (Simpan berhasil), `LKGOODTAKE01` (Ambil berhasil), `LKUNKNOWN001` (tidak dikenal), `LKTAKEN00001` (loker baru saja dipakai), `LKSLOW000001` (jawaban 3 detik). Ganti mode lewat `http://127.0.0.1:3015/__mode?set=full` (semua terpakai), `empty`, `down` (server seolah mati), atau `normal`.
+Barcode uji: `LKGOODSTORE1` (Simpan berhasil, server memberi A03), `LKGOODTAKE01` (Ambil berhasil), `LKUNKNOWN001` (tidak dikenal), `LKSLOW000001` (jawaban 3 detik). Ganti mode lewat `http://127.0.0.1:3015/__mode?set=full` (semua terpakai; scan Simpan dijawab 409 "Semua loker sedang dipakai"), `empty`, `down` (server seolah mati), atau `normal`.
 
 ## API yang dipakai
 
-| Request                                          | Jawaban                                                                                                                                         |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/hmi/lockers`                           | `{"lockers":[{"id","label","state":"available"\|"used"\|"disabled"}]}`, opsional `help` di dalamnya                                             |
-| `GET /api/hmi/help`                              | `{"title","lines":[{"label","value","large"}]}`                                                                                                 |
-| `POST /api/hmi/scan` `{code, intent, lockerId?}` | 200 `{"ok":true,"action","lockerId","lockerLabel","firstName","instruction"}` atau 4xx/5xx `{"ok":false,"code","message","hint","chooseAgain"}` |
+| Request                                | Jawaban                                                                                                                          |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/hmi/lockers`                 | `{"lockers":[{"id","label","state":"available"\|"used"\|"disabled"}]}`, opsional `help` di dalamnya                              |
+| `GET /api/hmi/help`                    | `{"title","lines":[{"label","value","large"}]}`                                                                                  |
+| `POST /api/hmi/scan` `{code, intent}`  | 200 `{"ok":true,"action","lockerId","lockerLabel","firstName","instruction"}` atau 4xx/5xx `{"ok":false,"code","message","hint"}` |
 
 Timeout: 5 detik untuk status dan Bantuan, 10 detik untuk scan (sama dengan web). Bantuan diperbarui setiap 30 detik.
 

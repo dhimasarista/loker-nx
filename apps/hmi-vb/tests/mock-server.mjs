@@ -1,11 +1,12 @@
 // Mock of the public HMI API for testing LokerHmi.exe without the web app.
 // Run: node tests/mock-server.mjs [--port 3015] [--mode normal|full|empty|down]
+// The HMI never sends a locker: on store the server picks one (here always A03).
 // Scenarios by barcode:
-//   LKGOODSTORE1  store -> assign the chosen locker (A03 when none is sent)
+//   LKGOODSTORE1  store -> assigns A03
 //   LKGOODTAKE01  retrieve -> opens A03
 //   LKUNKNOWN001  404 "Barcode tidak dikenal"
-//   LKTAKEN00001  409 conflict "Loker itu baru saja dipakai orang lain. Pilih loker lain."
 //   LKSLOW000001  answers after 3 s (shows "Memeriksa...")
+// In mode full a store scan answers 409 "Semua loker sedang dipakai".
 // Mode can be switched at runtime: GET /__mode?set=full (or normal, empty, down).
 import { createServer } from "node:http";
 
@@ -54,16 +55,40 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-function fail(res, status, code, message, hint = null, chooseAgain = false) {
-  send(res, status, { ok: false, code, message, hint, chooseAgain });
+function fail(res, status, code, message, hint = null) {
+  send(res, status, { ok: false, code, message, hint });
 }
 
-function labelOf(id) {
-  return NORMAL.find((l) => l.id === id)?.label ?? "Loker A03";
+const ASSIGNED = {
+  ok: true,
+  action: "assign",
+  lockerId: "a03",
+  lockerLabel: "Loker A03",
+  firstName: "Budi",
+  instruction: "Taruh barangmu, lalu tutup pintu.",
+};
+
+const RETRIEVED = {
+  ok: true,
+  action: "retrieve",
+  lockerId: "a03",
+  lockerLabel: "Loker A03",
+  firstName: "Sari",
+  instruction: "Ambil barangmu, lalu tutup pintu.",
+};
+
+function allFull(res) {
+  return fail(
+    res,
+    409,
+    "conflict",
+    "Semua loker sedang dipakai",
+    "Coba lagi nanti. Kalau perlu, tekan Bantuan.",
+  );
 }
 
 function scan(res, body) {
-  const { code, intent, lockerId } = body ?? {};
+  const { code, intent } = body ?? {};
   if (typeof code !== "string" || code.trim() === "") {
     return fail(res, 400, "validation_failed", "Barcode tidak terbaca");
   }
@@ -80,45 +105,15 @@ function scan(res, body) {
           "Kamu belum menyimpan barang. Pilih Simpan.",
         );
       }
-      const id = lockerId ?? "a03";
-      return send(res, 200, {
-        ok: true,
-        action: "assign",
-        lockerId: id,
-        lockerLabel: labelOf(id),
-        firstName: "Budi",
-        instruction: "Taruh barangmu, lalu tutup pintu.",
-      });
+      if (mode === "full") return allFull(res);
+      return send(res, 200, ASSIGNED);
     }
     case "LKGOODTAKE01":
-      return send(res, 200, {
-        ok: true,
-        action: "retrieve",
-        lockerId: "a03",
-        lockerLabel: "Loker A03",
-        firstName: "Sari",
-        instruction: "Ambil barangmu, lalu tutup pintu.",
-      });
-    case "LKTAKEN00001":
-      return fail(
-        res,
-        409,
-        "conflict",
-        "Loker itu baru saja dipakai orang lain. Pilih loker lain.",
-        null,
-        intent === "store",
-      );
+      return send(res, 200, RETRIEVED);
     case "LKSLOW000001":
       return setTimeout(
         () =>
-          send(res, 200, {
-            ok: true,
-            action: intent === "store" ? "assign" : "retrieve",
-            lockerId: lockerId ?? "a03",
-            lockerLabel: labelOf(lockerId ?? "a03"),
-            firstName: "Budi",
-            instruction: "Taruh barangmu, lalu tutup pintu.",
-          }),
+          send(res, 200, intent === "store" ? ASSIGNED : RETRIEVED),
         3000,
       );
     default:

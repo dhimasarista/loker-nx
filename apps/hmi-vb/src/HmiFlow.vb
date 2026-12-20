@@ -1,7 +1,8 @@
 ' Screen flow of the HMI, free of any UI. It mirrors apps/web/app/hmi/
 ' _components/hmi-flow.ts: every input (button, scan, poll result, clock tick)
 ' is an event, and each event turns the current HmiState into a new one.
-' Time and randomness are injected so the tests can drive both.
+' Time is injected so the tests can drive it. Simpan never picks a locker:
+' the server assigns a random available one and the result shows its label.
 
 Imports System.Collections.Generic
 Imports System.Collections.ObjectModel
@@ -9,7 +10,8 @@ Imports System.Linq
 
 Public Enum ScreenName
     Home
-    Choose
+    ''' <summary>Simpan tapped while no locker is available.</summary>
+    AllUsed
     Scan
     Result
     Fault
@@ -24,7 +26,6 @@ Public Module FlowTimings
     Public Const PollMs As Integer = 3000
     Public Const HelpPollMs As Integer = 30000
     Public Const ScanIdleMs As Integer = 15000
-    Public Const ChooseIdleMs As Integer = 30000
     Public Const ResultMs As Integer = 8000
     Public Const HelpMs As Integer = 60000
 End Module
@@ -33,11 +34,7 @@ End Module
 Public NotInheritable Class HmiState
     Private _screen As ScreenName = ScreenName.Home
     Private _since As Long
-    Private _selectedId As String
-    Private _notice As String
     Private _intent As ScanIntent
-    Private _lockerId As String
-    Private _lockerLabel As String
     Private _pending As Boolean
     Private _outcome As ScanOutcome
     Private _message As String
@@ -63,30 +60,9 @@ Public NotInheritable Class HmiState
             Return _since
         End Get
     End Property
-    ''' <summary>Choose screen: the highlighted locker; Nothing means none is free.</summary>
-    Public ReadOnly Property SelectedId As String
-        Get
-            Return _selectedId
-        End Get
-    End Property
-    Public ReadOnly Property Notice As String
-        Get
-            Return _notice
-        End Get
-    End Property
     Public ReadOnly Property Intent As ScanIntent
         Get
             Return _intent
-        End Get
-    End Property
-    Public ReadOnly Property LockerId As String
-        Get
-            Return _lockerId
-        End Get
-    End Property
-    Public ReadOnly Property LockerLabel As String
-        Get
-            Return _lockerLabel
         End Get
     End Property
     ''' <summary>Scan screen: a request is running, input is ignored.</summary>
@@ -143,12 +119,10 @@ Public NotInheritable Class HmiState
     ''' <summary>How long the current screen may stay; Nothing = forever.</summary>
     Public Function TimeoutMs() As Integer?
         Select Case _screen
-            Case ScreenName.Choose
-                Return ChooseIdleMs
             Case ScreenName.Scan
                 If _pending Then Return Nothing
                 Return ScanIdleMs
-            Case ScreenName.Result, ScreenName.Fault
+            Case ScreenName.AllUsed, ScreenName.Result, ScreenName.Fault
                 Return ResultMs
             Case Else
                 Return Nothing
@@ -170,10 +144,6 @@ Public NotInheritable Class HmiState
         Dim s = Copy()
         s._screen = screen
         s._since = now
-        s._selectedId = Nothing
-        s._notice = Nothing
-        s._lockerId = Nothing
-        s._lockerLabel = Nothing
         s._pending = False
         s._outcome = Nothing
         s._message = Nothing
@@ -186,25 +156,12 @@ Public NotInheritable Class HmiState
         Return New ReadOnlyCollection(Of LockerCell)(lockers.ToList())
     End Function
 
-    ''' <summary>Keeps a still-available choice, otherwise picks a new one at random.</summary>
-    Public Shared Function Preselect(lockers As IEnumerable(Of LockerCell), current As String,
-                                     random As Func(Of Integer, Integer)) As String
-        Dim free = lockers.Where(Function(l) l.State = LockerState.Available).ToList()
-        If current IsNot Nothing AndAlso free.Any(Function(l) l.Id = current) Then Return current
-        If free.Count = 0 Then Return Nothing
-        Dim index = Math.Min(free.Count - 1, Math.Max(0, random(free.Count)))
-        Return free(index).Id
-    End Function
-
     ' ---- transitions ----------------------------------------------------------
 
-    Friend Function OnLockers(lockers As IEnumerable(Of LockerCell), random As Func(Of Integer, Integer)) As HmiState
+    Friend Function OnLockers(lockers As IEnumerable(Of LockerCell)) As HmiState
         Dim s = Copy()
         s._lockers = Freeze(lockers)
         s._online = True
-        If s._screen = ScreenName.Choose Then
-            s._selectedId = Preselect(s._lockers, _selectedId, random)
-        End If
         Return s
     End Function
 
@@ -215,10 +172,12 @@ Public NotInheritable Class HmiState
         Return s
     End Function
 
-    Friend Function OnStore(random As Func(Of Integer, Integer), now As Long) As HmiState
+    ''' <summary>Simpan: straight to the scan prompt, unless the last poll saw no free locker.</summary>
+    Friend Function OnStore(now As Long) As HmiState
         If _screen <> ScreenName.Home Then Return Me
-        Dim s = Go(ScreenName.Choose, now)
-        s._selectedId = Preselect(_lockers, Nothing, random)
+        If Available().Count = 0 Then Return Go(ScreenName.AllUsed, now)
+        Dim s = Go(ScreenName.Scan, now)
+        s._intent = ScanIntent.Store
         Return s
     End Function
 
@@ -226,26 +185,6 @@ Public NotInheritable Class HmiState
         If _screen <> ScreenName.Home Then Return Me
         Dim s = Go(ScreenName.Scan, now)
         s._intent = ScanIntent.Retrieve
-        Return s
-    End Function
-
-    Friend Function OnSelect(id As String) As HmiState
-        If _screen <> ScreenName.Choose Then Return Me
-        Dim locker = FindLocker(id)
-        If locker Is Nothing OrElse locker.State <> LockerState.Available Then Return Me
-        Dim s = Copy()
-        s._selectedId = id
-        Return s
-    End Function
-
-    Friend Function OnConfirm(now As Long) As HmiState
-        If _screen <> ScreenName.Choose Then Return Me
-        Dim locker = FindLocker(_selectedId)
-        If locker Is Nothing OrElse locker.State <> LockerState.Available Then Return Me
-        Dim s = Go(ScreenName.Scan, now)
-        s._intent = ScanIntent.Store
-        s._lockerId = locker.Id
-        s._lockerLabel = locker.Label
         Return s
     End Function
 
@@ -262,23 +201,12 @@ Public NotInheritable Class HmiState
         Return s
     End Function
 
-    Friend Function OnReply(reply As ScanReply, random As Func(Of Integer, Integer), now As Long) As HmiState
+    Friend Function OnReply(reply As ScanReply, now As Long) As HmiState
         If _screen <> ScreenName.Scan OrElse Not _pending Then Return Me
         If reply.Ok Then
             Dim done = Go(ScreenName.Result, now)
             done._outcome = reply.Outcome
             Return done
-        End If
-        If reply.ChooseAgain AndAlso _intent = ScanIntent.Store Then
-            ' The locker just refused as taken stays grey until a poll says otherwise.
-            Dim taken = _lockerId
-            Dim marked = _lockers.Select(Function(l) If(l.Id = taken AndAlso l.State = LockerState.Available,
-                                                        l.WithState(LockerState.Used), l)).ToList()
-            Dim again = Go(ScreenName.Choose, now)
-            again._lockers = Freeze(marked)
-            again._selectedId = Preselect(marked, Nothing, random)
-            again._notice = reply.Message
-            Return again
         End If
         Return OnFault(reply.Message, reply.Hint, now)
     End Function
@@ -313,14 +241,12 @@ End Class
 ''' <summary>Holds the current state and raises StateChanged when it changes.</summary>
 Public NotInheritable Class HmiFlow
     Private ReadOnly _clock As Func(Of Long)
-    Private ReadOnly _random As Func(Of Integer, Integer)
     Private _state As HmiState
 
     Public Event StateChanged As EventHandler
 
-    Public Sub New(clock As Func(Of Long), random As Func(Of Integer, Integer))
+    Public Sub New(clock As Func(Of Long))
         _clock = clock
-        _random = random
         _state = New HmiState(Nothing, clock())
     End Sub
 
@@ -337,7 +263,7 @@ Public NotInheritable Class HmiFlow
     End Sub
 
     Public Sub Lockers(list As IEnumerable(Of LockerCell))
-        Apply(_state.OnLockers(list, _random))
+        Apply(_state.OnLockers(list))
     End Sub
 
     Public Sub Offline()
@@ -345,19 +271,11 @@ Public NotInheritable Class HmiFlow
     End Sub
 
     Public Sub Store()
-        Apply(_state.OnStore(_random, _clock()))
+        Apply(_state.OnStore(_clock()))
     End Sub
 
     Public Sub Retrieve()
         Apply(_state.OnRetrieve(_clock()))
-    End Sub
-
-    Public Sub SelectLocker(id As String)
-        Apply(_state.OnSelect(id))
-    End Sub
-
-    Public Sub Confirm()
-        Apply(_state.OnConfirm(_clock()))
     End Sub
 
     Public Sub Cancel()
@@ -372,7 +290,7 @@ Public NotInheritable Class HmiFlow
     End Function
 
     Public Sub Reply(answer As ScanReply)
-        Apply(_state.OnReply(answer, _random, _clock()))
+        Apply(_state.OnReply(answer, _clock()))
     End Sub
 
     ''' <summary>Shows an error screen from anywhere (used by the crash handler).</summary>

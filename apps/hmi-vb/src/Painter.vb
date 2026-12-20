@@ -299,17 +299,6 @@ Public Class Painter
         DrawCellText(r, LockerCell.ShortLabel(locker.Label), labelPx, StateWord(locker.State), ink)
     End Sub
 
-    Protected Sub DrawCheck(r As RectangleF, ink As Color)
-        Using p As New Pen(ink, Math.Max(3.0F, r.Width / 7))
-            p.StartCap = LineCap.Round
-            p.EndCap = LineCap.Round
-            p.LineJoin = LineJoin.Round
-            G.DrawLines(p, {New PointF(r.Left + r.Width * 0.18F, r.Top + r.Height * 0.52F),
-                            New PointF(r.Left + r.Width * 0.42F, r.Top + r.Height * 0.76F),
-                            New PointF(r.Left + r.Width * 0.84F, r.Top + r.Height * 0.26F)})
-        End Using
-    End Sub
-
     Protected Sub DrawWarning(r As RectangleF)
         Dim pts = {New PointF(r.Left + r.Width / 2, r.Top + r.Height * 0.06F),
                    New PointF(r.Right - r.Width * 0.04F, r.Bottom - r.Height * 0.08F),

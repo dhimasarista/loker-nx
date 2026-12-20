@@ -103,41 +103,29 @@ End Class
 
 ''' <summary>The answer to one scan: either an outcome or a failure message.</summary>
 Public NotInheritable Class ScanReply
-    Public Const TakenPrefix As String = "Loker itu baru saja dipakai"
-
     Public ReadOnly Ok As Boolean
     Public ReadOnly Outcome As ScanOutcome
     Public ReadOnly Code As String
     Public ReadOnly Message As String
     Public ReadOnly Hint As String
-    ''' <summary>The chosen locker went to someone else: show the choice again.</summary>
-    Public ReadOnly ChooseAgain As Boolean
 
     Private Sub New(ok As Boolean, outcome As ScanOutcome, code As String,
-                    message As String, hint As String, chooseAgain As Boolean)
+                    message As String, hint As String)
         Me.Ok = ok
         Me.Outcome = outcome
         Me.Code = If(code, "")
         Me.Message = If(message, "")
         Me.Hint = hint
-        Me.ChooseAgain = chooseAgain
     End Sub
 
     Public Shared Function Success(outcome As ScanOutcome) As ScanReply
-        Return New ScanReply(True, outcome, "", "", Nothing, False)
+        Return New ScanReply(True, outcome, "", "", Nothing)
     End Function
 
-    ''' <summary>
-    ''' A refused scan. chooseAgain is also inferred from a conflict whose
-    ''' message says the locker was just taken, for servers without the flag.
-    ''' </summary>
-    Public Shared Function Failure(code As String, message As String, hint As String,
-                                   chooseAgain As Boolean) As ScanReply
-        Dim taken = chooseAgain OrElse
-            (code = "conflict" AndAlso message IsNot Nothing AndAlso
-             message.StartsWith(TakenPrefix, StringComparison.Ordinal))
+    ''' <summary>A refused scan: the server's message and hint, shown as-is.</summary>
+    Public Shared Function Failure(code As String, message As String, hint As String) As ScanReply
         Dim cleanHint = If(String.IsNullOrWhiteSpace(hint), Nothing, hint)
-        Return New ScanReply(False, Nothing, code, message, cleanHint, taken)
+        Return New ScanReply(False, Nothing, code, message, cleanHint)
     End Function
 
     ''' <summary>
@@ -146,12 +134,12 @@ Public NotInheritable Class ScanReply
     ''' </summary>
     Public Shared Function NoAnswer() As ScanReply
         Return Failure("timeout", "Belum ada jawaban dari server",
-                       "Cek loker dulu sebelum scan lagi. Kalau masih gagal, tekan Bantuan.", False)
+                       "Cek loker dulu sebelum scan lagi. Kalau masih gagal, tekan Bantuan.")
     End Function
 
     ''' <summary>The server could not be reached at all.</summary>
     Public Shared Function Offline() As ScanReply
         Return Failure("offline", "Perangkat loker sedang offline, coba lagi sebentar lagi",
-                       "Kalau masih gagal, tekan Bantuan.", False)
+                       "Kalau masih gagal, tekan Bantuan.")
     End Function
 End Class
