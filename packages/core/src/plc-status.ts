@@ -64,20 +64,25 @@ export function releasePlcRuntime(db: Database, owner: string): void {
  * whenever the link changes, never on every beat.
  */
 export type PlcLinkInfo = {
-  readonly driver: "simulated" | "modbus" | "modbus-server";
-  /**
-   * "tcp 192.168.10.5:502", "rtu COM3 9600", "simulator", or for the Modbus
-   * server mode the listen address, "listen 0.0.0.0:502".
-   */
+  readonly driver: "simulated" | "s7";
+  /** "s7 192.168.0.10:102 rack 0 slot 1", or "simulator". */
   readonly endpoint: string;
-  readonly unitId: number | null;
+  /** DRIVER=s7: the data block and byte offsets of Cmd and Fb. */
+  readonly s7?: {
+    readonly db: number;
+    readonly cmdOffset: number;
+    readonly fbOffset: number;
+  } | null;
   readonly pollMs: number;
   readonly startedAt: string;
   readonly lockersLoaded: number;
   readonly lastError: string | null;
   readonly lastErrorAt: string | null;
-  /** Modbus server mode: address of the PLC client when the info was written. */
-  readonly lastClient?: string | null;
+  /**
+   * DRIVER=s7: the last complete S7 exchange when the info was written.
+   * The loop refreshes it every few seconds, not on every poll.
+   */
+  readonly lastExchangeAt?: string | null;
 };
 
 /** Never touches the heartbeat, so it cannot claim or keep the loop slot. */

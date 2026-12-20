@@ -9,14 +9,14 @@ import { iso } from "./result.js";
  */
 export const PLC_SETTING_KEYS = [
   "DRIVER",
-  "MODBUS_TRANSPORT",
-  "MODBUS_HOST",
-  "MODBUS_PORT",
-  "MODBUS_SERIAL_PATH",
-  "MODBUS_BAUD",
-  "MODBUS_UNIT_ID",
-  "MODBUS_SERVER_HOST",
-  "MODBUS_SERVER_PORT",
+  "S7_HOST",
+  "S7_PORT",
+  "S7_RACK",
+  "S7_SLOT",
+  "S7_DB",
+  "S7_CMD_OFFSET",
+  "S7_FB_OFFSET",
+  "S7_TIMEOUT_MS",
   "POLL_MS",
 ] as const;
 

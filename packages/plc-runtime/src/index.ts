@@ -3,10 +3,11 @@ export {
   loadPlcConfig,
   type DriverKind,
   type PlcConfig,
+  type S7Config,
 } from "./config.js";
 export { createLogger, describeError, type Logger } from "./logger.js";
 export {
-  listenAddressOf,
+  plcAddressOf,
   startPlcRuntime,
   type PlcRuntime,
   type PlcRuntimeOptions,

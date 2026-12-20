@@ -1,46 +1,47 @@
-import type { LockerDriver, ModbusClient, ModbusLocker } from "@loker/drivers";
+import type { LockerDriver, MappedLocker } from "@loker/drivers";
 
 /**
- * Address-level access to the PLC for the admin Sistem page: pulse any coil,
- * read any input range, whether or not a locker is mapped there.
+ * Slot-level access to the PLC for the admin Sistem page's I/O tools:
+ * request an open of a register slot, read DOOR_OPEN of a range of slots,
+ * whether or not the slot's locker is busy.
  */
-export type RawIo = ModbusClient;
+export interface RawIo {
+  /** Raises OPEN_REQ of a slot (s7) or opens the slot's locker (simulator). */
+  requestOpen(slot: number): Promise<void>;
+  /** DOOR_OPEN of slots `slot`..`slot + count - 1`. */
+  readDoorBits(slot: number, count: number): Promise<boolean[]>;
+}
 
 /**
  * Raw view over the simulator so commissioning can be rehearsed in the demo:
- * a mapped coil unlocks its locker, a mapped input shows its door, every
- * other address writes nowhere and reads false.
+ * a mapped slot (the coil column) unlocks its locker and shows its door,
+ * every other slot opens nothing and reads false.
  */
 export class SimulatedRawIo implements RawIo {
   constructor(
     private readonly driver: LockerDriver | null,
-    private readonly lockers: readonly ModbusLocker[],
+    private readonly lockers: readonly MappedLocker[],
   ) {}
 
-  async writeCoil(address: number, value: boolean): Promise<void> {
-    if (!value || !this.driver) return;
-    const locker = this.lockers.find((l) => l.address.coil === address);
+  async requestOpen(slot: number): Promise<void> {
+    if (!this.driver) return;
+    const locker = this.lockers.find((l) => l.address.coil === slot);
     if (!locker) return;
     const result = await this.driver.unlock(locker.id);
     if (!result.ok) throw new Error(`${result.code}: ${result.message}`);
   }
 
-  async readDiscreteInputs(
-    address: number,
-    length: number,
-  ): Promise<boolean[]> {
+  async readDoorBits(slot: number, count: number): Promise<boolean[]> {
     const open = new Set<number>();
     if (this.driver) {
       const state = await this.driver.readState();
       if (!state.ok) throw new Error(`${state.code}: ${state.message}`);
-      const inputOf = new Map(
-        this.lockers.map((l) => [l.id, l.address.doorInput]),
-      );
+      const slotOf = new Map(this.lockers.map((l) => [l.id, l.address.coil]));
       for (const s of state.states) {
-        const input = inputOf.get(s.lockerId);
-        if (s.door === "open" && input !== undefined) open.add(input);
+        const at = slotOf.get(s.lockerId);
+        if (s.door === "open" && at !== undefined) open.add(at);
       }
     }
-    return Array.from({ length }, (_, i) => open.has(address + i));
+    return Array.from({ length: count }, (_, i) => open.has(slot + i));
   }
 }

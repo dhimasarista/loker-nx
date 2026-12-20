@@ -1,15 +1,7 @@
 import { createLocker, openDatabase } from "@loker/core";
-import {
-  ModbusDriver,
-  ModbusServerDriver,
-  type LockerDriver,
-} from "@loker/drivers";
+import { S7Driver, type LockerDriver, type S7Link } from "@loker/drivers";
 import { describe, expect, it } from "vitest";
-import {
-  LOCKER_MAP_RELOAD_MS,
-  createDriverManager,
-  type ClosableModbusClient,
-} from "./drivers.js";
+import { LOCKER_MAP_RELOAD_MS, createDriverManager } from "./drivers.js";
 import type { Scheduler } from "./scheduler.js";
 import { AutoCloseSimulator } from "./sim-driver.js";
 import { captureLog, fakeClock, fixture } from "./test-support.js";
@@ -154,70 +146,29 @@ describe("createDriverManager (simulated)", () => {
   });
 });
 
-describe("createDriverManager (modbus)", () => {
-  function client(): ClosableModbusClient & { closed: number } {
-    return {
-      closed: 0,
-      async writeCoil() {},
-      async readDiscreteInputs(_address, length) {
-        return Array.from({ length }, () => false);
-      },
-      close() {
-        this.closed++;
-      },
-    };
-  }
-
-  it("builds a ModbusDriver over the shared client and closes it", async () => {
-    const clock = fakeClock();
-    const { db } = fixture(clock.now(), 2);
-    const modbusClient = client();
-    const manager = createDriverManager({
-      db,
-      config: { driver: "modbus", simAutoCloseMs: 0 },
-      now: clock.now,
-      log: captureLog(),
-      modbusClient,
-    });
-    expect(await manager.getDriver()).toBeInstanceOf(ModbusDriver);
-    manager.close();
-    expect(modbusClient.closed).toBe(1);
+/** An S7 driver over a data block that always answers. */
+function s7Driver(): { driver: S7Driver; block: Map<number, number> } {
+  const block = new Map<number, number>();
+  const link: S7Link = {
+    connect: async () => undefined,
+    readWords: async (_db, offsets) => offsets.map((o) => block.get(o) ?? 0),
+    writeWord: async (_db, offset, value) => {
+      block.set(offset, value);
+    },
+    close: async () => undefined,
+  };
+  const driver = new S7Driver({
+    link,
+    db: 10,
+    cmdOffset: 0,
+    fbOffset: 2,
+    pollMs: 200,
   });
-
-  it("requires a client", () => {
-    const clock = fakeClock();
-    expect(() =>
-      createDriverManager({
-        db: openDatabase(":memory:"),
-        config: { driver: "modbus", simAutoCloseMs: 0 },
-        now: clock.now,
-        log: captureLog(),
-      }),
-    ).toThrow(/Modbus client/);
-  });
-
-  it("keeps the previous driver when a rebuild fails", async () => {
-    const clock = fakeClock();
-    const { db } = fixture(clock.now(), 1);
-    const log = captureLog();
-    const manager = createDriverManager({
-      db,
-      config: { driver: "modbus", simAutoCloseMs: 0 },
-      now: clock.now,
-      log,
-      modbusClient: client(),
-    });
-    const first = await manager.getDriver();
-    // Inputs 0 and 5000 span more than one FC02 read: ModbusDriver refuses.
-    addLocker(db, "Z99", 4, clock.now(), 5000);
-    clock.advance(LOCKER_MAP_RELOAD_MS);
-    expect(await manager.getDriver()).toBe(first);
-    expect(log.lines.map((l) => l.level)).toContain("error");
-  });
-});
+  return { driver, block };
+}
 
 describe("DriverManager raw io", () => {
-  it("serves the simulator by address and counts the loaded lockers", async () => {
+  it("serves the simulator by slot and counts the loaded lockers", async () => {
     const clock = fakeClock();
     const { db } = fixture(clock.now(), 2);
     const manager = createDriverManager({
@@ -229,99 +180,112 @@ describe("DriverManager raw io", () => {
     expect(manager.lockersLoaded()).toBe(0);
     const io = await manager.getRawIo();
     expect(manager.lockersLoaded()).toBe(2);
-    await io.writeCoil(1, true);
-    expect(await io.readDiscreteInputs(0, 2)).toEqual([false, true]);
+    await io.requestOpen(1);
+    expect(await io.readDoorBits(0, 2)).toEqual([false, true]);
     manager.close();
   });
 
-  it("hands out the shared Modbus client even with no lockers", async () => {
+  it("hands out the shared S7 driver even with no lockers", async () => {
     const clock = fakeClock();
-    const db = openDatabase(":memory:");
-    const client: ClosableModbusClient = {
-      writeCoil: async () => undefined,
-      readDiscreteInputs: async () => [],
-      close: () => undefined,
-    };
+    const { driver } = s7Driver();
     const manager = createDriverManager({
-      db,
-      config: { driver: "modbus", simAutoCloseMs: 0 },
+      db: openDatabase(":memory:"),
+      config: { driver: "s7", simAutoCloseMs: 0 },
       now: clock.now,
       log: captureLog(),
-      modbusClient: client,
+      s7: driver,
     });
-    expect(await manager.getRawIo()).toBe(client);
+    expect(await manager.getRawIo()).toBe(driver);
     expect(await manager.getDriver()).toBeNull();
   });
 });
 
-describe("DriverManager in Modbus server mode", () => {
-  it("feeds the locker map into the one shared server driver", async () => {
+describe("DriverManager with the S7 driver", () => {
+  it("feeds the locker map into the one shared S7 driver", async () => {
     const clock = fakeClock();
     const { db } = fixture(clock.now(), 2);
-    const server = new ModbusServerDriver();
+    const { driver } = s7Driver();
     const manager = createDriverManager({
       db,
-      config: { driver: "modbus-server", simAutoCloseMs: 0 },
+      config: { driver: "s7", simAutoCloseMs: 0 },
       now: clock.now,
       log: captureLog(),
-      modbusServer: server,
+      s7: driver,
     });
-    expect(await manager.getDriver()).toBe(server);
+    expect(await manager.getDriver()).toBe(driver);
     expect(manager.lockersLoaded()).toBe(2);
-    server.vector.getCoil(0, 1);
-    const state = await server.readState();
+    await driver.exchange();
+    const state = await driver.readState();
     expect(state.ok && state.states.map((s) => s.lockerId)).toEqual([
       "A01",
       "A02",
     ]);
     addLocker(db, "Z99", 5, clock.now());
     clock.advance(LOCKER_MAP_RELOAD_MS);
-    expect(await manager.getDriver()).toBe(server);
+    expect(await manager.getDriver()).toBe(driver);
     expect(manager.lockersLoaded()).toBe(3);
-    expect(await manager.getRawIo()).toBe(server);
   });
 
-  it("needs the server driver and closes it", async () => {
+  it("needs the S7 driver", () => {
+    const clock = fakeClock();
+    expect(() =>
+      createDriverManager({
+        db: openDatabase(":memory:"),
+        config: { driver: "s7", simAutoCloseMs: 0 },
+        now: clock.now,
+        log: captureLog(),
+      }),
+    ).toThrow(/needs an S7 driver/);
+  });
+
+  it("keeps the previous map when a stored locker sits past slot 5", async () => {
     const clock = fakeClock();
     const { db } = fixture(clock.now(), 1);
-    const base = {
+    const log = captureLog();
+    const { driver } = s7Driver();
+    const manager = createDriverManager({
       db,
-      config: { driver: "modbus-server" as const, simAutoCloseMs: 0 },
+      config: { driver: "s7", simAutoCloseMs: 0 },
       now: clock.now,
-      log: captureLog(),
-    };
-    expect(() => createDriverManager(base)).toThrow(/modbus-server/);
-    const server = new ModbusServerDriver();
-    const manager = createDriverManager({ ...base, modbusServer: server });
+      log,
+      s7: driver,
+    });
     await manager.getDriver();
-    server.vector.getCoil(0, 1);
-    const pending = server.unlock("A01");
-    manager.close();
-    expect(await pending).toMatchObject({ ok: false, code: "offline" });
+    // Written by an older version: core refuses slots past 5 today.
+    db.prepare(
+      "INSERT INTO lockers (id, label, coil, door_input, status) VALUES ('Z99', 'Z99', 6, 6, 'available')",
+    ).run();
+    clock.advance(LOCKER_MAP_RELOAD_MS);
+    expect(await manager.getDriver()).toBe(driver);
+    expect(manager.lockersLoaded()).toBe(1);
+    expect(log.lines.map((l) => l.level)).toContain("error");
   });
 
   it("feeds the lockers in use into the IN_USE bits of CMD", async () => {
     const clock = fakeClock();
     const { db } = fixture(clock.now(), 2);
-    const server = new ModbusServerDriver();
+    const { driver, block } = s7Driver();
     const manager = createDriverManager({
       db,
-      config: { driver: "modbus-server", simAutoCloseMs: 0 },
+      config: { driver: "s7", simAutoCloseMs: 0 },
       now: clock.now,
       log: captureLog(),
-      modbusServer: server,
+      s7: driver,
     });
     await manager.getDriver();
     manager.refreshIndicators();
     // A01 in use = bit 1, A02 free = bit 3 clear.
-    expect(server.registers().cmd & 0x7fff).toBe(0b10);
+    expect(driver.registers().cmd & 0x7fff).toBe(0b10);
+    await driver.exchange();
+    expect(block.get(0)! & 0x7fff).toBe(0b10);
     // No time limit: still in use days later.
     clock.advance(2 * 24 * 60 * 60 * 1000);
     manager.refreshIndicators();
-    expect(server.registers().cmd & 0x7fff).toBe(0b10);
+    expect(driver.registers().cmd & 0x7fff).toBe(0b10);
+    manager.close();
   });
 
-  it("refreshes no indicators for the other drivers", () => {
+  it("refreshes no indicators for the simulator", () => {
     const clock = fakeClock();
     const { db } = fixture(clock.now(), 1);
     const manager = createDriverManager({

@@ -9,6 +9,8 @@ export default defineConfig({
       exclude: [
         "src/**/*.test.ts",
         "src/test-support.ts",
+        "src/test-support/**",
+        "src/nodes7.d.ts",
         "src/index.ts",
         "src/backup-cli.ts",
       ],

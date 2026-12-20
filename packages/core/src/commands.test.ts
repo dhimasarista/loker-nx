@@ -219,7 +219,7 @@ describe("door states, events and heartbeat", () => {
     recordPlcLinkInfo(db, {
       driver: "simulated",
       endpoint: "simulator",
-      unitId: null,
+      s7: null,
       pollMs: 200,
       startedAt: T0.toISOString(),
       lockersLoaded: 1,

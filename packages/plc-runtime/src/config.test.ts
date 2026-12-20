@@ -13,21 +13,15 @@ describe("loadPlcConfig", () => {
       driver: "simulated",
       pollMs: 200,
       simAutoCloseMs: 5000,
-      modbus: {
-        transport: "tcp",
+      s7: {
         host: null,
-        port: 502,
-        serialPath: null,
-        baud: 9600,
-        unitId: 1,
-        timeoutMs: 1000,
-      },
-      modbusServer: {
-        host: "0.0.0.0",
-        port: 502,
-        onlineMs: 10_000,
-        unitAny: false,
-        allow: [],
+        port: 102,
+        rack: 0,
+        slot: 1,
+        db: 10,
+        cmdOffset: 0,
+        fbOffset: 2,
+        timeoutMs: 2000,
       },
       backupDir: path.join(path.dirname(dbPath), "backups"),
       backupKeep: 14,
@@ -47,16 +41,17 @@ describe("loadPlcConfig", () => {
     const config = loadPlcConfig(
       {
         LOKER_DB_PATH: "db/x.db",
-        DRIVER: "MODBUS",
+        DRIVER: "S7",
         POLL_MS: "100",
         SIM_AUTO_CLOSE_MS: "0",
-        MODBUS_TRANSPORT: "rtu",
-        MODBUS_HOST: " ",
-        MODBUS_PORT: "1502",
-        MODBUS_SERIAL_PATH: "COM3",
-        MODBUS_BAUD: "19200",
-        MODBUS_UNIT_ID: "7",
-        MODBUS_TIMEOUT_MS: "500",
+        S7_HOST: " 192.168.20.5 ",
+        S7_PORT: "1102",
+        S7_RACK: "1",
+        S7_SLOT: "2",
+        S7_DB: "20",
+        S7_CMD_OFFSET: "10",
+        S7_FB_OFFSET: "12",
+        S7_TIMEOUT_MS: "500",
         BACKUP_DIR: "bk",
         BACKUP_KEEP: "3",
       },
@@ -64,24 +59,18 @@ describe("loadPlcConfig", () => {
     );
     expect(config).toEqual({
       dbPath: path.resolve(cwd, "db/x.db"),
-      driver: "modbus",
+      driver: "s7",
       pollMs: 100,
       simAutoCloseMs: 0,
-      modbus: {
-        transport: "rtu",
-        host: null,
-        port: 1502,
-        serialPath: "COM3",
-        baud: 19200,
-        unitId: 7,
+      s7: {
+        host: "192.168.20.5",
+        port: 1102,
+        rack: 1,
+        slot: 2,
+        db: 20,
+        cmdOffset: 10,
+        fbOffset: 12,
         timeoutMs: 500,
-      },
-      modbusServer: {
-        host: "0.0.0.0",
-        port: 502,
-        onlineMs: 10_000,
-        unitAny: false,
-        allow: [],
       },
       backupDir: path.resolve(cwd, "bk"),
       backupKeep: 3,
@@ -96,7 +85,7 @@ describe("loadPlcConfig", () => {
         {
           DRIVER: "plc",
           POLL_MS: "10",
-          MODBUS_PORT: "abc",
+          S7_PORT: "abc",
           BACKUP_KEEP: "1.5",
         },
         cwd,
@@ -106,86 +95,66 @@ describe("loadPlcConfig", () => {
     }
     expect(caught).toBeInstanceOf(ConfigError);
     expect((caught as ConfigError).issues).toEqual([
-      'DRIVER must be one of simulated, modbus, modbus-server, got "plc"',
+      'DRIVER must be one of simulated, s7, got "plc"',
       'POLL_MS must be an integer from 50 to 60000, got "10"',
-      'MODBUS_PORT must be an integer from 1 to 65535, got "abc"',
+      'S7_PORT must be an integer from 1 to 65535, got "abc"',
       'BACKUP_KEEP must be an integer from 1 to 3650, got "1.5"',
     ]);
   });
 
-  it("requires the address of the chosen Modbus transport", () => {
-    expect(() => loadPlcConfig({ DRIVER: "modbus" }, cwd)).toThrow(
-      /MODBUS_HOST is required/,
+  it("requires S7_HOST for DRIVER=s7 and accepts an IP or a host name", () => {
+    expect(() => loadPlcConfig({ DRIVER: "s7" }, cwd)).toThrow(
+      /S7_HOST is required when DRIVER=s7/,
     );
-    expect(() =>
-      loadPlcConfig({ DRIVER: "modbus", MODBUS_TRANSPORT: "rtu" }, cwd),
-    ).toThrow(/MODBUS_SERIAL_PATH is required/);
-    const config = loadPlcConfig(
-      { DRIVER: "modbus", MODBUS_HOST: "10.0.0.5" },
-      cwd,
-    );
-    expect(config.modbus.host).toBe("10.0.0.5");
-  });
-
-  it("reads the Modbus server settings", () => {
-    const config = loadPlcConfig(
-      {
-        DRIVER: "modbus-server",
-        MODBUS_SERVER_HOST: "192.168.20.1",
-        MODBUS_SERVER_PORT: "1502",
-        MODBUS_SERVER_ONLINE_MS: "5000",
-        MODBUS_SERVER_UNIT_ANY: "TRUE",
-        MODBUS_SERVER_ALLOW: " 192.168.20.5, ,10.0.0.7 ",
-        MODBUS_UNIT_ID: "3",
-      },
-      cwd,
-    );
-    expect(config.driver).toBe("modbus-server");
-    expect(config.modbus.unitId).toBe(3);
-    expect(config.modbusServer).toEqual({
-      host: "192.168.20.1",
-      port: 1502,
-      onlineMs: 5000,
-      unitAny: true,
-      allow: ["192.168.20.5", "10.0.0.7"],
-    });
-  });
-
-  it("ignores the coil-map offsets of v1 left in an old .env", () => {
-    const config = loadPlcConfig(
-      { MODBUS_SERVER_DOOR_OFFSET: "nonsense", MODBUS_SERVER_LED_OFFSET: "0" },
-      cwd,
-    );
-    expect(config.modbusServer).not.toHaveProperty("doorOffset");
-    expect(config.modbusServer).not.toHaveProperty("ledOffset");
-  });
-
-  it("reads MODBUS_SERVER_UNIT_ANY as a boolean", () => {
     expect(
-      loadPlcConfig({ MODBUS_SERVER_UNIT_ANY: "1" }, cwd).modbusServer.unitAny,
-    ).toBe(true);
+      loadPlcConfig({ DRIVER: "s7", S7_HOST: "plc-1.local" }, cwd).s7.host,
+    ).toBe("plc-1.local");
     expect(
-      loadPlcConfig({ MODBUS_SERVER_UNIT_ANY: "no" }, cwd).modbusServer.unitAny,
-    ).toBe(false);
+      loadPlcConfig({ DRIVER: "s7", S7_HOST: "fe80::1" }, cwd).s7.host,
+    ).toBe("fe80::1");
     expect(() =>
-      loadPlcConfig({ MODBUS_SERVER_UNIT_ANY: "sure" }, cwd),
-    ).toThrow(/MODBUS_SERVER_UNIT_ANY must be true or false, got "sure"/);
+      loadPlcConfig({ DRIVER: "s7", S7_HOST: "http://10.0.0.5:102" }, cwd),
+    ).toThrow(/S7_HOST must be an IP address or host name/);
   });
 
-  it("needs no MODBUS_HOST in server mode and rejects bad allow entries", () => {
-    expect(loadPlcConfig({ DRIVER: "modbus-server" }, cwd).driver).toBe(
-      "modbus-server",
-    );
+  it("bounds rack, slot, data block, offsets and timeout", () => {
+    for (const [name, value] of [
+      ["S7_RACK", "8"],
+      ["S7_SLOT", "32"],
+      ["S7_DB", "0"],
+      ["S7_CMD_OFFSET", "-1"],
+      ["S7_FB_OFFSET", "70000"],
+      ["S7_TIMEOUT_MS", "50"],
+    ] as const) {
+      expect(() => loadPlcConfig({ [name]: value }, cwd)).toThrow(
+        new RegExp(name),
+      );
+    }
+  });
+
+  it("refuses Cmd and Fb words that overlap", () => {
     expect(() =>
-      loadPlcConfig(
-        { DRIVER: "modbus-server", MODBUS_SERVER_ALLOW: "10.0.0.1,plc.local" },
-        cwd,
-      ),
-    ).toThrow(
-      /MODBUS_SERVER_ALLOW entries must be IP addresses, got "plc.local"/,
+      loadPlcConfig({ S7_CMD_OFFSET: "4", S7_FB_OFFSET: "5" }, cwd),
+    ).toThrow(/at least 2 bytes apart/);
+    expect(
+      loadPlcConfig({ S7_CMD_OFFSET: "4", S7_FB_OFFSET: "0" }, cwd).s7,
+    ).toMatchObject({ cmdOffset: 4, fbOffset: 0 });
+  });
+
+  it("names the retired Modbus drivers in the error", () => {
+    for (const driver of ["modbus", "Modbus-Server"]) {
+      expect(() => loadPlcConfig({ DRIVER: driver }, cwd)).toThrow(
+        new RegExp(`DRIVER=${driver} is no longer supported.*DRIVER=s7`),
+      );
+    }
+  });
+
+  it("ignores retired MODBUS_* variables left in an old .env", () => {
+    const config = loadPlcConfig(
+      { MODBUS_HOST: "10.0.0.5", MODBUS_SERVER_PORT: "nonsense" },
+      cwd,
     );
-    expect(() => loadPlcConfig({ MODBUS_SERVER_ONLINE_MS: "0" }, cwd)).toThrow(
-      /MODBUS_SERVER_ONLINE_MS/,
-    );
+    expect(config.driver).toBe("simulated");
+    expect(config).not.toHaveProperty("modbus");
   });
 });

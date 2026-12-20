@@ -11,18 +11,26 @@ describe("plc settings", () => {
 
   it("saves, overwrites and removes blank values", () => {
     const db = freshDb(0);
-    savePlcSettings(
-      db,
-      { DRIVER: "modbus", MODBUS_HOST: "10.0.0.5" },
-      "a",
-      NOW,
-    );
+    savePlcSettings(db, { DRIVER: "s7", S7_HOST: "10.0.0.5" }, "a", NOW);
     expect(getPlcSettings(db)).toEqual({
-      DRIVER: "modbus",
-      MODBUS_HOST: "10.0.0.5",
+      DRIVER: "s7",
+      S7_HOST: "10.0.0.5",
     });
-    savePlcSettings(db, { DRIVER: "simulated", MODBUS_HOST: "  " }, "a", NOW);
+    savePlcSettings(db, { DRIVER: "simulated", S7_HOST: "  " }, "a", NOW);
     expect(getPlcSettings(db)).toEqual({ DRIVER: "simulated" });
+  });
+
+  it("ignores rows of retired keys and leaves them in place", () => {
+    const db = freshDb(0);
+    db.prepare(
+      "INSERT INTO plc_settings (key, value, updated_at) VALUES ('MODBUS_HOST', '10.0.0.9', ?)",
+    ).run(NOW.toISOString());
+    expect(getPlcSettings(db)).toEqual({});
+    savePlcSettings(db, { DRIVER: "simulated" }, "a", NOW);
+    const kept = db
+      .prepare("SELECT value FROM plc_settings WHERE key = 'MODBUS_HOST'")
+      .get() as { value: string } | undefined;
+    expect(kept?.value).toBe("10.0.0.9");
   });
 
   it("writes an audit row", () => {

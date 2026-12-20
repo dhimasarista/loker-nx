@@ -1,32 +1,26 @@
 import { isIP } from "node:net";
 import path from "node:path";
 
-export type DriverKind = "simulated" | "modbus" | "modbus-server";
-export type ModbusTransport = "tcp" | "rtu";
+export type DriverKind = "simulated" | "s7";
 
-export type ModbusConfig = {
-  readonly transport: ModbusTransport;
+/**
+ * DRIVER=s7: loker-nx is the S7 client (S7comm over ISO-on-TCP, PUT/GET)
+ * and polls the PLC's data block `dbLoker`.
+ */
+export type S7Config = {
+  /** PLC IP address or host name; required for DRIVER=s7. */
   readonly host: string | null;
   readonly port: number;
-  readonly serialPath: string | null;
-  readonly baud: number;
-  readonly unitId: number;
+  readonly rack: number;
+  readonly slot: number;
+  /** Data block number of dbLoker. */
+  readonly db: number;
+  /** Byte offset of the Cmd word (loker-nx writes). */
+  readonly cmdOffset: number;
+  /** Byte offset of the Fb word (the PLC writes). */
+  readonly fbOffset: number;
+  /** Bound for connect, read and write, each. */
   readonly timeoutMs: number;
-};
-
-/** DRIVER=modbus-server: we listen, the PLC connects as Modbus client. */
-export type ModbusServerConfig = {
-  readonly host: string;
-  readonly port: number;
-  /** A request within this window, and PLC_HB changing within it, = PLC online. */
-  readonly onlineMs: number;
-  /**
-   * Answer every unit id. Otherwise only MODBUS_UNIT_ID and 255 (the
-   * Modbus TCP "no unit addressing" id) are answered.
-   */
-  readonly unitAny: boolean;
-  /** Static override: only these IPs are served; empty = admin approval decides. */
-  readonly allow: readonly string[];
 };
 
 export type PlcConfig = {
@@ -34,13 +28,15 @@ export type PlcConfig = {
   readonly driver: DriverKind;
   readonly pollMs: number;
   readonly simAutoCloseMs: number;
-  readonly modbus: ModbusConfig;
-  readonly modbusServer: ModbusServerConfig;
+  readonly s7: S7Config;
   readonly backupDir: string;
   readonly backupKeep: number;
   /** PLC offline this long = one email to every admin (needs SMTP_HOST). */
   readonly alertAfterMs: number;
 };
+
+/** DRIVER values of the removed Modbus transport, named in the error. */
+const RETIRED_DRIVERS = ["modbus", "modbus-server"];
 
 export const MIN_POLL_MS = 50;
 
@@ -69,31 +65,10 @@ export function loadPlcConfig(
     cwd,
     read.text("LOKER_DB_PATH") ?? "../../data/loker.db",
   );
-  const driver = read.oneOf(
-    "DRIVER",
-    ["simulated", "modbus", "modbus-server"],
-    "simulated",
-  );
+  const driver = readDriver(read, issues);
   const pollMs = read.int("POLL_MS", 200, MIN_POLL_MS, 60_000);
   const simAutoCloseMs = read.int("SIM_AUTO_CLOSE_MS", 5000, 0, 3_600_000);
-  const modbus: ModbusConfig = {
-    transport: read.oneOf("MODBUS_TRANSPORT", ["tcp", "rtu"], "tcp"),
-    host: read.text("MODBUS_HOST"),
-    port: read.int("MODBUS_PORT", 502, 1, 65_535),
-    serialPath: read.text("MODBUS_SERIAL_PATH"),
-    baud: read.int("MODBUS_BAUD", 9600, 300, 921_600),
-    unitId: read.int("MODBUS_UNIT_ID", 1, 0, 255),
-    timeoutMs: read.int("MODBUS_TIMEOUT_MS", 1000, 50, 60_000),
-  };
-  if (driver === "modbus") {
-    if (modbus.transport === "tcp" && !modbus.host) {
-      issues.push("MODBUS_HOST is required when MODBUS_TRANSPORT=tcp");
-    }
-    if (modbus.transport === "rtu" && !modbus.serialPath) {
-      issues.push("MODBUS_SERIAL_PATH is required when MODBUS_TRANSPORT=rtu");
-    }
-  }
-  const modbusServer = readModbusServer(read, issues);
+  const s7 = readS7(read, issues, driver);
   const backupText = read.text("BACKUP_DIR");
   const backupDir = backupText
     ? path.resolve(cwd, backupText)
@@ -107,36 +82,55 @@ export function loadPlcConfig(
     driver,
     pollMs,
     simAutoCloseMs,
-    modbus,
-    modbusServer,
+    s7,
     backupDir,
     backupKeep,
     alertAfterMs,
   };
 }
 
-function readModbusServer(
+function readDriver(read: EnvReader, issues: string[]): DriverKind {
+  const raw = read.text("DRIVER");
+  if (raw !== null && RETIRED_DRIVERS.includes(raw.toLowerCase())) {
+    issues.push(
+      `DRIVER=${raw} is no longer supported: the PLC link is Siemens S7 now, use DRIVER=s7 with S7_HOST`,
+    );
+    return "simulated";
+  }
+  return read.oneOf("DRIVER", ["simulated", "s7"], "simulated");
+}
+
+/** Host names and IPv4/IPv6 literals; no spaces, schemes or ports. */
+const HOST_PATTERN = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
+
+function readS7(
   read: EnvReader,
   issues: string[],
-): ModbusServerConfig {
-  const allow = (read.text("MODBUS_SERVER_ALLOW") ?? "")
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter((entry) => entry.length > 0);
-  for (const entry of allow) {
-    if (isIP(entry) === 0) {
-      issues.push(
-        `MODBUS_SERVER_ALLOW entries must be IP addresses, got "${entry}"`,
-      );
-    }
-  }
-  return {
-    host: read.text("MODBUS_SERVER_HOST") ?? "0.0.0.0",
-    port: read.int("MODBUS_SERVER_PORT", 502, 1, 65_535),
-    onlineMs: read.int("MODBUS_SERVER_ONLINE_MS", 10_000, 100, 3_600_000),
-    unitAny: read.bool("MODBUS_SERVER_UNIT_ANY", false),
-    allow,
+  driver: DriverKind,
+): S7Config {
+  const host = read.text("S7_HOST");
+  const s7: S7Config = {
+    host,
+    port: read.int("S7_PORT", 102, 1, 65_535),
+    rack: read.int("S7_RACK", 0, 0, 7),
+    slot: read.int("S7_SLOT", 1, 0, 31),
+    db: read.int("S7_DB", 10, 1, 65_535),
+    cmdOffset: read.int("S7_CMD_OFFSET", 0, 0, 65_534),
+    fbOffset: read.int("S7_FB_OFFSET", 2, 0, 65_534),
+    timeoutMs: read.int("S7_TIMEOUT_MS", 2000, 100, 60_000),
   };
+  if (host !== null && isIP(host) === 0 && !HOST_PATTERN.test(host)) {
+    issues.push(`S7_HOST must be an IP address or host name, got "${host}"`);
+  }
+  if (Math.abs(s7.cmdOffset - s7.fbOffset) < 2) {
+    issues.push(
+      `S7_CMD_OFFSET (${s7.cmdOffset}) and S7_FB_OFFSET (${s7.fbOffset}) must be at least 2 bytes apart`,
+    );
+  }
+  if (driver === "s7" && host === null) {
+    issues.push("S7_HOST is required when DRIVER=s7");
+  }
+  return s7;
 }
 
 class EnvReader {
@@ -162,16 +156,6 @@ class EnvReader {
       return fallback;
     }
     return value;
-  }
-
-  bool(name: string, fallback: boolean): boolean {
-    const raw = this.text(name);
-    if (raw === null) return fallback;
-    const value = raw.toLowerCase();
-    if (["true", "1", "yes"].includes(value)) return true;
-    if (["false", "0", "no"].includes(value)) return false;
-    this.issues.push(`${name} must be true or false, got "${raw}"`);
-    return fallback;
   }
 
   oneOf<T extends string>(name: string, allowed: readonly T[], fallback: T): T {

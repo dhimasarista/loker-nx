@@ -1,4 +1,4 @@
-import { ModbusServerDriver, packFb } from "@loker/drivers";
+import { RegisterLink, packFb } from "@loker/drivers";
 import { describe, expect, it } from "vitest";
 import { readLockerMap } from "./drivers.js";
 import { createPlcLoop } from "./loop.js";
@@ -10,13 +10,13 @@ import {
   requestA01,
 } from "./test-support.js";
 
-/** Loop + Modbus server driver on one hand-moved clock. */
+/** Loop + the register lifecycle of the S7 driver on one hand-moved clock. */
 function setup() {
   const clock = fakeClock();
   const f = fixture(clock.now());
   const jobs: { fn: () => void; at: number; cancelled: boolean }[] = [];
   const ms = () => clock.now().getTime();
-  const driver = new ModbusServerDriver({
+  const driver = new RegisterLink({
     lockers: readLockerMap(f.db),
     clock: ms,
     schedule: (fn, delay) => {
@@ -42,11 +42,16 @@ function setup() {
     now: clock.now,
     log,
   });
-  /** The PLC client reading CMD (HR0): OPEN_REQ of A01 is bit 0. */
-  const plcReadsCoil0 = () =>
-    (driver.vector.getHoldingRegister(0, 1) & 1) === 1;
-  /** The PLC client writing FB (HR1). */
-  const writeFb = (word: number) => driver.vector.setRegister(1, word, 1);
+  /** One exchange without a new FB: is OPEN_REQ of A01 (CMD bit 0) set? */
+  const plcReadsCoil0 = () => {
+    driver.exchanged();
+    return (driver.cmdWord() & 1) === 1;
+  };
+  /** One exchange that reads this FB word from the PLC. */
+  const writeFb = (word: number) => {
+    driver.feedback(word);
+    driver.exchanged();
+  };
   return { ...f, clock, advance, driver, loop, log, plcReadsCoil0, writeFb };
 }
 

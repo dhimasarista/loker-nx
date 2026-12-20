@@ -6,9 +6,11 @@ import { fail, iso, ok, type Failure, type Result } from "./result.js";
 import type { User } from "./users.js";
 
 /**
- * Raw Modbus requests for commissioning: an admin pulses any coil or reads a
- * range of discrete inputs to find which address belongs to which door. They
- * bypass the locker map on purpose, so only admins may queue them.
+ * Raw PLC requests for commissioning: an admin requests an open of any
+ * register slot (kind write_coil, address = slot) or reads DOOR_OPEN of a
+ * range of slots (kind read_inputs) to find which slot belongs to which
+ * door. They bypass the locker state on purpose, so only admins may queue
+ * them. The kind names are stored values kept from the first PLC link.
  */
 export const IO_REQUEST_TTL_MS = 10_000;
 export const MAX_IO_READ_COUNT = 64;

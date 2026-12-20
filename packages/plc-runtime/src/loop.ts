@@ -22,38 +22,33 @@ import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import type { LockerDriver } from "@loker/drivers";
 import { describeError, type Logger } from "./logger.js";
-import type { PlcConfig, ModbusServerConfig } from "./config.js";
+import type { PlcConfig } from "./config.js";
 import type { RawIo } from "./raw-io.js";
 import { realScheduler, type Scheduler } from "./scheduler.js";
 
 /** What the loop reports about itself; the rest of PlcLinkInfo it tracks. */
-export type PlcIdentity = Pick<PlcLinkInfo, "driver" | "endpoint" | "unitId">;
+export type PlcIdentity = Pick<PlcLinkInfo, "driver" | "endpoint" | "s7">;
 
 /** Human-readable connection summary from the loop config. */
 export function describeIdentity(
-  config: Pick<PlcConfig, "driver" | "modbus"> & {
-    readonly modbusServer?: Pick<ModbusServerConfig, "host" | "port">;
-  },
+  config: Pick<PlcConfig, "driver" | "s7">,
 ): PlcIdentity {
   if (config.driver === "simulated") {
-    return { driver: "simulated", endpoint: "simulator", unitId: null };
+    return { driver: "simulated", endpoint: "simulator", s7: null };
   }
-  const m = config.modbus;
-  if (config.driver === "modbus-server") {
-    const s = config.modbusServer;
-    const endpoint = `listen ${s?.host ?? "?"}:${s?.port ?? "?"}`;
-    return { driver: "modbus-server", endpoint, unitId: m.unitId };
-  }
-  const endpoint =
-    m.transport === "tcp"
-      ? `tcp ${m.host ?? "?"}:${m.port}`
-      : `rtu ${m.serialPath ?? "?"} ${m.baud}`;
-  return { driver: "modbus", endpoint, unitId: m.unitId };
+  const { host, port, rack, slot, db, cmdOffset, fbOffset } = config.s7;
+  return {
+    driver: "s7",
+    endpoint: `s7 ${host ?? "?"}:${port} rack ${rack} slot ${slot}`,
+    s7: { db, cmdOffset, fbOffset },
+  };
 }
 
 /** Finished diagnostic requests are kept this long for the page to read. */
 export const IO_REQUEST_KEEP_MS = 10 * 60 * 1000;
 const PRUNE_EVERY_MS = 60_000;
+/** The stored link info (last exchange time) is refreshed this often. */
+export const INFO_REFRESH_MS = 5000;
 
 export type PlcLoopOptions = {
   readonly db: Database;
@@ -62,7 +57,7 @@ export type PlcLoopOptions = {
   readonly log: Logger;
   readonly pollMs?: number;
   readonly schedule?: Scheduler;
-  /** Serves the admin Sistem page's raw coil and input requests. */
+  /** Serves the admin Sistem page's slot open and door-bit requests. */
   readonly getRawIo?: () => Promise<RawIo>;
   readonly identity?: PlcIdentity;
   readonly lockersLoaded?: () => number;
@@ -71,8 +66,8 @@ export type PlcLoopOptions = {
    * use (IN_USE bits for the PLC's LEDs). A throw is logged, the tick goes on.
    */
   readonly refreshIndicators?: () => void;
-  /** Modbus server mode: the PLC client's address, stored with the info. */
-  readonly lastClient?: () => string | null;
+  /** DRIVER=s7: the last complete exchange (ISO time), stored with the info. */
+  readonly lastExchange?: () => string | null;
   /**
    * Who holds the one-loop-per-database slot. Default: host, pid and a
    * random suffix, unique per loop.
@@ -111,6 +106,8 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
   let lastError: { message: string; at: string } | null = null;
   let prunedAt = Number.NEGATIVE_INFINITY;
   let reportedLockers: number | null = null;
+  let infoAt = Number.NEGATIVE_INFINITY;
+  let reportedExchange: string | null = null;
   /** Unlocks of a waitsForAck driver, running beside the loop. */
   let waiting: ReadonlySet<Promise<void>> = new Set();
   let indicatorsFailing = false;
@@ -124,6 +121,8 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
   const writeInfo = (): void => {
     if (!options.identity) return;
     reportedLockers = options.lockersLoaded?.() ?? 0;
+    infoAt = now().getTime();
+    reportedExchange = options.lastExchange?.() ?? null;
     recordPlcLinkInfo(db, {
       ...options.identity,
       pollMs,
@@ -131,8 +130,18 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
       lockersLoaded: reportedLockers,
       lastError: lastError?.message ?? null,
       lastErrorAt: lastError?.at ?? null,
-      ...(options.lastClient ? { lastClient: options.lastClient() } : {}),
+      ...(options.lastExchange ? { lastExchangeAt: reportedExchange } : {}),
     });
+  };
+
+  /** Locker count changed, or the last exchange moved on a while ago. */
+  const infoDue = (): boolean => {
+    if ((options.lockersLoaded?.() ?? 0) !== reportedLockers) return true;
+    if (!options.lastExchange) return false;
+    return (
+      now().getTime() - infoAt >= INFO_REFRESH_MS &&
+      options.lastExchange() !== reportedExchange
+    );
   };
 
   const refreshIndicators = (): void => {
@@ -162,11 +171,15 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
       applyDoorStates(db, result.states, now());
       return;
     }
+    const reason = `${result.code}: ${result.message}`;
     if (plcOnline !== false) {
-      const reason = `${result.code}: ${result.message}`;
       markPlcOffline(db, reason, now());
       log.warn("PLC offline", { code: result.code, reason: result.message });
       plcOnline = false;
+      lastError = { message: reason, at: now().toISOString() };
+      writeInfo();
+    } else if (reason !== lastError?.message) {
+      // Still offline for a new reason (e.g. refused, then timing out).
       lastError = { message: reason, at: now().toISOString() };
       writeInfo();
     }
@@ -253,13 +266,10 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
   ): Promise<IoOutcome> => {
     try {
       if (request.kind === "write_coil") {
-        await io.writeCoil(request.address, true);
+        await io.requestOpen(request.address);
         return { ok: true };
       }
-      const values = await io.readDiscreteInputs(
-        request.address,
-        request.count,
-      );
+      const values = await io.readDoorBits(request.address, request.count);
       return { ok: true, values };
     } catch (error) {
       return { ok: false, error: describeError(error) };
@@ -276,8 +286,8 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
         const outcome = await ioOutcome(io, request);
         finishIoRequest(db, request.id, outcome, now());
         if (request.kind === "write_coil") {
-          log.info("coil pulsed from Sistem page", {
-            coil: request.address,
+          log.info("open requested from Sistem page", {
+            slot: request.address,
             ...(outcome.ok ? {} : { error: outcome.error }),
           });
         }
@@ -299,7 +309,7 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
       }
       const driver = await getDriver();
       refreshIndicators();
-      if ((options.lockersLoaded?.() ?? 0) !== reportedLockers) writeInfo();
+      if (infoDue()) writeInfo();
       if (driver) {
         await syncDoors(driver);
         await options.onPlcState?.(

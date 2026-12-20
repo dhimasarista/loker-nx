@@ -1,19 +1,16 @@
 import net from "node:net";
 import path from "node:path";
+import { getPlcLinkInfo, getPlcStatus } from "@loker/core";
 import type { Mailer } from "@loker/mailer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadPlcConfig } from "./config.js";
-import { startModbusServer } from "./modbus-server.js";
-import {
-  listenAddressOf,
-  startPlcRuntime,
-  type PlcRuntime,
-} from "./runtime.js";
+import { plcAddressOf, startPlcRuntime, type PlcRuntime } from "./runtime.js";
 import { captureLog, fixture, T0 } from "./test-support.js";
+import { FakeS7Plc } from "./test-support/fake-s7-plc.js";
 
 const cwd = path.resolve("/srv/loker/apps/web");
 
-function freePort(): Promise<number> {
+function closedPort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = net.createServer();
     probe.once("error", reject);
@@ -25,21 +22,11 @@ function freePort(): Promise<number> {
   });
 }
 
-/** Resolves true when something accepts a TCP connection on the port. */
-function accepts(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = net.connect({ host: "127.0.0.1", port });
-    socket.once("connect", () => {
-      socket.destroy();
-      resolve(true);
-    });
-    socket.once("error", () => resolve(false));
-  });
-}
-
 const running: PlcRuntime[] = [];
+const cpus: FakeS7Plc[] = [];
 afterEach(async () => {
   await Promise.all(running.splice(0).map((r) => r.stop()));
+  await Promise.all(cpus.splice(0).map((c) => c.stop()));
 });
 
 async function start(
@@ -58,81 +45,73 @@ async function start(
   return { ...f, log, runtime };
 }
 
-describe("listenAddressOf", () => {
-  it("is null for every driver except modbus-server", () => {
-    for (const driver of ["simulated", "modbus"]) {
-      const config = loadPlcConfig(
-        { DRIVER: driver, MODBUS_HOST: "10.0.0.5" },
-        cwd,
-      );
-      expect(listenAddressOf(config)).toBeNull();
-    }
-    const server = loadPlcConfig(
-      { DRIVER: "modbus-server", MODBUS_SERVER_HOST: "10.0.0.2" },
-      cwd,
-    );
-    expect(listenAddressOf(server)).toBe("10.0.0.2:502");
+async function cpu(): Promise<FakeS7Plc> {
+  const plc = new FakeS7Plc({ db: 10 });
+  await plc.start(0);
+  cpus.push(plc);
+  return plc;
+}
+
+describe("plcAddressOf", () => {
+  it("is null on the simulator and the PLC address on s7", () => {
+    expect(plcAddressOf(loadPlcConfig({}, cwd))).toBeNull();
+    expect(
+      plcAddressOf(loadPlcConfig({ DRIVER: "s7", S7_HOST: "10.0.0.2" }, cwd)),
+    ).toBe("10.0.0.2:102");
   });
 });
 
 describe("startPlcRuntime", () => {
-  it("opens no TCP listener on the simulator, even with MODBUS_SERVER_* set", async () => {
-    const port = await freePort();
-    const listen = vi.fn(startModbusServer);
-    const t = await start(
-      {
-        DRIVER: "simulated",
-        MODBUS_SERVER_HOST: "127.0.0.1",
-        MODBUS_SERVER_PORT: String(port),
-      },
-      { listen },
-    );
-    expect(listen).not.toHaveBeenCalled();
-    expect(t.runtime.listenAddress).toBeNull();
-    expect(await accepts(port)).toBe(false);
+  it("runs the simulator without touching the network", async () => {
+    const t = await start({ DRIVER: "simulated", S7_HOST: "127.0.0.1" });
+    expect(t.runtime.plcAddress).toBeNull();
     expect(t.log.lines[0]?.message).toBe("PLC runtime starting");
-  });
-
-  it("opens no TCP listener on the master driver", async () => {
-    const port = await freePort();
-    const listen = vi.fn(startModbusServer);
-    const t = await start(
-      {
-        DRIVER: "modbus",
-        MODBUS_HOST: "127.0.0.1",
-        MODBUS_PORT: String(await freePort()),
-        MODBUS_TIMEOUT_MS: "100",
-        MODBUS_SERVER_HOST: "127.0.0.1",
-        MODBUS_SERVER_PORT: String(port),
-      },
-      { listen },
-    );
-    expect(listen).not.toHaveBeenCalled();
-    expect(t.runtime.listenAddress).toBeNull();
-    expect(await accepts(port)).toBe(false);
-  });
-
-  it("listens on modbus-server and releases the port on stop", async () => {
-    const port = await freePort();
-    const t = await start({
-      DRIVER: "modbus-server",
-      MODBUS_SERVER_HOST: "127.0.0.1",
-      MODBUS_SERVER_PORT: String(port),
+    expect(getPlcLinkInfo(t.db)).toMatchObject({
+      driver: "simulated",
+      endpoint: "simulator",
     });
-    expect(t.runtime.listenAddress).toBe(`127.0.0.1:${port}`);
-    expect(await accepts(port)).toBe(true);
+  });
+
+  it("connects to the S7 PLC, writes CMD with IN_USE and no OPEN_REQ, and closes on stop", async () => {
+    const plc = await cpu();
+    plc.setWord(0, 0x0fff); // stale CMD left by an earlier run
+    const t = await start({
+      DRIVER: "s7",
+      S7_HOST: "127.0.0.1",
+      S7_PORT: String(plc.port),
+    });
+    expect(t.runtime.plcAddress).toBe(`127.0.0.1:${plc.port}`);
+    // A01 is in use in the fixture: IN_USE_1 = bit 1, nothing requested.
+    await vi.waitFor(() => expect(plc.word(0) & 0x7fff).toBe(0b10));
     await vi.waitFor(() =>
-      expect(t.log.lines.map((l) => l.message)).toContain(
-        "modbus client connected",
-      ),
+      expect(getPlcStatus(t.db, new Date()).online).toBe(true),
     );
+    expect(getPlcLinkInfo(t.db)).toMatchObject({
+      driver: "s7",
+      endpoint: `s7 127.0.0.1:${plc.port} rack 0 slot 1`,
+      s7: { db: 10, cmdOffset: 0, fbOffset: 2 },
+    });
+    expect(plc.connections).toBe(1);
     await t.runtime.stop();
     await t.runtime.stop();
-    expect(await accepts(port)).toBe(false);
-    // The probe's disconnect is logged before stop() resolves, never after.
-    const messages = t.log.lines.map((l) => l.message);
-    expect(messages).toContain("modbus client disconnected");
-    expect(messages.at(-1)).toBe("PLC runtime stopped");
+    expect(t.log.lines.map((l) => l.message).at(-1)).toBe(
+      "PLC runtime stopped",
+    );
+    await vi.waitFor(() => expect(plc.openConnections()).toBe(0));
+  });
+
+  it("starts with an unreachable PLC, reports it and retries", async () => {
+    const t = await start({
+      DRIVER: "s7",
+      S7_HOST: "127.0.0.1",
+      S7_PORT: String(await closedPort()),
+      S7_TIMEOUT_MS: "500",
+    });
+    await vi.waitFor(() =>
+      expect(getPlcLinkInfo(t.db)?.lastError).toMatch(/ECONNREFUSED/),
+    );
+    expect(getPlcStatus(t.db, new Date()).online).toBe(false);
+    expect(t.log.lines.map((l) => l.message)).toContain("S7 link failed");
   });
 
   it("turns the PLC alert on only with a mailer", async () => {

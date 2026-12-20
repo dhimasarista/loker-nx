@@ -1,5 +1,9 @@
 import type { Database } from "@loker/core";
-import { ModbusServerDriver } from "@loker/drivers";
+import {
+  S7Driver,
+  type RegisterLinkOptions,
+  type S7Link,
+} from "@loker/drivers";
 import type { Mailer } from "@loker/mailer";
 import { createPlcAlerter } from "./alerts.js";
 import { startBackupScheduler } from "./backup.js";
@@ -7,9 +11,16 @@ import type { PlcConfig } from "./config.js";
 import { createDriverManager } from "./drivers.js";
 import { createLogger, describeError, type Logger } from "./logger.js";
 import { createPlcLoop, describeIdentity } from "./loop.js";
-import { ModbusSerialClient } from "./modbus-client.js";
-import { startModbusServer } from "./modbus-server.js";
-import { createPlcAccess } from "./plc-access.js";
+import { NodeS7Link } from "./s7-client.js";
+
+/** Test hooks for the S7 driver's timing; production uses the defaults. */
+export type S7Tuning = Pick<
+  RegisterLinkOptions,
+  "onlineMs" | "heartbeatMs" | "ackTimeoutMs"
+> & {
+  readonly minBackoffMs?: number;
+  readonly maxBackoffMs?: number;
+};
 
 export type PlcRuntimeOptions = {
   /** The web's connection; the runtime never closes it. */
@@ -19,32 +30,52 @@ export type PlcRuntimeOptions = {
   readonly mailer?: Mailer | null;
   readonly log?: Logger;
   readonly now?: () => Date;
-  /** Tests replace the Modbus TCP server. Called only for DRIVER=modbus-server. */
-  readonly listen?: typeof startModbusServer;
+  /** Tests replace the nodes7 link. Called only for DRIVER=s7. */
+  readonly createLink?: (config: PlcConfig) => S7Link;
+  readonly s7Tuning?: S7Tuning;
 };
 
 export type PlcRuntime = {
-  /** "host:port" the Modbus TCP server binds, or null: no listener at all. */
-  readonly listenAddress: string | null;
-  /** Stops the loop and the backups, closes the driver and the listener. */
+  /** "host:port" of the PLC this runtime connects to, or null (simulator). */
+  readonly plcAddress: string | null;
+  /** Stops the loop and the backups, then the S7 link (CMD cleared once more). */
   stop(): Promise<void>;
 };
 
-/**
- * Only DRIVER=modbus-server opens a TCP port. The simulator and the master
- * driver (we poll the PLC) never listen, whatever MODBUS_SERVER_* says.
- */
-export function listenAddressOf(
-  config: Pick<PlcConfig, "driver" | "modbusServer">,
+/** DRIVER=s7 connects out to the PLC; nothing in the runtime listens. */
+export function plcAddressOf(
+  config: Pick<PlcConfig, "driver" | "s7">,
 ): string | null {
-  if (config.driver !== "modbus-server") return null;
-  return `${config.modbusServer.host}:${config.modbusServer.port}`;
+  if (config.driver !== "s7") return null;
+  return `${config.s7.host ?? "?"}:${config.s7.port}`;
+}
+
+function createS7Driver(
+  options: PlcRuntimeOptions,
+  log: Logger,
+): S7Driver | null {
+  const { config } = options;
+  if (config.driver !== "s7") return null;
+  const { host, port, rack, slot, timeoutMs, db, cmdOffset, fbOffset } =
+    config.s7;
+  const link =
+    options.createLink?.(config) ??
+    new NodeS7Link({ host: host ?? "", port, rack, slot, timeoutMs });
+  return new S7Driver({
+    link,
+    db,
+    cmdOffset,
+    fbOffset,
+    pollMs: config.pollMs,
+    log,
+    ...options.s7Tuning,
+  });
 }
 
 /**
  * Starts the PLC side of loker-nx inside the calling process: the command
- * loop, the driver, the Modbus TCP server (modbus-server only), the PLC
- * offline alert and the nightly backup. Resolves after the first tick.
+ * loop, the driver (S7 polling for DRIVER=s7), the PLC offline alert and
+ * the nightly backup. Resolves after the first tick.
  */
 export async function startPlcRuntime(
   options: PlcRuntimeOptions,
@@ -52,51 +83,34 @@ export async function startPlcRuntime(
   const { db, config } = options;
   const log = options.log ?? createLogger();
   const now = options.now ?? (() => new Date());
-  const listenAddress = listenAddressOf(config);
   const identity = describeIdentity(config);
 
   log.info("PLC runtime starting", {
     driver: config.driver,
     endpoint: identity.endpoint,
-    listen: listenAddress ?? "none",
     pollMs: config.pollMs,
   });
 
-  const modbusServer =
-    config.driver === "modbus-server"
-      ? new ModbusServerDriver({ onlineMs: config.modbusServer.onlineMs })
-      : null;
+  const s7 = createS7Driver(options, log);
   const drivers = createDriverManager({
     db,
     config,
     now,
     log,
-    ...(config.driver === "modbus"
-      ? { modbusClient: new ModbusSerialClient({ config: config.modbus, log }) }
-      : {}),
-    ...(modbusServer ? { modbusServer } : {}),
+    ...(s7 ? { s7 } : {}),
   });
-  if (modbusServer) {
-    // CMD starts with every OPEN_REQ at 0 and IN_USE from the assignments.
+  if (s7) {
+    // The first CMD written carries no OPEN_REQ and IN_USE from the assignments.
     try {
       await drivers.getDriver();
       drivers.refreshIndicators();
     } catch (error) {
-      log.warn("cannot load lockers in use before listening", {
+      log.warn("cannot load lockers in use before connecting", {
         error: describeError(error),
       });
     }
+    s7.start();
   }
-  // Before the loop starts, so a bind error is the first "last error" shown.
-  const serverHost = modbusServer
-    ? await (options.listen ?? startModbusServer)({
-        config: config.modbusServer,
-        unitId: config.modbus.unitId,
-        driver: modbusServer,
-        log,
-        access: createPlcAccess({ db, now, log }),
-      })
-    : null;
 
   const mailer = options.mailer ?? null;
   const alerter = mailer
@@ -118,7 +132,7 @@ export async function startPlcRuntime(
     lockersLoaded: drivers.lockersLoaded,
     refreshIndicators: drivers.refreshIndicators,
     identity,
-    ...(modbusServer ? { lastClient: () => modbusServer.lastClient() } : {}),
+    ...(s7 ? { lastExchange: () => isoOrNull(s7.lastExchangeAt()) } : {}),
     ...(alerter ? { onPlcState: alerter.observe } : {}),
     now,
     log,
@@ -138,8 +152,8 @@ export async function startPlcRuntime(
       backups.stop();
       await loop.stop();
       drivers.close();
+      await s7?.stop();
       await loop.drain();
-      await serverHost?.close();
       log.info("PLC runtime stopped");
     })();
     return stopped;
@@ -152,5 +166,9 @@ export async function startPlcRuntime(
     await stop();
     throw error;
   }
-  return { listenAddress, stop };
+  return { plcAddress: plcAddressOf(config), stop };
+}
+
+function isoOrNull(ms: number | null): string | null {
+  return ms === null ? null : new Date(ms).toISOString();
 }

@@ -28,7 +28,7 @@
     "@loker/core": "workspace:*",
     "@loker/drivers": "workspace:*",
     "@loker/mailer": "workspace:*",
-    "modbus-serial": "^8.0.25"
+    "nodes7": "0.3.18"
   },
   "devDependencies": {
     "@types/node": "^26.6.11"

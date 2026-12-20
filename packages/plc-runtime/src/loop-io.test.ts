@@ -8,27 +8,44 @@ import {
 } from "@loker/core";
 import { SimulatedDriver, failure, type LockerDriver } from "@loker/drivers";
 import { describe, expect, it } from "vitest";
-import { createPlcLoop, describeIdentity, IO_REQUEST_KEEP_MS } from "./loop.js";
+import {
+  createPlcLoop,
+  describeIdentity,
+  INFO_REFRESH_MS,
+  IO_REQUEST_KEEP_MS,
+} from "./loop.js";
 import type { RawIo } from "./raw-io.js";
 import { SimulatedRawIo } from "./raw-io.js";
 import { captureLog, fakeClock, fixture } from "./test-support.js";
 
 const ADMIN = { id: "admin-1", role: "admin" as const };
 
-function fakeIo(inputs: boolean[] = []): RawIo & { coils: number[] } {
-  const coils: number[] = [];
+function fakeIo(doors: boolean[] = []): RawIo & { opened: number[] } {
+  const opened: number[] = [];
   return {
-    coils,
-    async writeCoil(address) {
-      coils.push(address);
+    opened,
+    async requestOpen(slot) {
+      opened.push(slot);
     },
-    async readDiscreteInputs(address, length) {
-      return inputs.slice(address, address + length);
+    async readDoorBits(slot, count) {
+      return doors.slice(slot, slot + count);
     },
   };
 }
 
-function setup(options: { io?: RawIo; driver?: LockerDriver | null } = {}) {
+const S7_IDENTITY = {
+  driver: "s7" as const,
+  endpoint: "s7 10.0.0.5:102 rack 0 slot 1",
+  s7: { db: 10, cmdOffset: 0, fbOffset: 2 },
+};
+
+function setup(
+  options: {
+    io?: RawIo;
+    driver?: LockerDriver | null;
+    lastExchange?: () => string | null;
+  } = {},
+) {
   const clock = fakeClock();
   const f = fixture(clock.now());
   const log = captureLog();
@@ -41,7 +58,8 @@ function setup(options: { io?: RawIo; driver?: LockerDriver | null } = {}) {
     db: f.db,
     getDriver: async () => driver,
     ...(options.io ? { getRawIo: async () => options.io! } : {}),
-    identity: { driver: "modbus", endpoint: "tcp 10.0.0.5:502", unitId: 1 },
+    identity: S7_IDENTITY,
+    ...(options.lastExchange ? { lastExchange: options.lastExchange } : {}),
     lockersLoaded: () => lockers,
     now: clock.now,
     log,
@@ -77,20 +95,20 @@ function queue(
 }
 
 describe("loop io requests", () => {
-  it("pulses a coil and reads an input range", async () => {
+  it("requests an open of a slot and reads door bits of a slot range", async () => {
     const io = fakeIo([false, true, false, true]);
     const t = setup({ io });
-    const pulse = queue(t.db, t.clock.now(), "write_coil", 9);
+    const pulse = queue(t.db, t.clock.now(), "write_coil", 4);
     const read = queue(t.db, t.clock.now(), "read_inputs", 1, 3);
     await t.loop.tick();
-    expect(io.coils).toEqual([9]);
+    expect(io.opened).toEqual([4]);
     expect(getIoRequest(t.db, pulse, t.clock.now())?.status).toBe("done");
     expect(getIoRequest(t.db, read, t.clock.now())).toMatchObject({
       status: "done",
       values: [true, false, true],
     });
     expect(
-      t.log.lines.some((l) => l.message === "coil pulsed from Sistem page"),
+      t.log.lines.some((l) => l.message === "open requested from Sistem page"),
     ).toBe(true);
   });
 
@@ -102,19 +120,19 @@ describe("loop io requests", () => {
     expect(getIoRequest(t.db, read, t.clock.now())?.values).toEqual([true]);
   });
 
-  it("stores the Modbus error when a request fails", async () => {
+  it("stores the error when a request fails", async () => {
     const io: RawIo = {
-      writeCoil: async () => {
-        throw new Error("Modbus exception 2: illegal data address");
+      requestOpen: async () => {
+        throw new Error("register slot 5 has no locker");
       },
-      readDiscreteInputs: async () => [],
+      readDoorBits: async () => [],
     };
     const t = setup({ io });
-    const pulse = queue(t.db, t.clock.now(), "write_coil", 999);
+    const pulse = queue(t.db, t.clock.now(), "write_coil", 5);
     await t.loop.tick();
     expect(getIoRequest(t.db, pulse, t.clock.now())).toMatchObject({
       status: "failed",
-      error: "Modbus exception 2: illegal data address",
+      error: "register slot 5 has no locker",
     });
   });
 
@@ -150,9 +168,7 @@ describe("loop info", () => {
     await t.loop.start();
     await t.loop.stop();
     expect(getPlcLinkInfo(t.db)).toMatchObject({
-      driver: "modbus",
-      endpoint: "tcp 10.0.0.5:502",
-      unitId: 1,
+      ...S7_IDENTITY,
       pollMs: 200,
       lockersLoaded: 3,
       lastError: null,
@@ -179,83 +195,87 @@ describe("loop info", () => {
   });
 });
 
-describe("describeIdentity", () => {
-  const modbus = {
-    transport: "tcp" as const,
-    host: "192.168.10.5",
-    port: 502,
-    serialPath: null,
-    baud: 9600,
-    unitId: 3,
-    timeoutMs: 1000,
-  };
-
-  it("summarises tcp, rtu and the simulator", () => {
-    expect(describeIdentity({ driver: "modbus", modbus })).toEqual({
-      driver: "modbus",
-      endpoint: "tcp 192.168.10.5:502",
-      unitId: 3,
-    });
-    expect(
-      describeIdentity({
-        driver: "modbus",
-        modbus: { ...modbus, transport: "rtu", host: null, serialPath: "COM3" },
-      }).endpoint,
-    ).toBe("rtu COM3 9600");
-    expect(describeIdentity({ driver: "simulated", modbus })).toEqual({
-      driver: "simulated",
-      endpoint: "simulator",
-      unitId: null,
-    });
+describe("loop info, last S7 exchange", () => {
+  it("stores the last exchange and refreshes it every few seconds", async () => {
+    let last: string | null = null;
+    const t = setup({ lastExchange: () => last });
+    await t.loop.tick();
+    expect(getPlcLinkInfo(t.db)?.lastExchangeAt).toBeNull();
+    last = "2026-12-05T10:00:01.000Z";
+    t.clock.advance(INFO_REFRESH_MS - 1);
+    await t.loop.tick();
+    expect(getPlcLinkInfo(t.db)?.lastExchangeAt).toBeNull();
+    t.clock.advance(1);
+    await t.loop.tick();
+    expect(getPlcLinkInfo(t.db)?.lastExchangeAt).toBe(last);
   });
 
-  it("shows the listen address in Modbus server mode", () => {
+  it("does not rewrite the info when the exchange did not move", async () => {
+    const t = setup({ lastExchange: () => "2026-12-05T10:00:00.000Z" });
+    await t.loop.tick();
+    const written = getPlcLinkInfo(t.db);
+    t.clock.advance(INFO_REFRESH_MS * 3);
+    await t.loop.tick();
+    expect(getPlcLinkInfo(t.db)).toEqual(written);
+  });
+});
+
+describe("describeIdentity", () => {
+  const s7 = {
+    host: "192.168.10.5",
+    port: 102,
+    rack: 0,
+    slot: 1,
+    db: 10,
+    cmdOffset: 0,
+    fbOffset: 2,
+    timeoutMs: 2000,
+  };
+
+  it("summarises the S7 endpoint and data block, and the simulator", () => {
+    expect(describeIdentity({ driver: "s7", s7 })).toEqual({
+      driver: "s7",
+      endpoint: "s7 192.168.10.5:102 rack 0 slot 1",
+      s7: { db: 10, cmdOffset: 0, fbOffset: 2 },
+    });
     expect(
-      describeIdentity({
-        driver: "modbus-server",
-        modbus,
-        modbusServer: { host: "0.0.0.0", port: 502 },
-      }),
-    ).toEqual({
-      driver: "modbus-server",
-      endpoint: "listen 0.0.0.0:502",
-      unitId: 3,
+      describeIdentity({ driver: "s7", s7: { ...s7, host: null } }).endpoint,
+    ).toBe("s7 ?:102 rack 0 slot 1");
+    expect(describeIdentity({ driver: "simulated", s7 })).toEqual({
+      driver: "simulated",
+      endpoint: "simulator",
+      s7: null,
     });
   });
 });
 
 describe("SimulatedRawIo", () => {
   const lockers = [
-    { id: "A01", address: { coil: 10, doorInput: 20 } },
-    { id: "A02", address: { coil: 11, doorInput: 21 } },
+    { id: "A01", address: { coil: 1, doorInput: 20 } },
+    { id: "A02", address: { coil: 2, doorInput: 21 } },
   ];
 
-  it("unlocks the locker on a mapped coil and shows its door on the input", async () => {
+  it("unlocks the locker of a mapped slot and shows its door on that slot", async () => {
     const driver = new SimulatedDriver({ lockerIds: ["A01", "A02"] });
     const io = new SimulatedRawIo(driver, lockers);
-    await io.writeCoil(10, true);
-    await io.writeCoil(99, true);
-    await io.writeCoil(11, false);
-    expect(await io.readDiscreteInputs(19, 4)).toEqual([
-      false,
-      true,
-      false,
-      false,
-    ]);
+    await io.requestOpen(1);
+    await io.requestOpen(5);
+    expect(await io.readDoorBits(0, 4)).toEqual([false, true, false, false]);
   });
 
   it("reads false everywhere without a driver and surfaces driver errors", async () => {
-    expect(await new SimulatedRawIo(null, []).readDiscreteInputs(0, 2)).toEqual(
-      [false, false],
-    );
-    await new SimulatedRawIo(null, lockers).writeCoil(10, true);
+    expect(await new SimulatedRawIo(null, []).readDoorBits(0, 2)).toEqual([
+      false,
+      false,
+    ]);
+    await new SimulatedRawIo(null, lockers).requestOpen(1);
     const broken: LockerDriver = {
       unlock: async () => failure("door_stuck", "jammed"),
       readState: async () => failure("offline", "down"),
     };
     const io = new SimulatedRawIo(broken, lockers);
-    await expect(io.writeCoil(10, true)).rejects.toThrow("door_stuck: jammed");
-    await expect(io.readDiscreteInputs(0, 1)).rejects.toThrow("offline: down");
+    await expect(io.requestOpen(1)).rejects.toThrow("door_stuck: jammed");
+    await expect(io.readDoorBits(0, 1)).rejects.toThrow("offline: down");
   });
 });
 
