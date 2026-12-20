@@ -5,21 +5,16 @@
 
     .\deploy\windows\harden.ps1 -WebPort 3000 -ActiveStart 6 -ActiveEnd 23
 
-  Hanya bila apps\web\.env memakai DRIVER=modbus-server (PLC menyambung ke
-  service loker-web): buka port server Modbus untuk IP PLC saja. -PlcAddress
-  wajib; tidak ada aturan untuk "semua alamat" atau satu subnet.
-
-    .\deploy\windows\harden.ps1 -ModbusServerPort 502 -PlcAddress 192.168.20.5
-
-  DRIVER=simulated atau DRIVER=modbus tidak membuka port; jangan isi
-  -ModbusServerPort. Jangan pernah forward port ini di router.
+  Koneksi PLC (DRIVER=s7) adalah koneksi KELUAR dari PC ini ke PLC di TCP
+  port 102; Windows mengizinkan koneksi keluar secara bawaan, jadi tidak ada
+  port masuk yang dibuka untuk PLC. Aturan lama "Loker Web Modbus <port>" dari
+  versi Modbus dihapus bila masih ada. Isolasi PLC (VLAN atau switch sendiri,
+  hanya PC ini yang menjangkau port 102) diatur di jaringan, bukan di sini.
 #>
 param(
   [int]$WebPort = 3000,
   [int]$ActiveStart = 6,
-  [int]$ActiveEnd = 23,
-  [int]$ModbusServerPort = 0,
-  [string]$PlcAddress = ""
+  [int]$ActiveEnd = 23
 )
 
 $ErrorActionPreference = "Stop"
@@ -51,27 +46,15 @@ if (-not (Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue))
     -LocalPort $WebPort -Action Allow -Profile Private | Out-Null
 }
 
-if ($ModbusServerPort -gt 0) {
-  $ip = $null
-  if (-not $PlcAddress -or -not [System.Net.IPAddress]::TryParse($PlcAddress, [ref]$ip)) {
-    throw "-PlcAddress wajib berisi satu alamat IP PLC bila -ModbusServerPort diisi."
-  }
-  Write-Host "4b. Firewall: port Modbus $ModbusServerPort service loker-web (DRIVER=modbus-server), hanya dari PLC $PlcAddress"
-  $mbRule = "Loker Web Modbus $ModbusServerPort"
-  # Nama aturan versi lama, yang masih bisa mengizinkan seluruh subnet.
-  Remove-NetFirewallRule -DisplayName "Loker Modbus Server $ModbusServerPort" -ErrorAction SilentlyContinue
-  if (Get-NetFirewallRule -DisplayName $mbRule -ErrorAction SilentlyContinue) {
-    # Diulang dengan IP PLC lain: aturan lama dipersempit ke IP baru.
-    Set-NetFirewallRule -DisplayName $mbRule -RemoteAddress $PlcAddress -Profile Private
-  } else {
-    New-NetFirewallRule -DisplayName $mbRule -Direction Inbound -Protocol TCP `
-      -LocalPort $ModbusServerPort -RemoteAddress $PlcAddress -Action Allow -Profile Private | Out-Null
-  }
-}
+Write-Host "4b. Firewall: hapus aturan masuk Modbus versi lama (PLC kini lewat S7, koneksi keluar)"
+Get-NetFirewallRule -DisplayName "Loker Web Modbus *" -ErrorAction SilentlyContinue |
+  Remove-NetFirewallRule
+Get-NetFirewallRule -DisplayName "Loker Modbus Server *" -ErrorAction SilentlyContinue |
+  Remove-NetFirewallRule
 
 Write-Host "4c. Firewall: matikan aturan izin per program untuk node.exe (dibuat Windows saat Node pertama kali listen)"
-# Aturan program mengizinkan semua port node.exe dari semua alamat, termasuk
-# port Modbus. Akses masuk hanya lewat aturan port di atas.
+# Aturan program mengizinkan semua port node.exe dari semua alamat. Akses
+# masuk hanya lewat aturan port web di atas.
 Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue |
   Where-Object { $_.Program -like "*\node.exe" } |
   Get-NetFirewallRule |
@@ -84,4 +67,4 @@ Get-NetConnectionProfile | Format-Table Name, InterfaceAlias, NetworkCategory
 Write-Host ""
 Write-Host "Langkah manual (lihat docs/operasional.md bagian Deployment):"
 Write-Host "- BIOS: Restore on AC power loss = Power On."
-Write-Host "- PLC di NIC atau subnet terpisah, tidak terjangkau dari Wi-Fi pengguna."
+Write-Host "- PLC di NIC atau subnet terpisah, tidak terjangkau dari Wi-Fi pengguna; hanya PC ini yang boleh menjangkau port 102 PLC."

@@ -35,7 +35,7 @@ flowchart LR
     SCAN --> HMI
     HMI -- "halaman web /hmi" --> WEB
     WEB <--> DB
-    WEB <-- "Modbus" --> PLC
+    WEB <-- "S7 (PUT/GET)" --> PLC
     PLC --> SOL
     SEN --> PLC
     WEB -. "lupa password,<br/>alert PLC offline" .-> MAIL

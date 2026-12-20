@@ -6,10 +6,10 @@ Untuk operator di lokasi dan untuk serah terima. Semua perintah dijalankan dari 
 
 | Proses | Bentuk | Tugas |
 |---|---|---|
-| `loker-web` | Windows service (WinSW) | Satu proses: web di port 3000 (login, dashboard, API, SSE) dan PLC runtime di dalamnya (ambil perintah dari SQLite, kirim ke PLC lewat Modbus, baca sensor pintu, backup malam) |
+| `loker-web` | Windows service (WinSW) | Satu proses: web di port 3000 (login, dashboard, API, SSE) dan PLC runtime di dalamnya (ambil perintah dari SQLite, kirim ke PLC Siemens lewat S7 PUT/GET, baca sensor pintu, backup malam) |
 | `data\loker.db` | File SQLite (WAL) | Satu-satunya database, juga jalur perintah antara web dan PLC loop |
 
-PLC adalah satu-satunya perangkat yang dikendalikan. Di lokasi ada juga layar HMI dengan scanner barcode USB (lihat Alur pemakaian). Cek status service: `Get-Service loker-web`. Log ada di `data\logs\loker-web*.log`. Saat start, log menulis baris `PLC runtime starting` berisi driver, endpoint, alamat listen (`none` bila tidak ada port yang dibuka), dan `pollMs`. Pengaturan PLC yang tidak valid dicatat di log, web tetap jalan, dan PLC tampil "status tidak terbaca".
+PLC adalah satu-satunya perangkat yang dikendalikan. Di lokasi ada juga layar HMI dengan scanner barcode USB (lihat Alur pemakaian). Cek status service: `Get-Service loker-web`. Log ada di `data\logs\loker-web*.log`. Saat start, log menulis baris `PLC runtime starting` berisi driver, endpoint (`s7 <IP PLC>:102 rack 0 slot 1` atau `simulator`), dan `pollMs`. Pengaturan PLC yang tidak valid dicatat di log, web tetap jalan, dan PLC tampil "status tidak terbaca".
 
 ## Alur pemakaian
 
@@ -35,8 +35,8 @@ Hal yang perlu diketahui operator:
 3. Isi `apps\web\.env` dari `apps\web\.env.example`. Semua pengaturan, termasuk PLC, ada di file ini:
    - `PUBLIC_BASE_URL`: alamat PC di Wi-Fi lokasi (dipakai tautan lupa password), misalnya `http://192.168.1.10:3000`. Beri PC IP statis atau reservasi DHCP.
    - `ADMIN_EMAIL`, `ADMIN_PASSWORD`: admin pertama.
-   - PLC: `DRIVER=modbus` dan `MODBUS_*` sesuai PLC (loker-nx membaca PLC sebagai Modbus master, TCP atau RTU/RS485), atau `DRIVER=modbus-server` bila PLC yang menyambung ke PC (lihat Mode server Modbus). `DRIVER=simulated` untuk uji tanpa perangkat keras.
-4. PowerShell sebagai Administrator: `.\deploy\windows\harden.ps1` (tambah `-ModbusServerPort 502 -PlcAddress <IP PLC>` bila `DRIVER=modbus-server`), lalu `.\deploy\windows\install.ps1`. `install.ps1` membangun web dengan `pnpm nx run @loker/web:build` dan mendaftarkan service `loker-web`.
+   - PLC: `DRIVER=s7` dan `S7_HOST=<IP PLC>` (loker-nx menyambung ke PLC Siemens S7-1200/1500 lewat S7 PUT/GET, port 102; lihat Mode S7). `DRIVER=simulated` untuk uji tanpa perangkat keras. Pengaturan PLC juga bisa diisi belakangan di halaman Sistem.
+4. PowerShell sebagai Administrator: `.\deploy\windows\harden.ps1`, lalu `.\deploy\windows\install.ps1`. Tidak ada port masuk yang dibuka untuk PLC: loker-nx yang menyambung keluar ke PLC di port 102. `install.ps1` membangun web dengan `pnpm nx run @loker/web:build` dan mendaftarkan service `loker-web`.
 5. BIOS: nyala otomatis setelah listrik kembali.
 
 ### Upgrade ke alur barcode
@@ -56,12 +56,22 @@ Lokasi yang dipasang sebelum perubahan ini masih punya service kedua `loker-gate
 
 1. Hentikan dan hapus service lama: `Stop-Service loker-gateway; deploy\windows\loker-gateway.exe uninstall`. Kalau exe itu sudah tidak ada: `sc.exe delete loker-gateway`.
 2. Hapus `deploy\windows\loker-gateway.exe` dan `deploy\windows\loker-gateway.xml` bila masih ada.
-3. Pindahkan baris PLC (`DRIVER`, `POLL_MS`, `MODBUS_*`, `BACKUP_*`, `ALERT_AFTER_MS`, dan seterusnya) dari `apps\gateway\.env` ke `apps\web\.env`.
+3. Pindahkan baris PLC (`DRIVER`, `POLL_MS`, `BACKUP_*`, `ALERT_AFTER_MS`, dan seterusnya) dari `apps\gateway\.env` ke `apps\web\.env`. Baris `MODBUS_*` tidak dipindah: transport Modbus sudah diganti S7 (lihat Upgrade dari Modbus ke S7).
 4. Hapus folder `apps\gateway` yang tersisa (isinya tinggal `dist` dan `node_modules` yang tidak dilacak git).
 5. `git pull`, `pnpm install`, lalu `.\deploy\windows\install.ps1`.
-6. Bila `DRIVER=modbus-server`, jalankan lagi `.\deploy\windows\harden.ps1 -ModbusServerPort 502 -PlcAddress <IP PLC>`.
+6. Jalankan lagi `.\deploy\windows\harden.ps1` (menghapus aturan firewall Modbus versi lama bila ada).
 
 Tabel status lama diganti nama menjadi `plc_status` otomatis saat service start, datanya tetap.
+
+### Upgrade dari Modbus ke S7
+
+Berlaku untuk lokasi yang memakai `DRIVER=modbus` atau `DRIVER=modbus-server`. Versi ini menolak kedua nilai itu (PLC runtime tidak start dan log menyebut `DRIVER=s7`), jadi lakukan sebelum atau tepat setelah update:
+
+1. Program PLC diganti dengan versi S7 di `docs/plc/` (tanpa `MB_CLIENT`/`TCON`), PUT/GET diizinkan di CPU, `dbLoker` tidak optimized. Lihat [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) bagian 10.
+2. `apps\web\.env`: ganti `DRIVER` menjadi `s7`, isi `S7_HOST=<IP PLC>`, hapus semua baris `MODBUS_*` (tidak dibaca lagi).
+3. Pengaturan yang disimpan di halaman Sistem menimpa `.env`. Bila tabel `plc_settings` berisi `DRIVER=modbus` atau `modbus-server`, buka halaman Sistem, pilih Siemens S7, isi alamat PLC, lalu Save and restart. Baris lama `MODBUS_*` di tabel itu tidak dibaca lagi dan boleh dibiarkan.
+4. `.\deploy\windows\harden.ps1` menghapus aturan firewall masuk "Loker Web Modbus 502" yang tidak dibutuhkan lagi.
+5. Tabel `plc_clients` (persetujuan client Modbus) tetap ada di database sebagai riwayat dan tidak dipakai.
 
 ### Daftar periksa sebelum serah terima
 
@@ -75,7 +85,7 @@ Tabel status lama diganti nama menjadi `plc_status` otomatis saat service start,
 - [ ] Tidak ada file `.env` di repo git (`git status` bersih).
 - [ ] Wi-Fi loker memakai client isolation, atau web sudah HTTPS (lihat Keamanan jaringan).
 - [ ] Timer solenoid dan pelepas darurat sudah diuji di sisi PLC.
-- [ ] Bila `DRIVER=modbus-server`: port 502 hanya terbuka untuk IP PLC (lihat Keamanan port Modbus).
+- [ ] Bila `DRIVER=s7`: PLC di jaringan terpisah, hanya PC loker-nx yang bisa menjangkau port 102 PLC (lihat Keamanan S7).
 
 ### Keamanan jaringan
 
@@ -84,14 +94,14 @@ Tabel status lama diganti nama menjadi `plc_status` otomatis saat service start,
 - Web menolak start di production bila `ADMIN_PASSWORD` masih berisi contoh.
 - Service berjalan sebagai LocalSystem (bawaan WinSW). Untuk lokasi yang menuntut lebih, buat akun lokal tanpa hak admin, beri hak tulis hanya ke `data\`, lalu isi `<serviceaccount>` di `deploy\windows\loker-web.xml`.
 - `install.ps1` memeriksa SHA256 WinSW sebelum memakainya.
-- Mode `DRIVER=modbus-server` membuka port Modbus TCP (default 502) di PC. Modbus tidak punya autentikasi: siapa pun yang bisa menjangkau port itu bisa membuka loker. Port harus tetap di LAN/VLAN PLC, tidak terjangkau dari Wi-Fi pengguna, dan dibatasi firewall. PLC runtime hanya menjawab IP yang disetujui admin di halaman Sistem (atau `MODBUS_SERVER_ALLOW` bila diisi), tetapi IP bisa dipalsukan di segmen yang sama; lihat Keamanan port Modbus dan Persetujuan client PLC. `DRIVER=simulated` dan `DRIVER=modbus` tidak membuka port apa pun.
+- PLC runtime tidak membuka port apa pun di PC. Di mode `DRIVER=s7` loker-nx menyambung keluar ke PLC di port 102. S7 PUT/GET tidak punya autentikasi dan tidak dienkripsi: siapa pun yang bisa menjangkau port 102 PLC bisa membuka loker. Lihat Keamanan S7.
 
 ## Pekerjaan rutin
 
 ### Restart
 
 - Service: `Restart-Service loker-web`. Web dan PLC runtime restart bersama.
-- Restart aman: perintah yang sedang dikirim ditutup sebagai gagal, lalu status pintu dibaca ulang dari PLC. Perintah yang menunggu lebih dari 15 detik kedaluwarsa dan tidak dieksekusi belakangan. Saat berhenti, PLC runtime melepas port Modbus.
+- Restart aman: perintah yang sedang dikirim ditutup sebagai gagal, lalu status pintu dibaca ulang dari PLC. Perintah yang menunggu lebih dari 15 detik kedaluwarsa dan tidak dieksekusi belakangan. Saat berhenti, PLC runtime menulis `Cmd` sekali lagi tanpa permintaan buka, lalu menutup koneksi S7.
 - Restart PC: service hidup sendiri.
 
 ### Backup dan restore
@@ -104,26 +114,22 @@ Tabel status lama diganti nama menjadi `plc_status` otomatis saat service start,
 ### Halaman Sistem dan commissioning peta register
 
 Menu **Sistem** (khusus admin, `/app/system`) berisi:
-- **Koneksi PLC**: badge PLC online atau offline, driver, alamat koneksi (`tcp host:port`, `rtu COMx baud`, atau `listen host:port`), unit ID, error Modbus terakhir. Parameter koneksi tetap diatur di `apps\web\.env`, lalu `Restart-Service loker-web`.
-- **Permintaan koneksi PLC** (mode `modbus-server`): setujui, tolak, atau cabut IP client PLC. Lihat Persetujuan client PLC.
-- **Peta register**: slot tiap loker (0 sampai 5), dengan tombol Change slot. Di mode `modbus-server` slot menentukan bit loker di register `CMD` dan `FB` (lihat Mode server Modbus). Di mode master (`DRIVER=modbus`) slot adalah alamat coil buka, dan input pintu tetap memakai nilai yang tersimpan (tidak tampil lagi di form). PLC loop memuat peta baru dalam 5 detik.
-- **Alat uji I/O**: di mode master dan simulator, baca input (FC02) dan pulse coil (FC05) di alamat mana pun. Di mode `modbus-server`, baca bit `DOOR_OPEN` per slot dari `FB` terakhir dan kirim `OPEN_REQ` untuk satu slot (hanya slot yang punya loker). Ditolak selama PLC loop tidak berjalan.
+- **Koneksi PLC**: badge PLC online atau offline, driver, alamat koneksi (`s7 host:port rack r slot s` atau `simulator`), data block (`DB10, Cmd DBW0, Fb DBW2`), pertukaran terakhir (diperbarui tiap beberapa detik), dan error terakhir. Parameter koneksi diubah di form kartu ini (Save and restart) atau di `apps\web\.env`.
+- **Peta register**: slot tiap loker (0 sampai 5), dengan tombol Change slot. Slot menentukan bit loker di word `Cmd` dan `Fb` (lihat Mode S7). PLC loop memuat peta baru dalam 5 detik.
+- **Alat uji I/O**: baca bit `DOOR_OPEN` per slot dari `Fb` terakhir dan kirim `OPEN_REQ` untuk satu slot (hanya slot yang punya loker). Di simulator alat yang sama bekerja pada pintu simulasi, untuk latihan. Ditolak selama PLC loop tidak berjalan.
 
-Langkah commissioning di lokasi (mode `modbus-server`):
-1. Pastikan Koneksi PLC menampilkan PLC online. Kalau offline, baca Error terakhir (`no Modbus client request` berarti PLC belum mengirim request atau IP belum disetujui; `PLC not responding` berarti request masuk tetapi `PLC_HB` tidak berganti).
+Langkah commissioning di lokasi (mode `s7`):
+1. Pastikan Koneksi PLC menampilkan PLC online dan Last exchange maju. Kalau offline, baca Error terakhir dan cocokkan dengan tabel di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) bagian 14 (misalnya `bad quality` berarti PUT/GET belum diizinkan atau data block salah; `PLC not responding` berarti komunikasi jalan tetapi `PLC_HB` tidak berganti).
 2. Di Read door bits, nyalakan Watch every second. Buka pintu satu per satu dengan kunci manual dan catat slot yang jadi ON.
 3. Di Request open, kirim `OPEN_REQ` ke tiap slot dan lihat pintu mana yang terbuka.
 4. Bila ada loker yang tertukar, betulkan lewat Change slot di peta register. Untuk menukar slot dua loker, pindahkan salah satunya ke slot kosong dulu. Bila keenam slot terpakai, yang ditukar adalah kabel atau urutan loker di program PLC.
 5. Uji tiap loker: Buka dari tabel loker di Kelola, lalu satu putaran Simpan dan Ambil lewat scan di HMI.
-
-Di mode master alurnya sama dengan Baca input dan Pulse coil. Alamat di sana adalah alamat protokol Modbus (mulai dari 0). Kalau programmer PLC memberi alamat gaya 00001/10001, kurangi 1 dan buang digit awalnya.
 
 ### Email (SMTP)
 
 Isi `SMTP_*` dan `MAIL_FROM` di `apps\web\.env`, lalu `Restart-Service loker-web`. Tanpa `SMTP_HOST`, email mati dan sistem tetap jalan.
 - **Lupa password**: tombol di halaman masuk. Tautan berlaku 30 menit dan sekali pakai. Butuh `PUBLIC_BASE_URL`.
 - **Alert PLC**: semua admin menerima email bila PLC offline lebih dari `ALERT_AFTER_MS` (default 1 menit), dan sekali lagi saat PLC kembali. Dikirim oleh PLC runtime. Kalau service atau PC mati (atau listrik padam), tidak ada email sama sekali.
-- **Client PLC baru**: di mode `modbus-server`, admin menerima email saat IP baru menunggu persetujuan.
 - Untuk uji di PC pengembang: jalankan Papercut SMTP, isi `SMTP_HOST=localhost` dan `SMTP_PORT=25`. Semua email tertangkap di Papercut, tidak ada yang keluar ke internet.
 - Kalau email tidak sampai, cek log `loker-web` (`alert email failed` atau `[mail]`).
 
@@ -158,7 +164,7 @@ Tab Audit menampilkan 100 kejadian terakhir: siapa, aksi, loker, hasil. Aksi pen
 | `unlock_done`, `unlock_failed` | Hasil dari PLC loop |
 | `unlock_expired` | PLC loop tidak mengambil perintah dalam 15 detik |
 | `locker_rewire` | Slot (coil) loker diubah |
-| `io_write_coil` | Admin mengirim pulse coil (mode master) atau `OPEN_REQ` (mode `modbus-server`) dari halaman Sistem |
+| `io_write_coil` | Admin mengirim `OPEN_REQ` untuk satu slot dari halaman Sistem (nama aksi tetap dari versi pertama) |
 | `password_reset_request` ok / denied | Permintaan tautan lupa password (denied = email tidak terdaftar) |
 | `password_reset` | Password diganti lewat tautan, semua sesi pengguna itu keluar |
 | `password_change` ok / denied | Pengguna mengganti password sendiri (denied = password lama salah) |
@@ -168,81 +174,52 @@ Tab Audit menampilkan 100 kejadian terakhir: siapa, aksi, loker, hasil. Aksi pen
 
 Audit lengkap ada di tabel `audit_log` pada `data\loker.db`.
 
-## Mode server Modbus (PLC/UWP sebagai client)
+## Mode S7 (Siemens PUT/GET)
 
-Dipakai bila PLC (misalnya Carlo Gavazzi UWP 4.0 atau Siemens S7-1200/1500) yang menyambung ke PC sebagai Modbus client, bukan loker-nx yang membaca PLC. PLC runtime di service `loker-web` menjadi Modbus TCP server dan PLC membaca serta menulis register di sana. Mode master (`DRIVER=modbus`) tetap ada dan tidak berubah. Hanya mode ini yang membuka port TCP.
+loker-nx menjadi S7 client yang aktif: PLC runtime di service `loker-web` menyambung ke CPU Siemens S7-1200/1500 di TCP port 102 (rack 0, slot 1) dan tiap `POLL_MS` membaca serta menulis dua word di data block `dbLoker`. PLC tidak memakai `MB_CLIENT` atau `TCON` dan tidak perlu tahu alamat PC.
 
-Spesifikasi untuk programmer PLC (6 loker, Siemens MB_CLIENT, uji bangku) ada di [spesifikasi-register-plc.md](spesifikasi-register-plc.md), peta register v2. Ketentuannya ditetapkan dari sisi loker-nx: unit id 1, dua holding register (`CMD` di alamat 0, `FB` di alamat 1), pulse solenoid 2 detik milik PLC, handshake `OPEN_REQ`/`OPEN_ACK`, `DOOR_OPEN` 1 = terbuka, dan heartbeat dua arah. Peta coil v1 di [spesifikasi-plc-siemens.md](spesifikasi-plc-siemens.md) sudah tidak berlaku sejak 2026-12-20.
+Spesifikasi untuk programmer PLC (data block, bit, handshake, pengaturan TIA Portal wajib, keamanan, uji bangku dengan Wireshark) ada di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md); program SCL siap impor di `docs/plc/`. Isi bit, handshake `OPEN_REQ`/`OPEN_ACK`, `DOOR_OPEN` 1 = terbuka, dan heartbeat dua arah sama dengan peta register v2 Modbus sebelumnya ([spesifikasi-register-plc.md](spesifikasi-register-plc.md), kini riwayat).
 
 ### Pengaturan
 
-Di `apps\web\.env`, lalu `Restart-Service loker-web`:
+Di halaman Sistem (kartu PLC connection, Save and restart) atau di `apps\web\.env` lalu `Restart-Service loker-web`. Nilai di halaman Sistem menimpa `.env`.
 
 | Variabel | Default | Arti |
 |---|---|---|
-| `DRIVER` | | Isi `modbus-server` |
-| `MODBUS_SERVER_HOST` | `0.0.0.0` | Alamat listen. Isi IP PC di jaringan PLC (NIC yang menghadap PLC), bukan `0.0.0.0` |
-| `MODBUS_SERVER_PORT` | `502` | Port TCP |
-| `MODBUS_UNIT_ID` | `1` | Unit id yang dijawab PLC runtime, ditambah 255 (konvensi Modbus TCP untuk "tanpa unit id"). Request dengan unit id lain tidak dijawab. `0` atau `255` = jawab semua unit id |
-| `MODBUS_SERVER_UNIT_ANY` | `false` | `true` = jawab semua unit id, misalnya bila PLC mengirim 0 |
-| `MODBUS_SERVER_ONLINE_MS` | `10000` | PLC dianggap online selama ada request valid dalam N ms. Terpisah dari itu, `PLC_HB` harus berganti dalam 10 detik (tetap, tidak bisa diatur) |
-| `MODBUS_SERVER_ALLOW` | kosong | Override statis: IP client yang boleh menyambung, dipisah koma. Kalau diisi, hanya IP ini yang dijawab, koneksi lain langsung diputus, dan persetujuan di halaman Sistem tidak dipakai. Kosong = pakai persetujuan admin (lihat Persetujuan client PLC) |
+| `DRIVER` | `simulated` | Isi `s7` |
+| `S7_HOST` | kosong | IP PLC. Wajib untuk `s7` |
+| `S7_PORT` | `102` | Port S7 (ISO-on-TCP) |
+| `S7_RACK`, `S7_SLOT` | `0`, `1` | Rack dan slot CPU (S7-1200/1500) |
+| `S7_DB` | `10` | Nomor data block `dbLoker` |
+| `S7_CMD_OFFSET`, `S7_FB_OFFSET` | `0`, `2` | Byte offset word `Cmd` (loker-nx menulis) dan `Fb` (PLC menulis). Minimal 2 byte terpisah |
+| `S7_TIMEOUT_MS` | `2000` | Batas waktu tiap connect, baca, dan tulis |
+| `POLL_MS` | `200` | Interval satu pertukaran (baca `Cmd`+`Fb`, tulis `Cmd` bila perlu) |
 
-### Persetujuan client PLC
+### Data block dan perilaku
 
-Modbus TCP tidak punya login, jadi satu-satunya kontrol adalah IP client. Dengan `MODBUS_SERVER_ALLOW` kosong, PLC runtime hanya menjawab IP yang disetujui admin:
+| Word | Alamat default | Ditulis oleh | Isi |
+|---|---|---|---|
+| `dbLoker.Cmd` | DB10.DBW0 | loker-nx | bit 2s = `OPEN_REQ`, bit 2s+1 = `IN_USE`, bit 15 = `SYS_HB` (berganti tiap 1 detik) |
+| `dbLoker.Fb` | DB10.DBW2 | PLC | bit 2s = `OPEN_ACK`, bit 2s+1 = `DOOR_OPEN` (1 = terbuka), bit 15 = `PLC_HB` |
 
-1. PLC (atau perangkat lain) menyambung dan mengirim request. PLC runtime tidak menjawab dan tidak menyentuh register apa pun. Alamat IP dan unit id yang terlihat dicatat satu baris per IP di tabel `plc_clients` (paling banyak satu tulisan per IP tiap 10 detik, paling banyak 200 baris; baris pending atau ditolak yang paling lama dibuang).
-2. Halaman Sistem, kartu **Permintaan koneksi PLC**, menampilkan IP itu di **Menunggu persetujuan** dengan unit id, waktu pertama dan terakhir terlihat, dan jumlah percobaan. Admin juga dapat email saat ada IP baru (kalau SMTP aktif).
-3. Admin menekan **Setujui** (ada dialog konfirmasi) atau **Tolak**. IP yang disetujui pindah ke **Diizinkan**; IP yang ditolak masuk daftar Ditolak yang bisa dibuka lagi dan disetujui belakangan.
-4. PLC runtime membaca ulang daftar tiap 3 detik, jadi tanpa restart. Setelah disetujui, client yang masih mencoba langsung dilayani pada request berikutnya.
-5. **Cabut** (dengan konfirmasi) memutus client itu pada request berikutnya dan memindahkannya ke Ditolak. Semua keputusan masuk audit log (`plc_client_approve`, `plc_client_reject`, `plc_client_revoke`).
+Slot s = kolom slot loker (0 sampai 5, loker n = s + 1).
 
-Aturan lain: request dengan unit id selain `MODBUS_UNIT_ID` dan 255 tetap diabaikan walau IP-nya disetujui (kecuali `MODBUS_SERVER_UNIT_ANY=true`). Unit id yang dikirim client yang menunggu persetujuan tetap dicatat, apa pun nilainya. Status PLC online dan Client PLC di halaman Sistem hanya menghitung client yang disetujui.
-
-Batas yang jujur: ini kontrol berdasarkan IP, bukan identitas. Perangkat lain di segmen jaringan yang sama bisa memalsukan IP PLC yang sudah disetujui. Karena itu PLC tetap harus di switch atau VLAN sendiri, dan aturan firewall `harden.ps1 -PlcAddress` tetap dipasang. Persetujuan mencegah perangkat asing yang tidak sengaja atau iseng terhubung, bukan penyerang yang ada di dalam segmen PLC.
-
-### Peta register (v2)
-
-Kontrak lengkapnya di [spesifikasi-register-plc.md](spesifikasi-register-plc.md). Ringkasnya, alamat protokol Modbus mulai dari 0, slot s = kolom slot loker (0 sampai 5, loker n = s + 1):
-
-| Alamat | Nama | Siapa menulis | Function code | Isi |
-|---|---|---|---|---|
-| Holding register 0 | `CMD` | loker-nx | PLC membaca dengan FC03. Tulisan PLC ke sini diabaikan | bit 2s = `OPEN_REQ`, bit 2s+1 = `IN_USE`, bit 15 = `SYS_HB` (berganti tiap 1 detik) |
-| Holding register 1 | `FB` | PLC | FC06 (atau FC16), selalu seluruh 16 bit | bit 2s = `OPEN_ACK`, bit 2s+1 = `DOOR_OPEN` (1 = terbuka), bit 15 = `PLC_HB` |
-| Alamat lain, coil, discrete input, input register | | | | Dibaca 0. Tulis diterima dan diabaikan, tanpa exception |
-
-Perilaku:
-- Saat ada perintah Buka, PLC runtime mengatur `OPEN_REQ` slot itu ke 1. PLC memberi pulse solenoid lalu mengatur `OPEN_ACK` = 1. Begitu PLC runtime melihat ack, `OPEN_REQ` kembali 0 dan perintah ditandai selesai. PLC mengembalikan `OPEN_ACK` ke 0 setelah melihat `OPEN_REQ` = 0.
-- Bila ack tidak datang sebelum perintah kedaluwarsa (15 detik sejak dibuat), `OPEN_REQ` dikembalikan ke 0 dan perintah gagal dengan `io_error`, sama seperti mode master. Pengecualian yang sama berlaku: bila PLC sudah melaporkan pintu terbuka, perintah dianggap berhasil.
-- Permintaan baru untuk loker yang `OPEN_ACK`-nya masih 1 (ack lama belum turun) baru dikirim setelah PLC menurunkan ack itu, supaya ack lama tidak dianggap jawaban permintaan baru.
-- Saat PLC offline atau tidak merespons, Buka langsung gagal dengan kode `offline` dan `OPEN_REQ` tidak dinaikkan.
-- `IN_USE` = 1 untuk loker yang sedang dipakai (tahap apa pun), dibaca ulang dari database tiap tick PLC loop (`POLL_MS`) dan sekali sebelum server mulai listen. PLC menyalakan LED loker dari bit ini.
-- Saat service start atau restart, semua `OPEN_REQ` mulai dari 0.
-- Status pintu tampil "?" sampai PLC menulis `FB`, dan kembali "?" bila PLC hilang lebih lama dari `MODBUS_SERVER_ONLINE_MS`. Perubahan `DOOR_OPEN` dari 1 ke 0 (pintu dibuka lalu ditutup) yang menyimpan atau melepas pemakaian, sama seperti mode lain.
-- PLC online selama ada request valid (unit id cocok, IP disetujui) dalam `MODBUS_SERVER_ONLINE_MS` **dan** `PLC_HB` berganti dalam 10 detik. Bila request masih masuk tetapi `PLC_HB` diam 10 detik (program PLC macet), PLC ditandai offline dengan Error terakhir `PLC not responding: PLC_HB (FB bit 15) has not changed for 10000 ms`, dan pulih sendiri saat bit itu berganti lagi. Event `plc_offline`, alert email, dan halaman Sistem bekerja seperti mode master.
-- Halaman Sistem, Koneksi PLC: driver `Modbus server (PLC sebagai client)`, alamat `listen host:port`, unit id, Client PLC (IP client saat status terakhir ditulis), dan Error terakhir. Port yang sudah dipakai program lain (`EADDRINUSE`) atau ditolak (`EACCES`) muncul di Error terakhir dan di log `loker-web`; PLC runtime mencoba listen lagi tiap 10 detik tanpa restart.
+- Tiap pertukaran membaca `Cmd` dan `Fb` dalam satu request S7, lalu menulis `Cmd` bila nilainya berubah, setelah koneksi (ulang), dan paling jarang tiap 1 detik.
+- Saat ada perintah Buka, PLC runtime mengatur `OPEN_REQ` slot itu ke 1. PLC memberi pulse solenoid lalu mengatur `OPEN_ACK` = 1. Begitu PLC runtime melihat ack, `OPEN_REQ` kembali 0 dan perintah ditandai selesai.
+- Bila ack tidak datang sebelum perintah kedaluwarsa (15 detik sejak dibuat), `OPEN_REQ` dikembalikan ke 0 dan perintah gagal dengan `io_error`, kecuali PLC sudah melaporkan pintu terbuka.
+- Permintaan baru untuk loker yang `OPEN_ACK`-nya masih 1 (ack lama belum turun) baru dikirim setelah PLC menurunkan ack itu.
+- Saat PLC offline atau tidak merespons, Buka langsung gagal dengan kode `offline`.
+- `IN_USE` = 1 untuk loker yang sedang dipakai, dibaca ulang dari database tiap tick dan sekali sebelum koneksi pertama. PLC menyalakan LED dari bit ini.
+- Saat service start atau menyambung ulang, `Cmd` langsung ditulis dengan semua `OPEN_REQ` = 0. Saat berhenti dengan rapi, `Cmd` ditulis sekali lagi tanpa `OPEN_REQ`.
+- PLC offline begitu satu baca atau tulis S7 gagal (Error terakhir berisi alasannya), lalu PLC runtime menyambung ulang setelah 1, 2, 4, 8, lalu tiap 10 detik. Bila komunikasi berhasil tetapi `PLC_HB` diam 10 detik (CPU STOP atau program macet), PLC ditandai offline dengan Error terakhir `PLC not responding: PLC_HB (FB bit 15) has not changed for 10000 ms`, dan pulih sendiri. Event `plc_offline`, status pintu "?", dan alert email bekerja seperti biasa.
 - Loker dengan slot di luar 0 sampai 5 (data lama) membuat peta loker tidak dimuat; halaman Sistem menampilkan peringatan sampai slotnya dipindah.
 
-### Contoh konfigurasi client Modbus umum (misalnya UWP 4.0 IDE)
+### Keamanan S7
 
-Untuk PLC selain Siemens yang menjadi Modbus TCP client ke PC loker-nx (IP statis PC di jaringan PLC, port `502`, unit id `1`), buat dua job yang bergantian, satu putaran paling lama 500 ms:
-
-| Job | Function code | Alamat | Isi |
-|---|---|---|---|
-| Baca `CMD` | Read holding registers (0x03) | 0, jumlah 1 | Ambil `OPEN_REQ`, `IN_USE`, `SYS_HB` |
-| Tulis `FB` | Write single register (0x06) | 1 | Seluruh kata `FB`: `OPEN_ACK`, `DOOR_OPEN`, `PLC_HB` |
-
-Logika per loker dan heartbeat mengikuti [spesifikasi-register-plc.md](spesifikasi-register-plc.md) bagian 5 sampai 9. Bila IDE menampilkan alamat gaya 40001, `CMD` = 40001 dan `FB` = 40002. Konfigurasi ini belum diuji pada UWP sungguhan.
-
-### Keamanan port Modbus
-
-- Port 502 (`MODBUS_SERVER_PORT`) hanya boleh terjangkau dari IP PLC. Modbus tidak punya autentikasi: siapa pun yang bisa menjangkau port ini bisa membuka loker.
-- Firewall Windows: `.\deploy\windows\harden.ps1 -ModbusServerPort 502 -PlcAddress 192.168.20.5` membuat aturan inbound TCP 502 bernama "Loker Web Modbus 502" hanya dari IP PLC, profil Private. `-PlcAddress` wajib; tidak ada aturan untuk satu subnet atau semua alamat. Skrip ini juga menghapus aturan versi lama yang lebih lebar dan mematikan aturan izin per program untuk `node.exe`, jadi yang berlaku hanya aturan port.
-- Idealnya PLC di NIC atau VLAN sendiri, terpisah dari Wi-Fi pengguna. Isi `MODBUS_SERVER_HOST` dengan IP PC di jaringan PLC, bukan `0.0.0.0`.
-- Jangan pernah forward atau port-map port ini di router.
-- Persetujuan client di halaman Sistem (atau `MODBUS_SERVER_ALLOW`) adalah lapis kedua, bukan pengganti firewall.
-- Di mode simulator (`DRIVER=simulated`) dan mode master (`DRIVER=modbus`) tidak ada port yang dibuka.
+- S7 PUT/GET tidak punya login dan tidak dienkripsi. Siapa pun yang bisa menjangkau port 102 PLC bisa membaca dan menulis data block, artinya bisa membuka loker.
+- PLC harus di switch atau VLAN sendiri bersama PC loker-nx saja, tidak terjangkau dari Wi-Fi pengguna atau jaringan kantor. Bila switch mendukung ACL, izinkan TCP 102 ke PLC hanya dari IP PC loker-nx.
+- Jangan pernah forward atau port-map port 102 PLC di router, dan jangan sambungkan jaringan PLC ke internet.
+- PC loker-nx tidak membuka port masuk untuk PLC; `harden.ps1` tidak punya aturan PLC dan menghapus aturan Modbus versi lama.
 
 ## Skenario kegagalan
 
@@ -267,4 +244,4 @@ Pada database kosong, demo menambahkan enam loker dan delapan pengguna `demo1` s
 
 ### Koneksi PLC
 
-Parameter koneksi (mode, alamat, port, unit ID, interval baca) diubah di halaman Sistem, kartu Koneksi PLC, dan disimpan di database. Menyimpan memulai ulang koneksi PLC di dalam service web; koneksi putus sebentar. Nilai yang tersimpan menimpa isian di `apps/web/.env`. Status koneksi PLC hanya tampil di halaman Sistem; dashboard, layar dinding, dan sisi pengguna tidak menampilkannya.
+Parameter koneksi (mode, alamat PLC, port, rack, slot, data block, offset, timeout, interval baca) diubah di halaman Sistem, kartu Koneksi PLC, dan disimpan di database. Menyimpan memulai ulang koneksi PLC di dalam service web; koneksi putus sebentar. Nilai yang tersimpan menimpa isian di `apps/web/.env`. Status koneksi PLC hanya tampil di halaman Sistem; dashboard, layar dinding, dan sisi pengguna tidak menampilkannya.

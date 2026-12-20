@@ -1,67 +1,51 @@
 # Paket untuk programmer PLC (loker-nx)
 
-Isi folder ini adalah semua yang dibutuhkan untuk menulis dan mencoba program PLC sisi loker. Baca `../spesifikasi-register-plc.md` lebih dulu; dokumen itu adalah kontrak register, folder ini berisi kodenya.
+Isi folder ini adalah semua yang dibutuhkan untuk menulis dan mencoba program PLC sisi loker. Baca `../spesifikasi-s7-plc.md` lebih dulu; dokumen itu adalah kontraknya (data block, bit, handshake, pengaturan TIA Portal, keamanan), folder ini berisi kodenya.
 
 | Berkas | Isi |
 |---|---|
-| `../spesifikasi-register-plc.md` | Peta register v2 (`CMD`, `FB`), handshake, aturan, uji bangku |
-| `loker-plc.scl` | Program SCL lengkap: `dbLoker`, `FB_Locker`, `FB_LokerComm`, `iDB_LokerComm` |
+| `../spesifikasi-s7-plc.md` | Koneksi S7 (PUT/GET), `dbLoker.Cmd` dan `dbLoker.Fb`, handshake, pengaturan TIA Portal wajib, keamanan, uji bangku |
+| `loker-plc.scl` | Program SCL lengkap: `dbLoker`, `FB_Locker`, `FB_LokerLogic`, `iDB_LokerLogic` |
 | `OB1-main.scl` | Isi OB1 yang memanggil program dan menghubungkan I/O fisik |
-| `../../scripts/plc-bench-server.mjs` | Server Modbus uji di PC, berperilaku seperti loker-nx v2 |
 
-**Status kode: belum dikompilasi di TIA Portal.** Ditulis tanpa akses ke TIA Portal, jadi kemungkinan ada penyesuaian kecil (tipe parameter, nama instruksi per versi). Kirim setiap pesan error compiler apa adanya, supaya sumbernya diperbaiki. Hal yang sudah teruji adalah sisi server uji (lihat bagian Server uji).
+Program ini **tidak memakai Modbus dan tidak punya instruksi komunikasi** (`TCON`, `MB_CLIENT`, `PUT`, `GET`). loker-nx sendiri yang menyambung ke CPU di port 102 dan membaca serta menulis `dbLoker`.
+
+**Status kode: belum dikompilasi di TIA Portal.** Ditulis tanpa akses ke TIA Portal, jadi kemungkinan ada penyesuaian kecil (tipe parameter, nama instruksi per versi). Kirim setiap pesan error compiler apa adanya, supaya sumbernya diperbaiki. Logika program ini (bukan kodenya) sudah dijalankan dalam test otomatis loker-nx sebagai port JavaScript, lihat bagian 4.
 
 ## 1. Mengimpor program ke TIA Portal
 
-1. Buat proyek untuk CPU S7-1200 atau S7-1500. Aktifkan PROFINET dan beri CPU IP di jaringan yang sama dengan PC uji.
+1. Buat proyek untuk CPU S7-1200 atau S7-1500. Aktifkan PROFINET dan beri CPU IP statis di jaringan yang sama dengan PC loker-nx (atau PC uji).
 2. Di project tree: **External source files**, **Add new external file**, pilih `loker-plc.scl`.
-3. Klik kanan berkas itu, **Generate blocks from source**. Blok yang dibuat: `dbLoker`, `FB_Locker`, `FB_LokerComm`, `iDB_LokerComm`.
-4. Buka OB1 (Main), tambahkan network SCL, tempel isi `OB1-main.scl`.
-5. Sesuaikan di `dbLoker` (nilai awal): `Connect.InterfaceId` (hardware identifier interface PROFINET, lihat PLC tags, System constants) dan `Connect.RemoteAddress` (IP PC loker-nx atau PC uji).
-6. Atur `InvertDoor` di OB1 sesuai kabel limit switch (lihat spesifikasi bagian 14, butir 1).
-7. Kompilasi dan unduh ke CPU.
+3. Klik kanan berkas itu, **Generate blocks from source**. Blok yang dibuat: `dbLoker`, `FB_Locker`, `FB_LokerLogic`, `iDB_LokerLogic`.
+4. Beri `dbLoker` nomor **10** (Properties > General > Number, manual). Nomor lain boleh, asal diisi juga di halaman Sistem loker-nx (`S7_DB`).
+5. Buka `dbLoker` dan pastikan **Optimized block access tidak dicentang** (Properties > Attributes) dan kolom Offset menunjukkan `Cmd` = 0.0, `Fb` = 2.0.
+6. Buka OB1 (Main), tambahkan network SCL, tempel isi `OB1-main.scl`. Atur `InvertDoor` sesuai kabel limit switch (spesifikasi bagian 15, butir 1).
+7. CPU > Properties > Protection & Security > Connection mechanisms: centang **"Permit access with PUT/GET communication from remote partner"**. Untuk uji bangku, Access level = Full access (spesifikasi bagian 10).
+8. Kompilasi, lalu download **hardware dan software** ke CPU.
 
-Bila versi `MB_CLIENT` tidak mengenal mode 103 dan 106, ubah di `dbLoker`: `Cfg.ReadMode := 0`, `Cfg.ReadAddr := 40001`, `Cfg.WriteMode := 1`, `Cfg.WriteAddr := 40002`, lalu cocokkan alamat dan function code di Wireshark (spesifikasi bagian 10 dan 12).
+## 2. Mencoba dengan PLCSIM
 
-## 2. Server uji di PC (tanpa loker-nx)
+S7-PLCSIM klasik tidak menerima koneksi dari luar lewat jaringan, jadi loker-nx tidak bisa menyambung ke sana. Pilihannya:
 
-Server uji meniru loker-nx v2 sehingga program PLC bisa dicoba sekarang. Isinya: register `CMD` dan `FB`, heartbeat tiap detik, pembatalan `OPEN_REQ` setelah `ACK` terlihat, pembatalan setelah 15 detik tanpa ack, dan peringatan di layar bila PLC berhenti membaca atau `PLC_HB` berhenti berganti.
+- **PLCSIM Advanced** (S7-1500, berlisensi): buat instance dengan mode komunikasi TCP/IP (`PLCSIM Virtual Ethernet Adapter`), beri IP, download program. loker-nx menyambung ke IP instance itu, rack 0 slot 1. Langkah uji sama dengan bagian 3.
+- **Tanpa PLC dan tanpa PLCSIM Advanced**: watch table saja. Jalankan program di PLCSIM, ubah `"dbLoker".Cmd` dari watch table (misalnya `16#8001` lalu `16#0001` bergantian untuk meniru `SYS_HB`) dan amati `Fb`, solenoid, dan LED. Ini menguji logika, bukan koneksi S7.
 
-Cara menjalankan, dari repo (setelah `pnpm install`):
+## 3. Mencoba dengan CPU sungguhan
 
-```
-node scripts/plc-bench-server.mjs
-```
+1. Sambungkan PC loker-nx dan CPU di switch yang sama (subnet sama). Dari PC: `Test-NetConnection <IP PLC> -Port 102` harus `TcpTestSucceeded : True`.
+2. Di loker-nx, halaman Sistem, kartu PLC connection: Connection mode = Siemens S7, PLC address = IP CPU, rack 0, slot 1, data block 10, Cmd offset 0, Fb offset 2. Simpan.
+3. Dalam beberapa detik kartu menampilkan PLC online dan Last exchange maju. Bila tidak, baca Last error dan cocokkan dengan tabel di spesifikasi bagian 14.
+4. Wireshark dengan filter `s7comm`: tiap sekitar 200 ms ada "Read Var" DB10 byte 0 panjang 4, dan "Write Var" DB10 byte 0 panjang 2 saat `Cmd` berubah (spesifikasi bagian 13).
+5. Jalankan tabel uji di spesifikasi bagian 13 dengan alat uji I/O di halaman Sistem (Read door bits, Request open).
 
-Cara menjalankan sebagai berkas lepas (tanpa repo): letakkan `plc-bench-server.mjs` dan `package.json` (`{"type":"module","dependencies":{"modbus-serial":"^8.0.25"}}`) dalam satu folder, lalu:
+## 4. Apa yang sudah teruji, apa yang belum
 
-```
-npm install
-node plc-bench-server.mjs
-```
+Sudah, di test otomatis loker-nx (`packages/plc-runtime/src/s7-integration.test.ts` dan `fake-s7-plc.test.ts`):
 
-Opsi: `--port 502` (bawaan 502; pakai 1502 bila port sibuk atau loker-nx jalan di PC yang sama), `--host 0.0.0.0`, `--unit 1`. IP PC ini adalah `RemoteAddress` di PLC. Buka port TCP 502 di firewall Windows untuk IP PLC.
+- Client S7 loker-nx (`nodes7` 0.3.18) menyambung, membaca, dan menulis ke CPU S7 tiruan yang ditulis di repo (TPKT, COTP, S7 setup communication, read var, write var pada satu DB).
+- Port JavaScript dari logika `FB_LokerLogic` dan `FB_Locker` di file ini berjalan di atas data block tiruan itu: simpan dan ambil lewat `OPEN_REQ`/`OPEN_ACK`/`DOOR_OPEN`, `PLC_HB` yang diam (CPU STOP) membuat loker-nx menandai PLC tidak merespons, koneksi putus lalu pulih, dan watchdog `SYS_HB` mematikan LED saat loker-nx berhenti.
 
-Perintah di konsol server uji:
+Belum:
 
-| Perintah | Fungsi |
-|---|---|
-| `open 2` atau `open all` | Menyalakan `OPEN_REQ` loker 2 (atau semua) |
-| `use 1 on` / `use 1 off` | Menyalakan atau mematikan `IN_USE` (lampu loker 1) |
-| `status` | Menampilkan `CMD`, `FB`, dan semua bit |
-| `help`, `quit` | Bantuan, keluar |
-
-Contoh uji: ketik `open 2`. PLC harus menyalakan Q0.1 selama 2 detik, lalu server menampilkan `ack A02 ACK=1` dan `open A02 done: OPEN_REQ cleared after ACK`. Ketik `use 1 on`: LED Q0.6 menyala. Tekan limit switch I0.1: server menampilkan `door A02 OPEN`.
-
-Yang teruji: server uji dicoba dengan klien Modbus yang meniru PLC (9 pengecekan lulus: heartbeat, `IN_USE`, `OPEN_REQ`, ack, pembacaan balik `FB`, register 0 tidak bisa ditimpa, log, dan `OPEN_REQ` yang tidak di-ack tetap 1). Server Modbus loker-nx sendiri diuji dengan klien yang menjalankan logika `loker-plc.scl` (baca `CMD` FC03, tulis `FB` FC06, handshake ack, bit pintu, `PLC_HB`) dalam test otomatis `packages/plc-runtime/src/modbus-server-integration.test.ts`. Program SCL belum pernah dijalankan di PLC sungguhan.
-
-## 3. Urutan uji yang disarankan
-
-1. Server uji berjalan, PLC `RUN`. Server menampilkan pembacaan masuk dan `PLC_HB` berganti.
-2. Wireshark (filter `mbtcp`): cocokkan frame baca dan tulis (spesifikasi bagian 12).
-3. `status`: nilai `FB` mengikuti limit switch dan heartbeat.
-4. `open 1` sampai `open 6`: masing-masing solenoid menyala 2 detik, ack lalu `REQ` turun.
-5. `use n on/off`: LED mengikuti.
-6. Hentikan server uji 10 detik lebih: semua LED mati, tidak ada pulse. Nyalakan lagi: pulih tanpa menyentuh PLC.
-7. STOP lalu RUN PLC: server menampilkan "PLC NOT RESPONDING" saat `PLC_HB` berhenti, lalu pulih.
-8. Setelah semua lulus, sambungkan ke loker-nx asli (`DRIVER=modbus-server`, sudah memakai v2 sejak 2026-12-20) dan ulangi bagian 13 spesifikasi. Di halaman Sistem, alat uji I/O membaca bit `DOOR_OPEN` dan mengirim `OPEN_REQ` per slot.
+- Program SCL ini belum pernah dikompilasi atau dijalankan di CPU atau PLCSIM.
+- Perilaku CPU sungguhan untuk PUT/GET (izin, tingkat proteksi, firmware), rack/slot, dan data block non-optimized belum diuji. CPU tiruan hanya meniru jawaban yang dibutuhkan nodes7.

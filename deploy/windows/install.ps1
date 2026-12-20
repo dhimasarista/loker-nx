@@ -3,7 +3,9 @@
   Memasang loker-nx sebagai Windows service di PC lokasi.
 
   Satu service saja: loker-web menjalankan web, API, dan koneksi PLC
-  (driver, server Modbus, backup malam) dalam satu proses.
+  (driver S7 atau simulator, backup malam) dalam satu proses. Koneksi ke
+  PLC adalah koneksi keluar ke port 102; skrip ini tidak membuka port masuk
+  untuk PLC.
 
   Prasyarat: Node.js 24 LTS, pnpm 12 (corepack enable), repo sudah disalin,
   apps\web\.env sudah diisi (lihat apps\web\.env.example).

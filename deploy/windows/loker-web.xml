@@ -1,7 +1,7 @@
 <!--
   WinSW service: loker-nx in one process: Next.js web (UI + API) and the
-  PLC runtime (driver, Modbus TCP server when DRIVER=modbus-server, nightly
-  backup).
+  PLC runtime (S7 client to the PLC on port 102, or the simulator, and the
+  nightly backup). It opens no port for the PLC.
   Taruh di deploy\windows\ bersama loker-web.exe (salinan WinSW-x64.exe).
   install.ps1 mengisi folder ini dan mendaftarkan service.
 -->
@@ -22,7 +22,7 @@
   <onfailure action="restart" delay="10 sec" />
   <onfailure action="restart" delay="30 sec" />
   <resetfailure>1 hour</resetfailure>
-  <!-- Ctrl+C first: the PLC runtime stops and releases the Modbus port. -->
+  <!-- Ctrl+C first: the PLC runtime clears OPEN_REQ and closes the S7 link. -->
   <stoptimeout>15 sec</stoptimeout>
   <log mode="roll-by-size">
     <sizeThreshold>10240</sizeThreshold>

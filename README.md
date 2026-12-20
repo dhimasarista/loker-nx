@@ -7,7 +7,7 @@ Status: Fase 0 sampai 9 selesai di level software, berjalan penuh di atas simula
 | Bagian                                                      | Isi                                                                                                                                                 |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`                                                  | Next.js, satu proses: `/login` (masuk dan daftar), `/app/dashboard` (status dan barcode pengguna, monitor admin), `/hmi`, API, SSE, dan PLC runtime |
-| `packages/plc-runtime`                                      | PLC runtime di dalam proses web: perintah ke PLC lewat Modbus TCP/RTU, server Modbus TCP, atau simulator, status pintu, backup malam                |
+| `packages/plc-runtime`                                      | PLC runtime di dalam proses web: perintah ke PLC Siemens lewat S7 (PUT/GET, port 102) atau simulator, status pintu, backup malam                    |
 | `packages/core`                                             | Skema SQLite (`node:sqlite`) dan seluruh logika domain                                                                                              |
 | `packages/contracts`, `packages/drivers`, `packages/mailer` | Skema zod, driver PLC, email (lupa password, alert PLC)                                                                                             |
 
