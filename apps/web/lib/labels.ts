@@ -55,9 +55,6 @@ const AUDIT_ACTION_LABEL: Readonly<Record<string, string>> = {
   door_stored: "Pintu tertutup, tersimpan",
   door_released: "Pintu tertutup, dilepas",
   help_save: "Change HMI help",
-  plc_client_approve: "Approve PLC client",
-  plc_client_reject: "Reject PLC client",
-  plc_client_revoke: "Revoke PLC client",
   plc_settings_save: "Change PLC connection",
 };
 

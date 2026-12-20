@@ -62,7 +62,7 @@ export function RewireDialog({
               </DialogDescription>
             </DialogHeader>
             <input type="hidden" name="lockerId" value={lockerId} />
-            {/* Kept as it is: the Modbus client driver still reads it. */}
+            {/* Kept as it is: stored with the locker, no PLC link reads it. */}
             <input type="hidden" name="doorInput" value={doorInput} />
             <div className="grid gap-2 sm:max-w-40">
               <Label htmlFor={`rewire-coil-${lockerId}`}>Slot</Label>

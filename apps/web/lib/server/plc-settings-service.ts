@@ -31,14 +31,14 @@ export function connectionFormValues(
 ): Record<(typeof PLC_SETTING_KEYS)[number], string> {
   return {
     DRIVER: config.driver,
-    MODBUS_TRANSPORT: config.modbus.transport,
-    MODBUS_HOST: config.modbus.host ?? "",
-    MODBUS_PORT: String(config.modbus.port),
-    MODBUS_SERIAL_PATH: config.modbus.serialPath ?? "",
-    MODBUS_BAUD: String(config.modbus.baud),
-    MODBUS_UNIT_ID: String(config.modbus.unitId),
-    MODBUS_SERVER_HOST: config.modbusServer.host,
-    MODBUS_SERVER_PORT: String(config.modbusServer.port),
+    S7_HOST: config.s7.host ?? "",
+    S7_PORT: String(config.s7.port),
+    S7_RACK: String(config.s7.rack),
+    S7_SLOT: String(config.s7.slot),
+    S7_DB: String(config.s7.db),
+    S7_CMD_OFFSET: String(config.s7.cmdOffset),
+    S7_FB_OFFSET: String(config.s7.fbOffset),
+    S7_TIMEOUT_MS: String(config.s7.timeoutMs),
     POLL_MS: String(config.pollMs),
   };
 }

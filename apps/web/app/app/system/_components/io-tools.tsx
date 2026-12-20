@@ -25,43 +25,15 @@ export type MappedLocker = {
   readonly doorInput: number;
 };
 
-const MAX_REGISTER = 65535;
-const MAX_READ = 64;
 const WATCH_INTERVAL_MS = 1000;
-/** Register map v2 (DRIVER=modbus-server): six slots, 0..5. */
+/** The CMD/FB word map: six slots, 0..5. */
 const SLOTS = 6;
-
-/**
- * Copy and limits per PLC mode. The Modbus client driver reads door inputs
- * with FC02 and pulses coils with FC05; the Modbus server works on the
- * register slots of CMD (HR0) and FB (HR1).
- */
-type IoMode = {
-  readonly registerMap: boolean;
-  readonly maxAddress: number;
-  readonly maxRead: number;
-};
-
-function ioMode(registerMap: boolean): IoMode {
-  return registerMap
-    ? { registerMap, maxAddress: SLOTS - 1, maxRead: SLOTS }
-    : { registerMap, maxAddress: MAX_REGISTER, maxRead: MAX_READ };
-}
+const MAX_SLOT = SLOTS - 1;
 
 function toInt(raw: string, min: number, max: number): number | null {
   if (!/^\d+$/.test(raw.trim())) return null;
   const value = Number(raw);
   return value >= min && value <= max ? value : null;
-}
-
-/** Default read window: the mapped door inputs, capped at MAX_READ. */
-function defaultWindow(mapped: readonly MappedLocker[], mode: IoMode) {
-  if (mode.registerMap) return { start: 0, count: SLOTS };
-  if (mapped.length === 0) return { start: 0, count: 16 };
-  const inputs = mapped.map((m) => m.doorInput);
-  const start = Math.min(...inputs);
-  const count = Math.min(MAX_READ, Math.max(...inputs) - start + 1);
-  return { start, count };
 }
 
 type Reading = {
@@ -104,31 +76,28 @@ function InputGrid({
   );
 }
 
-function ReadInputsPanel({
+function ReadDoorsPanel({
   mapped,
   disabled,
-  mode,
+  simulated,
 }: {
   mapped: readonly MappedLocker[];
   disabled: boolean;
-  mode: IoMode;
+  simulated: boolean;
 }) {
-  const initial = defaultWindow(mapped, mode);
-  const [startText, setStartText] = useState(String(initial.start));
-  const [countText, setCountText] = useState(String(initial.count));
+  const [startText, setStartText] = useState("0");
+  const [countText, setCountText] = useState(String(SLOTS));
   const [watching, setWatching] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState<Reading | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
-  const lockerAt = new Map(
-    mapped.map((m) => [mode.registerMap ? m.coil : m.doorInput, m.id]),
-  );
+  const lockerAt = new Map(mapped.map((m) => [m.coil, m.id]));
 
-  const start = toInt(startText, 0, mode.maxAddress);
-  const count = toInt(countText, 1, mode.maxRead);
+  const start = toInt(startText, 0, MAX_SLOT);
+  const count = toInt(countText, 1, SLOTS);
   const valid =
-    start !== null && count !== null && start + count - 1 <= mode.maxAddress;
+    start !== null && count !== null && start + count - 1 <= MAX_SLOT;
 
   const read = useCallback(async () => {
     if (!valid || inFlight.current) return;
@@ -159,21 +128,17 @@ function ReadInputsPanel({
     <div className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
       <div>
         <h3 className="font-display text-lg font-semibold">
-          {mode.registerMap
-            ? "Read door bits (FB, HR1)"
-            : "Read door inputs (FC02)"}
+          Read door bits (Fb)
         </h3>
         <p className="text-sm text-muted-foreground">
-          {mode.registerMap
-            ? "Shows DOOR_OPEN per slot from the last FB the PLC wrote. Turn on Watch, then open the doors one by one by hand. The slot that turns ON is that door."
-            : "Turn on Watch, then open the doors one by one by hand. The address that turns ON is the input of that door."}
+          {simulated
+            ? "Simulator: shows which simulated doors are open, per slot."
+            : "Shows DOOR_OPEN per slot from the last Fb word read from the PLC. Turn on Watch, then open the doors one by one by hand. The slot that turns ON is that door."}
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-4">
         <div className="grid gap-2">
-          <Label htmlFor="io-read-start">
-            {mode.registerMap ? "Start slot" : "Start address"}
-          </Label>
+          <Label htmlFor="io-read-start">Start slot</Label>
           <Input
             id="io-read-start"
             className="w-32"
@@ -183,7 +148,7 @@ function ReadInputsPanel({
           />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="io-read-count">Jumlah (maks {mode.maxRead})</Label>
+          <Label htmlFor="io-read-count">Jumlah (maks {SLOTS})</Label>
           <Input
             id="io-read-count"
             className="w-32"
@@ -212,8 +177,7 @@ function ReadInputsPanel({
       </div>
       {!valid ? (
         <p className="text-xs text-destructive">
-          {mode.registerMap ? "Slot" : "Address"} 0 to {mode.maxAddress}, count
-          1 to {mode.maxRead}.
+          Slot 0 to {MAX_SLOT}, count 1 to {SLOTS}.
         </p>
       ) : null}
       {error ? (
@@ -226,7 +190,7 @@ function ReadInputsPanel({
           <InputGrid reading={reading} lockerAt={lockerAt} />
           <p className="text-xs text-muted-foreground">
             Read at {reading.at.toLocaleTimeString("id-ID")}. The line under
-            each cell is the locker mapped to that address.
+            each cell is the locker on that slot.
           </p>
         </div>
       ) : null}
@@ -234,37 +198,37 @@ function ReadInputsPanel({
   );
 }
 
-function PulseCoilPanel({
+function RequestOpenPanel({
   mapped,
   disabled,
-  mode,
+  simulated,
 }: {
   mapped: readonly MappedLocker[];
   disabled: boolean;
-  mode: IoMode;
+  simulated: boolean;
 }) {
-  const [addressText, setAddressText] = useState("");
+  const [slotText, setSlotText] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
     null,
   );
-  const address = toInt(addressText, 0, mode.maxAddress);
-  const locker = mapped.find((m) => m.coil === address);
-  // On the register map only a slot with a locker can be requested.
-  const blocked = address === null || (mode.registerMap && !locker);
+  const slot = toInt(slotText, 0, MAX_SLOT);
+  const locker = mapped.find((m) => m.coil === slot);
+  // Only a slot with a locker can be requested.
+  const blocked = slot === null || !locker;
 
-  const pulse = async () => {
-    if (address === null) return;
+  const send = async () => {
+    if (slot === null) return;
     setBusy(true);
-    const result = await runIo({ kind: "write_coil", address });
+    const result = await runIo({ kind: "write_coil", address: slot });
     setBusy(false);
     setMessage(
       result.ok
         ? {
             ok: true,
-            text: mode.registerMap
-              ? `OPEN_REQ slot ${address} dikirim. PLC menjawab OPEN_ACK dalam 15 detik, lalu permintaan dihapus.`
-              : `Coil ${address} dikirim ON.`,
+            text: simulated
+              ? `Permintaan buka slot ${slot} dikirim ke simulator.`
+              : `OPEN_REQ slot ${slot} dikirim. PLC menjawab OPEN_ACK dalam 15 detik, lalu permintaan dihapus.`,
           }
         : { ok: false, text: result.message },
     );
@@ -274,51 +238,45 @@ function PulseCoilPanel({
     <div className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
       <div>
         <h3 className="font-display text-lg font-semibold">
-          {mode.registerMap ? "Request open (OPEN_REQ)" : "Pulse coil (FC05)"}
+          Request open (OPEN_REQ)
         </h3>
         <p className="text-sm text-muted-foreground">
-          {mode.registerMap
-            ? "Sets OPEN_REQ of one slot in CMD (HR0), like the Open button. The PLC pulses the solenoid, answers OPEN_ACK, and the request is cleared. Without an ack it is cleared after 15 seconds."
-            : "Writes ON to one coil, like the Open button. The PLC program sets how long the solenoid stays active and returns the coil to OFF."}
+          {simulated
+            ? "Simulator: opens the simulated door of one slot, like the Open button."
+            : "Sets OPEN_REQ of one slot in the Cmd word, like the Open button. The PLC pulses the solenoid, answers OPEN_ACK, and the request is cleared. Without an ack it is cleared after 15 seconds."}
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-4">
         <div className="grid gap-2">
-          <Label htmlFor="io-coil">
-            {mode.registerMap ? "Slot" : "Coil address"}
-          </Label>
+          <Label htmlFor="io-slot">Slot</Label>
           <Input
-            id="io-coil"
+            id="io-slot"
             className="w-32"
             inputMode="numeric"
-            value={addressText}
-            onChange={(e) => setAddressText(e.target.value)}
+            value={slotText}
+            onChange={(e) => setSlotText(e.target.value)}
           />
         </div>
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button type="button" disabled={disabled || blocked || busy}>
-              {busy ? "Sending..." : "Pulse"}
+              {busy ? "Sending..." : "Request open"}
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>
-                {mode.registerMap
-                  ? `Request open for slot ${address}?`
-                  : `Pulse coil ${address}?`}
-              </AlertDialogTitle>
+              <AlertDialogTitle>Request open for slot {slot}?</AlertDialogTitle>
               <AlertDialogDescription>
                 {locker
-                  ? `This ${mode.registerMap ? "slot" : "coil"} is mapped to locker ${locker.id}. Its door will open.`
-                  : "This coil is not mapped to a locker. If it is wired to a solenoid, the attached door will open."}{" "}
+                  ? `This slot belongs to locker ${locker.id}. Its door will open.`
+                  : "This slot has no locker."}{" "}
                 This action is recorded in the audit log.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={() => void pulse()}>
-                {mode.registerMap ? "Send request" : "Send ON"}
+              <AlertDialogAction onClick={() => void send()}>
+                Send request
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -342,14 +300,13 @@ function PulseCoilPanel({
 export function IoTools({
   mapped,
   loopRunning,
-  registerMap = false,
+  simulated,
 }: {
   mapped: readonly MappedLocker[];
   loopRunning: boolean;
-  /** DRIVER=modbus-server: the tools work on register map v2 slots. */
-  registerMap?: boolean;
+  /** DRIVER=simulated: the tools act on the simulator, not a PLC. */
+  simulated: boolean;
 }) {
-  const mode = ioMode(registerMap);
   return (
     <div className="space-y-4">
       {!loopRunning ? (
@@ -357,8 +314,16 @@ export function IoTools({
           The PLC link is not running. Check the web service log, then restart.
         </p>
       ) : null}
-      <ReadInputsPanel mapped={mapped} disabled={!loopRunning} mode={mode} />
-      <PulseCoilPanel mapped={mapped} disabled={!loopRunning} mode={mode} />
+      <ReadDoorsPanel
+        mapped={mapped}
+        disabled={!loopRunning}
+        simulated={simulated}
+      />
+      <RequestOpenPanel
+        mapped={mapped}
+        disabled={!loopRunning}
+        simulated={simulated}
+      />
     </div>
   );
 }

@@ -16,19 +16,21 @@ test("shows the PLC link and the simulator connection", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("a coil pulse opens the mapped door, seen on its input", async ({
+test("an open request for a slot opens its door, seen on its door bit", async ({
   page,
 }) => {
-  await page.getByLabel("Coil address").fill("1");
-  await page.getByRole("button", { name: "Pulse", exact: true }).click();
+  await page.getByLabel("Slot", { exact: true }).fill("1");
+  await page.getByRole("button", { name: "Request open", exact: true }).click();
   const confirm = page.getByRole("alertdialog");
   await expect(confirm).toContainText("locker A02");
-  await confirm.getByRole("button", { name: "Send ON" }).click();
-  await expect(page.getByText("Coil 1 dikirim ON.")).toBeVisible();
+  await confirm.getByRole("button", { name: "Send request" }).click();
+  await expect(
+    page.getByText("Permintaan buka slot 1 dikirim ke simulator."),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Read once" }).click();
-  const input1 = page.getByRole("listitem").filter({ hasText: /^1\s*ON/ });
-  await expect(input1).toContainText("A02");
+  const slot1 = page.getByRole("listitem").filter({ hasText: /^1\s*ON/ });
+  await expect(slot1).toContainText("A02");
 });
 
 test("six lockers: the add form is replaced by the cap", async ({ page }) => {

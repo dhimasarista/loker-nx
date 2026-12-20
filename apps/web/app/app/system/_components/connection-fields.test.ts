@@ -1,38 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { visibleConnectionFields } from "./connection-fields";
-
-const list = (
-  driver: Parameters<typeof visibleConnectionFields>[0],
-  t: "tcp" | "rtu",
-) => [...visibleConnectionFields(driver, t)].sort();
+import {
+  DRIVER_HINTS,
+  S7_FIELDS,
+  isDriver,
+  visibleConnectionFields,
+} from "./connection-fields";
 
 describe("visibleConnectionFields", () => {
   it("shows only mode and interval for the simulator", () => {
-    expect(list("simulated", "tcp")).toEqual(["DRIVER", "POLL_MS"]);
+    expect([...visibleConnectionFields("simulated")].sort()).toEqual([
+      "DRIVER",
+      "POLL_MS",
+    ]);
   });
 
-  it("shows the listening address for server mode, never serial or client fields", () => {
-    const shown = visibleConnectionFields("modbus-server", "rtu");
-    expect(shown.has("MODBUS_SERVER_HOST")).toBe(true);
-    expect(shown.has("MODBUS_SERVER_PORT")).toBe(true);
-    expect(shown.has("MODBUS_UNIT_ID")).toBe(true);
-    expect(shown.has("MODBUS_SERIAL_PATH")).toBe(false);
-    expect(shown.has("MODBUS_HOST")).toBe(false);
+  it("shows the PLC address, rack, slot and data block for S7", () => {
+    const shown = visibleConnectionFields("s7");
+    for (const key of S7_FIELDS) expect(shown.has(key)).toBe(true);
+    expect(shown.has("DRIVER")).toBe(true);
+    expect(shown.has("POLL_MS")).toBe(true);
+    expect(shown.size).toBe(S7_FIELDS.length + 2);
   });
+});
 
-  it("TCP client needs host and port, not serial", () => {
-    const shown = visibleConnectionFields("modbus", "tcp");
-    expect(shown.has("MODBUS_HOST")).toBe(true);
-    expect(shown.has("MODBUS_PORT")).toBe(true);
-    expect(shown.has("MODBUS_SERIAL_PATH")).toBe(false);
-    expect(shown.has("MODBUS_BAUD")).toBe(false);
-  });
-
-  it("RTU client needs serial path and baud, not host or port", () => {
-    const shown = visibleConnectionFields("modbus", "rtu");
-    expect(shown.has("MODBUS_SERIAL_PATH")).toBe(true);
-    expect(shown.has("MODBUS_BAUD")).toBe(true);
-    expect(shown.has("MODBUS_HOST")).toBe(false);
-    expect(shown.has("MODBUS_PORT")).toBe(false);
+describe("isDriver", () => {
+  it("knows the simulator and S7, not the retired Modbus modes", () => {
+    expect(isDriver("simulated")).toBe(true);
+    expect(isDriver("s7")).toBe(true);
+    expect(isDriver("modbus")).toBe(false);
+    expect(isDriver("modbus-server")).toBe(false);
+    expect(DRIVER_HINTS.s7).toMatch(/PUT\/GET/);
   });
 });

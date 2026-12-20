@@ -3,10 +3,8 @@ import {
   getPlcLinkInfo,
   getPlcStatus,
   listLockers,
-  listPlcClients,
   type Database,
   type LockerView,
-  type PlcClient,
   type PlcLinkInfo,
   type PlcStatus,
 } from "@loker/core";
@@ -16,9 +14,6 @@ import {
   effectivePlcConfig,
 } from "./plc-settings-service";
 
-/** FC02 reads at most 2000 inputs; the PLC loop reads all doors in one request. */
-export const MAX_DOOR_INPUT_SPAN = 2000;
-
 export type SystemData = {
   readonly plc: PlcStatus;
   readonly info: PlcLinkInfo | null;
@@ -26,7 +21,6 @@ export type SystemData = {
   /** MAX_LOCKERS reached: the add-locker form is replaced by a note. */
   readonly lockerCapReached: boolean;
   readonly warnings: readonly string[];
-  readonly plcClients: readonly PlcClient[];
   /** What the connection form starts with: saved settings over .env over defaults. */
   readonly connection: Readonly<Record<string, string>>;
 };
@@ -41,21 +35,11 @@ export function mappingWarnings(
     warnings.push("No lockers yet. Add one below.");
     return warnings;
   }
-  if (info?.driver === "modbus") {
-    // Only the Modbus client driver reads door inputs (FC02).
-    const inputs = lockers.map((l) => l.plcAddress.doorInput);
-    const span = Math.max(...inputs) - Math.min(...inputs) + 1;
-    if (span > MAX_DOOR_INPUT_SPAN) {
-      warnings.push(
-        `The door input range spans ${span} addresses, more than ${MAX_DOOR_INPUT_SPAN}. The PLC cannot be read in one request.`,
-      );
-    }
-  }
-  if (info?.driver === "modbus-server") {
+  if (info?.driver === "s7") {
     for (const l of lockers) {
       if (l.plcAddress.coil >= MAX_LOCKERS) {
         warnings.push(
-          `${l.id} is on slot ${l.plcAddress.coil}, but register slots are 0 to ${MAX_LOCKERS - 1}. The Modbus server does not load the locker map until it is moved.`,
+          `${l.id} is on slot ${l.plcAddress.coil}, but register slots are 0 to ${MAX_LOCKERS - 1}. The S7 link does not load the locker map until it is moved.`,
         );
       }
     }
@@ -86,7 +70,6 @@ export function loadSystem(db: Database, now: Date): SystemData {
     lockers,
     lockerCapReached: lockerCapReached(db),
     warnings: mappingWarnings(lockers, info),
-    plcClients: listPlcClients(db),
     connection: loadConnectionValues(db),
   };
 }

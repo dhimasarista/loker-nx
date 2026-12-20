@@ -12,11 +12,15 @@ const { startPlcRuntimeOnce, stopPlcRuntime, stopPlcRuntimeOnSignal } =
 describe("getPlcConfig", () => {
   it("reads the PLC variables from the web environment", () => {
     const config = getPlcConfig(
-      { DRIVER: "modbus-server", MODBUS_SERVER_HOST: "192.168.20.2" },
+      { DRIVER: "s7", S7_HOST: "192.168.20.20", S7_DB: "12" },
       "/srv/loker/apps/web",
     );
-    expect(config.driver).toBe("modbus-server");
-    expect(config.modbusServer.host).toBe("192.168.20.2");
+    expect(config.driver).toBe("s7");
+    expect(config.s7).toMatchObject({
+      host: "192.168.20.20",
+      port: 102,
+      db: 12,
+    });
   });
 
   it("defaults to the simulator", () => {

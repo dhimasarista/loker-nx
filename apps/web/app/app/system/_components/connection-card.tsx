@@ -27,10 +27,14 @@ function Row({ term, value }: { term: string; value: React.ReactNode }) {
 }
 
 const DRIVER_LABELS: Record<PlcLinkInfo["driver"], string> = {
-  modbus: "Modbus",
-  "modbus-server": "Modbus server (PLC connects as client)",
+  s7: "Siemens S7 (PUT/GET)",
   simulated: "Simulator (no PLC)",
 };
+
+/** "DB10, Cmd DBW0, Fb DBW2" */
+function dataBlock(s7: NonNullable<PlcLinkInfo["s7"]>): string {
+  return `DB${s7.db}, Cmd DBW${s7.cmdOffset}, Fb DBW${s7.fbOffset}`;
+}
 
 function LastError({ info }: { info: PlcLinkInfo }) {
   if (!info.lastError) return "-";
@@ -72,12 +76,21 @@ export function ConnectionCard({
             value={DRIVER_LABELS[info.driver] ?? info.driver}
           />
           <Row term="Endpoint" value={<code>{info.endpoint}</code>} />
-          <Row term="Unit ID" value={info.unitId ?? "-"} />
-          {info.driver === "modbus-server" ? (
-            <Row
-              term="PLC client"
-              value={info.lastClient ?? "No approved client yet"}
-            />
+          {info.driver === "s7" && info.s7 ? (
+            <>
+              <Row
+                term="Data block"
+                value={<code>{dataBlock(info.s7)}</code>}
+              />
+              <Row
+                term="Last exchange"
+                value={
+                  info.lastExchangeAt
+                    ? `${formatDateTime(info.lastExchangeAt)} (updated every few seconds)`
+                    : "No successful exchange yet"
+                }
+              />
+            </>
           ) : null}
           <Row term="Poll interval" value={`${info.pollMs} ms`} />
           <Row term="Lockers loaded" value={info.lockersLoaded} />
@@ -93,11 +106,10 @@ export function ConnectionCard({
         </p>
       )}
       <ConnectionForm values={values} />
-      {info?.driver === "modbus-server" ? (
+      {info?.driver === "s7" ? (
         <p className="bg-inset px-4 pb-3 text-xs leading-relaxed text-muted-foreground sm:px-5">
-          The Modbus server only answers PLC clients you approved under PLC
-          connection requests. If <code>MODBUS_SERVER_ALLOW</code> is set, that
-          list is used on its own and approvals here do not apply.
+          S7 PUT/GET has no password and no encryption. Keep the PLC on its own
+          network where only this PC can reach port 102.
         </p>
       ) : null}
     </section>

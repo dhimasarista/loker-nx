@@ -10,10 +10,8 @@ import { ActionMessage } from "@/app/app/dashboard/_components/action-message";
 import {
   DRIVER_HINTS,
   isDriver,
-  isTransport,
   visibleConnectionFields,
   type Driver,
-  type Transport,
 } from "./connection-fields";
 
 export type ConnectionValues = Readonly<Record<string, string>>;
@@ -94,12 +92,7 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
   const [driver, setDriver] = useState<Driver>(
     isDriver(values.DRIVER ?? "") ? (values.DRIVER as Driver) : "simulated",
   );
-  const [transport, setTransport] = useState<Transport>(
-    isTransport(values.MODBUS_TRANSPORT ?? "")
-      ? (values.MODBUS_TRANSPORT as Transport)
-      : "tcp",
-  );
-  const shown = visibleConnectionFields(driver, transport);
+  const shown = visibleConnectionFields(driver);
 
   return (
     <form action={formAction} className="border-t">
@@ -121,85 +114,72 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
             className={SELECT}
           >
             <option value="simulated">Simulator (no PLC)</option>
-            <option value="modbus-server">
-              Modbus server (PLC connects as client)
-            </option>
-            <option value="modbus">
-              Modbus client (we connect to the PLC)
-            </option>
-          </select>
-        </Field>
-        <Field
-          name="MODBUS_TRANSPORT"
-          label="Transport"
-          hint={
-            transport === "tcp"
-              ? "Over the network. The serial port is not used."
-              : "Over a serial cable (RS-485 or RS-232)."
-          }
-          shown={shown.has("MODBUS_TRANSPORT")}
-        >
-          <select
-            id="plc-MODBUS_TRANSPORT"
-            name="MODBUS_TRANSPORT"
-            value={transport}
-            onChange={(e) => {
-              if (isTransport(e.target.value)) setTransport(e.target.value);
-            }}
-            className={SELECT}
-          >
-            <option value="tcp">TCP</option>
-            <option value="rtu">Serial (RTU)</option>
+            <option value="s7">Siemens S7 (we connect to the PLC)</option>
           </select>
         </Field>
         <Text
-          name="MODBUS_SERVER_HOST"
-          label="Listen address"
-          values={values}
-          shown={shown}
-          hint="0.0.0.0 accepts connections on every network interface."
-        />
-        <Text
-          name="MODBUS_SERVER_PORT"
-          label="Listen port"
-          type="number"
-          values={values}
-          shown={shown}
-        />
-        <Text
-          name="MODBUS_HOST"
+          name="S7_HOST"
           label="PLC address"
           values={values}
           shown={shown}
-          placeholder="192.168.1.10"
+          placeholder="192.168.20.20"
+          hint="IP address of the S7-1200 or S7-1500 CPU."
         />
         <Text
-          name="MODBUS_PORT"
+          name="S7_PORT"
           label="PLC port"
           type="number"
           values={values}
           shown={shown}
+          hint="102 for S7 (ISO-on-TCP)."
         />
         <Text
-          name="MODBUS_SERIAL_PATH"
-          label="Serial port"
-          values={values}
-          shown={shown}
-          placeholder="COM3"
-        />
-        <Text
-          name="MODBUS_BAUD"
-          label="Baud"
+          name="S7_RACK"
+          label="Rack"
           type="number"
           values={values}
           shown={shown}
+          hint="0 for S7-1200 and S7-1500."
         />
         <Text
-          name="MODBUS_UNIT_ID"
-          label="Unit ID"
+          name="S7_SLOT"
+          label="Slot"
           type="number"
           values={values}
           shown={shown}
+          hint="1 for S7-1200 and S7-1500."
+        />
+        <Text
+          name="S7_DB"
+          label="Data block number"
+          type="number"
+          values={values}
+          shown={shown}
+          hint="Number of dbLoker in the PLC program."
+        />
+        <Text
+          name="S7_CMD_OFFSET"
+          label="Cmd offset (bytes)"
+          type="number"
+          values={values}
+          shown={shown}
+          hint="Word this system writes. 0 = DBW0."
+        />
+        <Text
+          name="S7_FB_OFFSET"
+          label="Fb offset (bytes)"
+          type="number"
+          values={values}
+          shown={shown}
+          hint="Word the PLC writes. 2 = DBW2."
+        />
+        <Text
+          name="S7_TIMEOUT_MS"
+          label="Timeout (ms)"
+          type="number"
+          values={values}
+          shown={shown}
+          hint="Per connect, read or write."
         />
         <Text
           name="POLL_MS"

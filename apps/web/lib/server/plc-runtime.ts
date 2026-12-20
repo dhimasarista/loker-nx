@@ -18,7 +18,7 @@ async function start(): Promise<PlcRuntime | null> {
   try {
     const db = await dbReady();
     const config = effectivePlcConfig(db);
-    // Loaded here, not at the top: modbus-serial stays out of every route.
+    // Loaded here, not at the top: the PLC runtime stays out of every route.
     const { startPlcRuntime } = await import("@loker/plc-runtime");
     return await startPlcRuntime({ db, config, mailer: getMailer() });
   } catch (error) {
@@ -30,20 +30,21 @@ async function start(): Promise<PlcRuntime | null> {
 /**
  * Starts the PLC runtime once per server process. A second call, also from
  * a module re-evaluated by dev HMR, gets the same instance: the globalThis
- * slot survives re-evaluation, so port 502 is never bound twice.
+ * slot survives re-evaluation, so the PLC never gets two S7 connections
+ * from one process.
  */
 export function startPlcRuntimeOnce(): Promise<PlcRuntime | null> {
   holder.__lokerPlcRuntime ??= start();
   return holder.__lokerPlcRuntime;
 }
 
-/** Applies saved connection settings: stop, release the port, start again. */
+/** Applies saved connection settings: stop, drop the S7 link, start again. */
 export async function restartPlcRuntime(): Promise<PlcRuntime | null> {
   await stopPlcRuntime();
   return startPlcRuntimeOnce();
 }
 
-/** Stops the runtime (releasing the Modbus port) and clears the slot. */
+/** Stops the runtime (closing the S7 connection) and clears the slot. */
 export async function stopPlcRuntime(): Promise<void> {
   const current = holder.__lokerPlcRuntime;
   delete holder.__lokerPlcRuntime;

@@ -16,7 +16,7 @@ describe("adminSavePlcSettings", () => {
     const state = adminSavePlcSettings(
       db,
       { id: "u", role: "user" },
-      { DRIVER: "modbus-server" },
+      { DRIVER: "s7", S7_HOST: "192.168.20.20" },
       NOW,
     );
     expect(state.status).toBe("error");
@@ -28,7 +28,7 @@ describe("adminSavePlcSettings", () => {
     const state = adminSavePlcSettings(
       db,
       ADMIN,
-      { DRIVER: "modbus", MODBUS_TRANSPORT: "tcp", MODBUS_HOST: "" },
+      { DRIVER: "s7", S7_HOST: "" },
       NOW,
     );
     expect(state.status).toBe("error");
@@ -40,13 +40,36 @@ describe("adminSavePlcSettings", () => {
     const state = adminSavePlcSettings(
       db,
       ADMIN,
-      { DRIVER: "modbus-server", MODBUS_SERVER_PORT: "1502" },
+      { DRIVER: "s7", S7_HOST: "192.168.20.20", S7_DB: "12" },
       NOW,
     );
     expect(state.status).toBe("ok");
     const config = effectivePlcConfig(db);
-    expect(config.driver).toBe("modbus-server");
-    expect(config.modbusServer.port).toBe(1502);
-    expect(connectionFormValues(config).MODBUS_SERVER_PORT).toBe("1502");
+    expect(config.driver).toBe("s7");
+    expect(config.s7.db).toBe(12);
+    expect(connectionFormValues(config)).toEqual({
+      DRIVER: "s7",
+      S7_HOST: "192.168.20.20",
+      S7_PORT: "102",
+      S7_RACK: "0",
+      S7_SLOT: "1",
+      S7_DB: "12",
+      S7_CMD_OFFSET: "0",
+      S7_FB_OFFSET: "2",
+      S7_TIMEOUT_MS: "2000",
+      POLL_MS: "200",
+    });
+  });
+
+  it("names a retired Modbus driver value in the error", () => {
+    const db = useMemoryDb();
+    const state = adminSavePlcSettings(
+      db,
+      ADMIN,
+      { DRIVER: "modbus-server" },
+      NOW,
+    );
+    expect(state).toMatchObject({ status: "error" });
+    expect(JSON.stringify(state)).toMatch(/no longer supported/);
   });
 });

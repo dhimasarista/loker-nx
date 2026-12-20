@@ -18,13 +18,12 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   // @loker/core opens SQLite through node:sqlite, @loker/mailer brings
-  // nodemailer and @loker/plc-runtime brings modbus-serial (native serial
-  // bindings); load them from node_modules at runtime instead of bundling.
+  // nodemailer and @loker/plc-runtime brings nodes7 (pure JavaScript, raw
+  // TCP sockets); load them from node_modules at runtime instead of bundling.
   serverExternalPackages: [
     "@loker/core",
     "@loker/mailer",
     "@loker/plc-runtime",
-    "modbus-serial",
   ],
   // `next dev` only: let another PC on the site network (an HMI browser) open
   // the dev server by IP. Without this its HMR socket is refused and the page

@@ -104,7 +104,7 @@ describe("system data", () => {
     recordPlcLinkInfo(db, {
       driver: "simulated",
       endpoint: "simulator",
-      unitId: null,
+      s7: null,
       pollMs: 200,
       startedAt: new Date().toISOString(),
       lockersLoaded: 2,
@@ -118,33 +118,26 @@ describe("system data", () => {
     expect(data.warnings).toEqual([]);
   });
 
-  it("warns about an empty map, a wide input span and a stale PLC loop map", () => {
+  it("warns about an empty map and a stale PLC loop map", () => {
     expect(mappingWarnings([], null)[0]).toContain("No lockers yet");
     const db = useMemoryDb(2);
-    updateLockerAddress(
-      db,
-      "A02",
-      { coil: 1, doorInput: 5000 },
-      "a",
-      new Date(),
-    );
     const lockers = loadSystem(db, new Date()).lockers;
     const warnings = mappingWarnings(lockers, {
-      driver: "modbus",
-      endpoint: "tcp 1.2.3.4:502",
-      unitId: 1,
+      driver: "simulated",
+      endpoint: "simulator",
+      s7: null,
       pollMs: 200,
       startedAt: new Date().toISOString(),
       lockersLoaded: 1,
       lastError: null,
       lastErrorAt: null,
     });
-    expect(warnings).toHaveLength(2);
-    expect(warnings[0]).toContain("5001");
-    expect(warnings[1]).toContain("The PLC link loaded 1 lockers");
+    expect(warnings).toEqual([
+      "The PLC link loaded 1 lockers but the database has 2. Wait 5 seconds; if it stays different, check the web service log.",
+    ]);
   });
 
-  it("checks slots, not door inputs, in Modbus server mode", () => {
+  it("checks slots, not door inputs, on the S7 link", () => {
     const db = useMemoryDb(2);
     updateLockerAddress(
       db,
@@ -156,9 +149,10 @@ describe("system data", () => {
     db.prepare("UPDATE lockers SET coil = 9 WHERE id = 'A01'").run();
     const lockers = loadSystem(db, new Date()).lockers;
     const warnings = mappingWarnings(lockers, {
-      driver: "modbus-server",
-      endpoint: "listen 0.0.0.0:502",
-      unitId: 1,
+      driver: "s7",
+      endpoint: "s7 192.168.20.20:102 rack 0 slot 1",
+      s7: { db: 10, cmdOffset: 0, fbOffset: 2 },
+      lastExchangeAt: null,
       pollMs: 200,
       startedAt: new Date().toISOString(),
       lockersLoaded: 2,
@@ -166,7 +160,7 @@ describe("system data", () => {
       lastErrorAt: null,
     });
     expect(warnings).toEqual([
-      "A01 is on slot 9, but register slots are 0 to 5. The Modbus server does not load the locker map until it is moved.",
+      "A01 is on slot 9, but register slots are 0 to 5. The S7 link does not load the locker map until it is moved.",
     ]);
   });
 });
