@@ -1,6 +1,5 @@
 import type { HmiLockerCell, HmiLockerState } from "@loker/core";
 import { WifiOff } from "lucide-react";
-import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
 import { shortLabel } from "./hmi-flow";
 
@@ -52,10 +51,12 @@ export function TopBar({
 }) {
   return (
     <header className="flex h-[max(48px,10dvh)] shrink-0 items-center justify-between gap-4">
-      <Logo className="text-[max(20px,4.6dvh)] text-hero-foreground" />
-      <p className="min-w-0 flex-1 truncate text-center font-display text-[max(18px,4.2dvh)] font-semibold text-hero-foreground">
+      <span
+        aria-label="SI-MAS Locker"
+        className="inline-block font-display text-[max(20px,4.6dvh)] leading-none font-extrabold tracking-tighter text-hero-foreground select-none"
+      >
         SI-MAS Locker
-      </p>
+      </span>
       <div className="flex items-center gap-[2dvh]">
         {online ? null : <OfflineBadge />}
         {children}

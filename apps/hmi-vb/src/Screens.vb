@@ -14,6 +14,8 @@ Public NotInheritable Class ScreenPainter
     Public Const ActHelp As String = "help"
     Public Const ActHelpClose As String = "help-close"
     Public Const ActLogo As String = "logo"
+    ' Product name drawn top-left; tapping it five times is the hidden staff exit.
+    Private Const BrandName As String = "SI-MAS Locker"
     Public Const ActCancel As String = "cancel"
 
     Public Sub New(g As Graphics, size As Size, pressed As String)
@@ -85,8 +87,8 @@ Public NotInheritable Class ScreenPainter
 
     Private Sub PaintTopBar(bar As RectangleF, state As HmiState)
         Dim logoFont = GetFont(Palette.FontBlack, Sz(20, 4.6F), FontStyle.Regular)
-        Dim logoW = TextWidth("LOKER", logoFont)
-        DrawText("LOKER", logoFont, Palette.Foreground, New RectangleF(bar.Left, bar.Top, logoW + 4, bar.Height),
+        Dim logoW = TextWidth(BrandName, logoFont)
+        DrawText(BrandName, logoFont, Palette.Foreground, New RectangleF(bar.Left, bar.Top, logoW + 4, bar.Height),
                  StringAlignment.Near, StringAlignment.Center, False)
         ' The tap target of the hidden exit gesture is larger than the word.
         AddRegion(Rectangle.Round(New RectangleF(0, 0, bar.Left + logoW + 2 * U, bar.Bottom)), ActLogo)
@@ -111,16 +113,6 @@ Public NotInheritable Class ScreenPainter
                 End Using
             End Using
             DrawText(Label, f, Palette.CellInk, pill, StringAlignment.Center, StringAlignment.Center, False)
-            right = pill.Left - 2 * U
-        End If
-
-        ' Product name, centered in the space between the wordmark and the right-hand controls.
-        Const Title As String = "SI-MAS Locker"
-        Dim titleLeft = bar.Left + logoW + 3 * U
-        Dim titleBox As New RectangleF(titleLeft, bar.Top, right - 2 * U - titleLeft, bar.Height)
-        If titleBox.Width > 4 * U Then
-            Dim titleFont = FitFont(Title, Palette.FontSemibold, Sz(18, 4.2F), FontStyle.Regular, titleBox.Size, False)
-            DrawText(Title, titleFont, Palette.Foreground, titleBox, StringAlignment.Center, StringAlignment.Center, False)
         End If
     End Sub
 
