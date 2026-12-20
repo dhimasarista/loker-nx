@@ -11,7 +11,7 @@ import {
   HELP_MS,
   POLL_MS,
   canSubmit,
-  createHmiReducer,
+  hmiReducer,
   initialHmiState,
   timeoutFor,
   type HmiEvent,
@@ -19,16 +19,14 @@ import {
 } from "./hmi-flow";
 import { BUTTON_SECONDARY, TEXT, TopBar } from "./hmi-parts";
 import {
-  ChooseScreen,
   ErrorScreen,
+  FullScreen,
   HomeScreen,
   ResultScreen,
   ScanScreen,
 } from "./hmi-screens";
 import { ScanInput } from "./scan-input";
 import { useKiosk } from "./use-kiosk";
-
-const reducer = createHmiReducer();
 
 /** A poll slower than this counts as failed, so the offline badge shows. */
 const POLL_TIMEOUT_MS = 2_500;
@@ -154,7 +152,7 @@ export function HmiApp({
   initialHelp: HmiHelp;
 }) {
   const [state, dispatch] = useReducer(
-    reducer,
+    hmiReducer,
     initialLockers,
     initialHmiState,
   );
@@ -180,15 +178,12 @@ export function HmiApp({
       const current = stateRef.current;
       if (inFlight.current || !canSubmit(current)) return;
       if (current.screen.name !== "scan") return;
-      const { intent, lockerId } = current.screen;
+      const { intent } = current.screen;
       inFlight.current = true;
       dispatch({ type: "submit" });
       let reply: HmiScanReply;
       try {
-        reply = await withTimeout(
-          hmiScanAction(code, intent, lockerId),
-          SCAN_TIMEOUT_MS,
-        );
+        reply = await withTimeout(hmiScanAction(code, intent), SCAN_TIMEOUT_MS);
       } catch {
         reply = NO_CONNECTION;
       } finally {
@@ -227,21 +222,11 @@ export function HmiApp({
           onRetrieve={() => dispatch({ type: "retrieve" })}
         />
       ) : null}
-      {screen.name === "choose" ? (
-        <ChooseScreen
-          lockers={state.lockers}
-          selectedId={screen.selectedId}
-          notice={screen.notice}
-          onSelect={(id) => dispatch({ type: "select", id })}
-          onConfirm={() => dispatch({ type: "confirm" })}
-          onCancel={cancel}
-        />
-      ) : null}
+      {screen.name === "full" ? <FullScreen onBack={cancel} /> : null}
       {screen.name === "scan" ? (
         <>
           <ScanScreen
             intent={screen.intent}
-            lockerLabel={screen.lockerLabel}
             pending={screen.pending}
             onCancel={cancel}
           />

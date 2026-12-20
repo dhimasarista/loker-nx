@@ -1,5 +1,5 @@
 import type { HmiLockerCell, HmiLockerState } from "@loker/core";
-import { Check, WifiOff } from "lucide-react";
+import { WifiOff } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
 import { shortLabel } from "./hmi-flow";
@@ -27,9 +27,6 @@ const CELL_TONE: Readonly<Record<HmiLockerState, string>> = {
   used: "bg-use-cell text-cell-ink border-use-cell",
   disabled: "hatch bg-off-cell text-hero-foreground border-off-edge",
 };
-
-/** Greyed on the choose screen: not choosable, the state still in words. */
-const CELL_OFF = "hatch bg-off-cell text-hero-foreground border-off-edge";
 
 const BUTTON_BASE =
   "inline-flex min-h-12 items-center justify-center gap-[1.5dvh] rounded-xl font-semibold outline-none focus-visible:ring-4 focus-visible:ring-hero-foreground focus-visible:ring-offset-4 focus-visible:ring-offset-hero disabled:opacity-50";
@@ -79,7 +76,7 @@ export function OfflineBadge() {
   );
 }
 
-/** A locker on the home row: label and state in words, coloured by state. */
+/** A locker on the home row: information only, label and state in words. */
 export function LockerCell({ locker }: { locker: HmiLockerCell }) {
   return (
     <div
@@ -95,46 +92,5 @@ export function LockerCell({ locker }: { locker: HmiLockerCell }) {
         {STATE_LABEL[locker.state]}
       </span>
     </div>
-  );
-}
-
-/** A locker on the choose screen; only available ones respond to a tap. */
-export function ChoiceCell({
-  locker,
-  selected,
-  onSelect,
-}: {
-  locker: HmiLockerCell;
-  selected: boolean;
-  onSelect: (id: string) => void;
-}) {
-  const choosable = locker.state === "available";
-  return (
-    <button
-      type="button"
-      disabled={!choosable}
-      aria-pressed={choosable ? selected : undefined}
-      onClick={() => onSelect(locker.id)}
-      className={cn(
-        "relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-[1dvh] rounded-xl border-2 px-2 outline-none disabled:cursor-default",
-        choosable ? CELL_TONE.available : CELL_OFF,
-        selected &&
-          "ring-[max(4px,0.9dvh)] ring-hero-foreground ring-offset-[max(3px,0.7dvh)] ring-offset-hero",
-      )}
-    >
-      {selected ? (
-        <Check
-          aria-hidden
-          strokeWidth={3}
-          className="absolute top-[1.5dvh] right-[1.5dvh] size-[max(22px,5dvh)]"
-        />
-      ) : null}
-      <span className="max-w-full truncate font-display text-[max(32px,8.5dvh)] leading-none font-extrabold tracking-tight">
-        {shortLabel(locker.label)}
-      </span>
-      <span className={cn(TEXT.small, "font-semibold")}>
-        {selected ? "Dipilih" : STATE_LABEL[locker.state]}
-      </span>
-    </button>
   );
 }

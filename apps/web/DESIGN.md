@@ -169,9 +169,10 @@ The public screen at the lockers: a plain 7 inch monitor (800x480 or 1024x600, l
 - **Ground**: the whole screen is the hero surface (`hero`, `hero-foreground`, `hero-muted`, `hero-raised`, `hero-edge`), dark in both themes, so the state cells look the same as on the monitor map.
 - **Layout**: `fixed inset-0`, `overflow-hidden`, a column of top bar (wordmark, offline badge, Bantuan) and one screen. Sizes are viewport-height units with a pixel floor (`text-[max(40px,9dvh)]`, `h-[max(56px,13dvh)]`), so one layout fits 800x480 and 1024x600 without scrolling and grows on 1280x720. Checked with headless Edge at all three sizes: document scroll height equals the viewport.
 - **Home**: Simpan and Ambil as two equal light buttons (`hero-foreground` fill, `hero` text) taking about 60% of the height, the locker cells below in one row of up to six. Both actions are neutral: colour stays reserved for states.
-- **Locker cells**: the identity cell from the monitor. `ok-cell` Tersedia, `use-cell` Terpakai, `off-cell` with stripes Nonaktif, `cell-ink` text, the state always in words. Labels drop a leading "Loker " (`Loker A03` shows as `A03`).
-- **Pilih loker**: a 3-column grid; unavailable lockers use the off style with their state in words and do not respond. The pre-selected or tapped locker gets a solid `hero-foreground` ring with offset, a check icon and the word "Dipilih".
-- **Scan prompt and result**: the chosen locker in a large `ok-cell` block beside the text. The instruction line is at least 40px.
+- **Locker cells**: the identity cell from the monitor. `ok-cell` Tersedia, `use-cell` Terpakai, `off-cell` with stripes Nonaktif, `cell-ink` text, the state always in words. Information only: cells are not buttons, the user never picks a locker. Labels drop a leading "Loker " (`Loker A03` shows as `A03`).
+- **Scan prompt**: "Scan barcode kamu" as the headline, on Simpan the line "Loker dipilihkan otomatis." in `hero-foreground` semibold, the scanner hint in `hero-muted`, Batal. No locker is shown yet: the server assigns a random available one on scan.
+- **All in use**: Simpan with no Tersedia cell in the last poll shows "Semua loker sedang dipakai", "Coba lagi nanti." and Kembali instead of the scan prompt.
+- **Result**: the locker from the server response in a large `ok-cell` block beside "Halo {firstName}." and the instruction line (at least 40px).
 - **Errors**: a warning triangle in `alert-cell`, the message as the headline, the next step in `hero-muted`, Kembali and Bantuan.
 - **Offline**: a `warn-cell` pill "Offline, mencoba lagi" with the wifi-off icon in the top bar while the 3 s status poll fails.
 - **Touch**: every control at least 48px high (main buttons 56px+), no hover states, `touch-manipulation`, `select-none`, long-press menu and pinch zoom blocked, viewport `maximum-scale=1`.
@@ -188,4 +189,4 @@ Contrast, measured with the antislop contrast checker:
 | `hero-edge` button edge on `hero` (light / dark theme) | 3.94 / 4.53            | 3 (UI edge) |
 | `cell-ink` on `ok-cell` / `use-cell` / `warn-cell`     | 10.47 / 8.25 / 11.96   | 4.5         |
 | `hero-foreground` on `off-cell`                        | 13.03                  | 4.5         |
-| `alert-cell` notice and icon on `hero` (dark theme)    | 8.32 (7.23 on #151515) | 4.5         |
+| `alert-cell` error icon on `hero` (dark theme)         | 8.32 (7.23 on #151515) | 4.5         |

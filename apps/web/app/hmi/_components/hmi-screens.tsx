@@ -2,11 +2,10 @@ import type { HmiLockerCell } from "@loker/core";
 import { TriangleAlert } from "lucide-react";
 import type { HmiScanOutcome } from "@/lib/server/hmi-scan";
 import { cn } from "@/lib/utils";
-import { availableLockers, shortLabel } from "./hmi-flow";
+import { shortLabel } from "./hmi-flow";
 import {
   BUTTON_PRIMARY,
   BUTTON_SECONDARY,
-  ChoiceCell,
   LockerCell,
   TEXT,
 } from "./hmi-parts";
@@ -79,134 +78,66 @@ export function HomeScreen({
   );
 }
 
-export function ChooseScreen({
-  lockers,
-  selectedId,
-  notice,
-  onSelect,
-  onConfirm,
-  onCancel,
-}: {
-  lockers: readonly HmiLockerCell[];
-  selectedId: string | null;
-  notice: string | null;
-  onSelect: (id: string) => void;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  const selected = lockers.find((l) => l.id === selectedId);
-  if (availableLockers(lockers).length === 0 || !selected) {
-    return (
-      <div className={cn(SCREEN, "items-center justify-center text-center")}>
-        <h1 className={cn(TEXT.headline, "font-display font-bold")}>
-          Semua loker sedang dipakai
-        </h1>
-        <p className={cn(TEXT.body, "text-hero-muted")}>Coba lagi nanti.</p>
-        <button
-          type="button"
-          onClick={onCancel}
-          className={cn(BUTTON_SECONDARY, TEXT.body, "h-[max(56px,13dvh)]")}
-        >
-          Kembali
-        </button>
-      </div>
-    );
-  }
+/** Simpan tapped while the last poll showed every locker in use. */
+export function FullScreen({ onBack }: { onBack: () => void }) {
   return (
-    <div className={SCREEN}>
-      <div className="flex shrink-0 items-baseline justify-between gap-4">
-        <h1 className={cn(TEXT.headline, "font-display font-bold")}>
-          Pilih loker
-        </h1>
-        <p
-          role={notice ? "alert" : undefined}
-          className={cn(
-            TEXT.small,
-            "text-right",
-            notice ? "font-semibold text-alert-cell" : "text-hero-muted",
-          )}
-        >
-          {notice ?? "Satu sudah dipilihkan. Ketuk yang lain untuk ganti."}
-        </p>
-      </div>
-      <div
-        className="grid min-h-0 flex-1 auto-rows-fr gap-[2.5dvh] p-[1dvh]"
-        style={columns(lockers.length, 3)}
+    <div
+      role="alert"
+      className={cn(SCREEN, "items-center justify-center text-center")}
+    >
+      <h1 className={cn(TEXT.headline, "font-display font-bold")}>
+        Semua loker sedang dipakai
+      </h1>
+      <p className={cn(TEXT.body, "text-hero-muted")}>Coba lagi nanti.</p>
+      <button
+        type="button"
+        onClick={onBack}
+        className={cn(BUTTON_SECONDARY, TEXT.body, "h-[max(56px,13dvh)]")}
       >
-        {lockers.map((locker) => (
-          <ChoiceCell
-            key={locker.id}
-            locker={locker}
-            selected={locker.id === selectedId}
-            onSelect={onSelect}
-          />
-        ))}
-      </div>
-      <div className="flex h-[max(56px,13dvh)] shrink-0 gap-[3dvh]">
-        <button
-          type="button"
-          onClick={onCancel}
-          className={cn(BUTTON_SECONDARY, TEXT.body)}
-        >
-          Batal
-        </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          className={cn(BUTTON_PRIMARY, TEXT.body, "flex-1")}
-        >
-          Lanjut dengan {shortLabel(selected.label)}
-        </button>
-      </div>
+        Kembali
+      </button>
     </div>
   );
 }
 
 export function ScanScreen({
   intent,
-  lockerLabel,
   pending,
   onCancel,
 }: {
   intent: "store" | "retrieve";
-  lockerLabel: string | null;
   pending: boolean;
   onCancel: () => void;
 }) {
   return (
-    <div className={cn(SCREEN, "flex-row items-stretch")}>
-      {intent === "store" && lockerLabel ? (
-        <div className="flex w-[38%] shrink-0 flex-col items-center justify-center gap-[1dvh] rounded-2xl bg-ok-cell text-cell-ink">
-          <span className={cn(TEXT.body, "font-semibold")}>Loker pilihan</span>
-          <span className="font-display text-[min(24dvh,15vw)] leading-none font-extrabold tracking-tight">
-            {shortLabel(lockerLabel)}
-          </span>
-        </div>
-      ) : null}
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-[3dvh]">
-        <h1 className={cn(TEXT.headline, "font-display font-bold")}>
-          Scan barcode kamu
-        </h1>
-        <p role="status" className={cn(TEXT.body, "text-hero-muted")}>
-          {pending
-            ? "Memeriksa..."
-            : intent === "store"
-              ? "Dekatkan barcode ke pemindai. Loker akan terbuka."
-              : "Dekatkan barcode ke pemindai. Loker kamu akan terbuka."}
+    <div className={cn(SCREEN, "justify-center")}>
+      <h1 className={cn(TEXT.headline, "font-display font-bold")}>
+        Scan barcode kamu
+      </h1>
+      {intent === "store" ? (
+        <p className={cn(TEXT.body, "font-semibold")}>
+          Loker dipilihkan otomatis.
         </p>
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={pending}
-          className={cn(
-            BUTTON_SECONDARY,
-            TEXT.body,
-            "h-[max(56px,13dvh)] self-start",
-          )}
-        >
-          Batal
-        </button>
-      </div>
+      ) : null}
+      <p role="status" className={cn(TEXT.body, "text-hero-muted")}>
+        {pending
+          ? "Memeriksa..."
+          : intent === "store"
+            ? "Dekatkan barcode ke pemindai. Loker akan terbuka."
+            : "Dekatkan barcode ke pemindai. Loker kamu akan terbuka."}
+      </p>
+      <button
+        type="button"
+        onClick={onCancel}
+        disabled={pending}
+        className={cn(
+          BUTTON_SECONDARY,
+          TEXT.body,
+          "h-[max(56px,13dvh)] self-start",
+        )}
+      >
+        Batal
+      </button>
     </div>
   );
 }

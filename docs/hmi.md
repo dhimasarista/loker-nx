@@ -6,11 +6,19 @@ URL: `http://<IP-PC>:3000/hmi`, misalnya `http://192.168.1.10:3000/hmi`.
 
 ## Alur di layar
 
-- **Simpan**: pilih loker (satu loker kosong sudah dipilihkan secara acak, pengguna boleh mengetuk loker kosong lain), lalu scan barcode. Loker terbuka. Setelah pintu ditutup lagi, door sensor melaporkan pintu tertutup dan loker terkunci atas nama pengguna itu.
+- **Simpan**: langsung ke layar "Scan barcode kamu" (dengan keterangan "Loker dipilihkan otomatis."). Pengguna tidak memilih loker: setelah scan, server memilihkan satu loker kosong secara acak, dan layar hasil menampilkan label loker itu (misalnya "A03"), "Halo {nama depan}.", dan instruksinya. Loker terbuka. Setelah pintu ditutup lagi, door sensor melaporkan pintu tertutup dan loker terkunci atas nama pengguna itu. Kalau saat Simpan ditekan tidak ada loker Tersedia (menurut status terakhir), layar scan tidak muncul: yang tampil "Semua loker sedang dipakai" dengan tombol Kembali.
 - **Ambil**: langsung scan barcode. Loker milik pengguna terbuka. Setelah pintu ditutup lagi, loker kembali kosong.
 - **Bantuan**: menampilkan kontak petugas yang diisi admin. Tertutup otomatis setelah 60 detik.
 
-Tidak ada batas waktu pemakaian. Layar scan kembali ke Home setelah 15 detik tanpa scan, layar pilih loker setelah 30 detik, layar hasil dan pesan error setelah 8 detik. Status loker di Home diperbarui setiap 3 detik.
+Layar yang ada:
+
+- **Home**: tombol Simpan, Ambil, dan Bantuan, plus 6 sel loker dengan status Tersedia, Terpakai, atau Nonaktif. Sel loker hanya informasi, tidak bisa diketuk.
+- **Scan barcode kamu**: untuk Simpan dan Ambil, dengan tombol Batal.
+- **Semua loker sedang dipakai**: hanya kalau Simpan ditekan saat tidak ada loker Tersedia, dengan tombol Kembali.
+- **Hasil**: label loker besar, "Halo {nama depan}.", instruksi, dan tombol Selesai.
+- **Error**: pesan dari server, langkah berikutnya, Kembali dan Bantuan.
+
+Tidak ada batas waktu pemakaian. Layar scan kembali ke Home setelah 15 detik tanpa scan, layar hasil, error, dan "Semua loker sedang dipakai" setelah 8 detik. Status loker di Home diperbarui setiap 3 detik.
 
 Layar hanya menampilkan label loker, statusnya, dan nama depan pengguna setelah scan berhasil. Email, barcode, dan nama lengkap tidak pernah tampil.
 
@@ -100,7 +108,7 @@ curl http://192.168.1.10:3000/api/hmi/lockers
 }
 ```
 
-`state`: `available` (bisa dipilih untuk Simpan), `used` (sedang dipakai, atau pintunya terbuka), `disabled` (dimatikan admin). Layar `/hmi` memanggilnya setiap 3 detik.
+`state`: `available` (kosong, bisa diberikan server saat Simpan), `used` (sedang dipakai, atau pintunya terbuka), `disabled` (dimatikan admin). Layar `/hmi` memanggilnya setiap 3 detik.
 
 ### `GET /api/hmi/help`
 
@@ -126,16 +134,16 @@ Kalau melewati limit baca, kedua endpoint GET menjawab `429` dengan header `Retr
 
 Body JSON, maksimal 1 KB, `Content-Type: application/json`. Key lain selain tiga ini ditolak.
 
-| Field      | Tipe                        | Keterangan                                                                                            |
-| ---------- | --------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `code`     | string, 1-64 karakter       | Barcode persis seperti diketik scanner. Spasi dan Enter di ujung dibuang.                             |
-| `intent`   | `"store"` atau `"retrieve"` | Simpan atau Ambil.                                                                                    |
-| `lockerId` | string atau null, opsional  | Loker pilihan untuk Simpan (`id` dari `/api/hmi/lockers`). Tanpa ini server memilih loker kosong acak. Diabaikan untuk Ambil. |
+| Field      | Tipe                        | Keterangan                                                                                                                                                                                                     |
+| ---------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `code`     | string, 1-64 karakter       | Barcode persis seperti diketik scanner. Spasi dan Enter di ujung dibuang.                                                                                                                                      |
+| `intent`   | `"store"` atau `"retrieve"` | Simpan atau Ambil.                                                                                                                                                                                             |
+| `lockerId` | string atau null, opsional  | Biasanya tidak dikirim: untuk Simpan server memilih loker kosong secara acak, dan layar `/hmi` tidak pernah mengirimnya. Tetap diterima demi klien lama (`id` dari `/api/hmi/lockers`). Diabaikan untuk Ambil. |
 
 ```bash
 curl -X POST http://192.168.1.10:3000/api/hmi/scan \
   -H "Content-Type: application/json" \
-  -d '{"code":"LKC5DL2C8WSX","intent":"store","lockerId":"A02"}'
+  -d '{"code":"LKC5DL2C8WSX","intent":"store"}'
 ```
 
 Berhasil, `200`:
@@ -151,7 +159,7 @@ Berhasil, `200`:
 }
 ```
 
-`action`: `assign` (Simpan, loker baru), `reopen` (Simpan lagi sebelum pintu ditutup), `retrieve` (Ambil). Tampilkan `lockerLabel` besar, "Halo {firstName}.", dan `instruction`. Jangan tampilkan apa pun selain itu.
+`action`: `assign` (Simpan, loker baru), `reopen` (Simpan lagi sebelum pintu ditutup), `retrieve` (Ambil). `lockerId` dan `lockerLabel` adalah loker yang dipilih server. Tampilkan `lockerLabel` besar, "Halo {firstName}.", dan `instruction`. Jangan tampilkan apa pun selain itu.
 
 Gagal, status 4xx/5xx:
 
@@ -165,16 +173,16 @@ Gagal, status 4xx/5xx:
 }
 ```
 
-Tampilkan `message`, lalu `hint` kalau tidak null. `chooseAgain: true` berarti loker pilihan baru saja diambil orang lain: muat ulang `/api/hmi/lockers` dan minta pengguna memilih lagi.
+Tampilkan `message`, lalu `hint` kalau tidak null. `chooseAgain: true` hanya bisa muncul kalau klien mengirim `lockerId` dan loker itu baru saja diambil orang lain. Klien yang tidak mengirim `lockerId` (seperti `/hmi`) cukup menampilkan pesannya sebagai error biasa.
 
-| Status | `code`              | Contoh `message`                                                                                 |
-| ------ | ------------------- | ------------------------------------------------------------------------------------------------ |
-| 400    | `validation_failed` | "Barcode tidak terbaca" (JSON rusak, field salah, atau key tidak dikenal)                         |
-| 413    | `validation_failed` | Body lebih dari 1 KB                                                                             |
-| 404    | `not_found`         | "Barcode tidak dikenal", "Kamu belum menyimpan barang. Pilih Simpan."                            |
+| Status | `code`              | Contoh `message`                                                                                                                                                          |
+| ------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `validation_failed` | "Barcode tidak terbaca" (JSON rusak, field salah, atau key tidak dikenal)                                                                                                 |
+| 413    | `validation_failed` | Body lebih dari 1 KB                                                                                                                                                      |
+| 404    | `not_found`         | "Barcode tidak dikenal", "Kamu belum menyimpan barang. Pilih Simpan."                                                                                                     |
 | 409    | `conflict`          | "Semua loker sedang dipakai", "Loker itu baru saja dipakai orang lain. Pilih loker lain." (`chooseAgain: true`), "Kamu sudah menyimpan barang di Loker A01. Pilih Ambil." |
-| 429    | `rate_limited`      | "Terlalu banyak percobaan, coba lagi sebentar lagi" (dengan `Retry-After` kalau limit per IP)    |
-| 503    | `device_offline`    | "Perangkat loker sedang offline, coba lagi sebentar lagi"                                        |
+| 429    | `rate_limited`      | "Terlalu banyak percobaan, coba lagi sebentar lagi" (dengan `Retry-After` kalau limit per IP)                                                                             |
+| 503    | `device_offline`    | "Perangkat loker sedang offline, coba lagi sebentar lagi"                                                                                                                 |
 
 Endpoint ini tidak punya proteksi CSRF karena memang publik dan tanpa cookie. Yang melindungi loker adalah barcode, jadi aturan "jangan expose ke internet publik" di atas berlaku juga untuk klien custom.
 
