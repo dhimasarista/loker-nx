@@ -112,8 +112,7 @@ function scan(res, body) {
       return send(res, 200, RETRIEVED);
     case "LKSLOW000001":
       return setTimeout(
-        () =>
-          send(res, 200, intent === "store" ? ASSIGNED : RETRIEVED),
+        () => send(res, 200, intent === "store" ? ASSIGNED : RETRIEVED),
         3000,
       );
     default:
