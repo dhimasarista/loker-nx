@@ -12,6 +12,15 @@ export const plcAddressSchema = z.object({
 /** The site has one cabinet; the HMI shows every locker on one screen. */
 export const MAX_LOCKERS = 6;
 
+/**
+ * The coil column is the locker's register slot on map v2: slot s owns bits
+ * 2s and 2s+1 of CMD (HR0) and FB (HR1), so it is 0..MAX_LOCKERS-1.
+ */
+export const lockerSlotSchema = z
+  .int()
+  .min(0)
+  .max(MAX_LOCKERS - 1);
+
 export const LOCKER_STATUSES = ["available", "assigned", "disabled"] as const;
 export const lockerStatusSchema = z.enum(LOCKER_STATUSES);
 

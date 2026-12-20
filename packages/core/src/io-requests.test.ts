@@ -198,18 +198,33 @@ describe("updateLockerAddress", () => {
     const result = updateLockerAddress(
       db,
       "A01",
-      { coil: 20, doorInput: 30 },
+      { coil: 5, doorInput: 30 },
       "admin-1",
       T0,
     );
     expect(result.ok).toBe(true);
     expect(listLockers(db)[0]).toMatchObject({
-      plcAddress: { coil: 20, doorInput: 30 },
+      plcAddress: { coil: 5, doorInput: 30 },
       door: "unknown",
     });
     expect(listAudit(db, 1)[0]).toMatchObject({
       action: "locker_rewire",
-      detail: "coil 0->20, input 0->30",
+      detail: "coil 0->5, input 0->30",
+    });
+  });
+
+  it("keeps a door input another locker uses unique by taking a free one", () => {
+    const db = freshDb(2);
+    const result = updateLockerAddress(
+      db,
+      "A01",
+      { coil: 4, doorInput: 1 },
+      "a",
+      T0,
+    );
+    expect(result).toEqual({
+      ok: true,
+      value: { id: "A01", plcAddress: { coil: 4, doorInput: 2 } },
     });
   });
 
@@ -222,8 +237,11 @@ describe("updateLockerAddress", () => {
       updateLockerAddress(db, "A01", { coil: 1, doorInput: 5 }, "a", T0),
     ).toMatchObject({ ok: false, code: "conflict" });
     expect(
-      updateLockerAddress(db, "ZZ", { coil: 9, doorInput: 9 }, "a", T0),
+      updateLockerAddress(db, "ZZ", { coil: 4, doorInput: 9 }, "a", T0),
     ).toMatchObject({ ok: false, code: "not_found" });
+    expect(
+      updateLockerAddress(db, "A01", { coil: 6, doorInput: 9 }, "a", T0),
+    ).toMatchObject({ ok: false, code: "validation_failed" });
     expect(
       updateLockerAddress(db, "A01", { coil: 70_000, doorInput: 9 }, "a", T0),
     ).toMatchObject({ ok: false, code: "validation_failed" });

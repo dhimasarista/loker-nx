@@ -1,6 +1,7 @@
 import {
   MAX_LOCKERS,
   lockerIdSchema,
+  lockerSlotSchema,
   plcAddressSchema,
   type AssignmentPhase,
   type LockerStatus,
@@ -124,9 +125,8 @@ export function createLocker(
   if (!lockerIdSchema.safeParse(input.id).success) {
     return fail("validation_failed", "ID loker hanya huruf, angka, - dan _");
   }
-  if (!plcAddressSchema.safeParse(input.plcAddress).success) {
-    return fail("validation_failed", "Alamat PLC harus 0 sampai 65535");
-  }
+  const invalid = addressProblem(input.plcAddress);
+  if (invalid) return fail("validation_failed", invalid);
   const label = input.label.trim();
   if (label.length === 0 || label.length > 64) {
     return fail("validation_failed", "Label wajib diisi, maksimal 64 karakter");
@@ -136,18 +136,16 @@ export function createLocker(
       return fail("conflict", `Maksimal ${MAX_LOCKERS} loker`);
     }
     const clash = db
-      .prepare(
-        "SELECT id FROM lockers WHERE id = ? OR coil = ? OR door_input = ?",
-      )
-      .get(input.id, input.plcAddress.coil, input.plcAddress.doorInput) as
-      { id: string } | undefined;
+      .prepare("SELECT id FROM lockers WHERE id = ? OR coil = ?")
+      .get(input.id, input.plcAddress.coil) as { id: string } | undefined;
     if (clash) {
-      return fail("conflict", `ID atau alamat PLC sudah dipakai ${clash.id}`);
+      return fail("conflict", `ID atau slot PLC sudah dipakai ${clash.id}`);
     }
+    const doorInput = freeDoorInput(db, input.plcAddress.doorInput, null);
     db.prepare(
       `INSERT INTO lockers (id, label, coil, door_input, status)
        VALUES (?, ?, ?, ?, 'available')`,
-    ).run(input.id, label, input.plcAddress.coil, input.plcAddress.doorInput);
+    ).run(input.id, label, input.plcAddress.coil, doorInput);
     appendAudit(
       db,
       { actor, action: "locker_create", lockerId: input.id, result: "ok" },
@@ -168,25 +166,23 @@ export function updateLockerAddress(
   actor: string,
   now: Date,
 ): Result<{ id: string; plcAddress: PlcAddress }> {
-  if (!plcAddressSchema.safeParse(address).success) {
-    return fail("validation_failed", "Alamat PLC harus 0 sampai 65535");
-  }
+  const invalid = addressProblem(address);
+  if (invalid) return fail("validation_failed", invalid);
   return transaction(db, () => {
     const row = db
       .prepare("SELECT coil, door_input FROM lockers WHERE id = ?")
       .get(id) as { coil: number; door_input: number } | undefined;
     if (!row) return fail("not_found", "Loker tidak ditemukan");
     const clash = db
-      .prepare(
-        "SELECT id FROM lockers WHERE id != ? AND (coil = ? OR door_input = ?)",
-      )
-      .get(id, address.coil, address.doorInput) as { id: string } | undefined;
+      .prepare("SELECT id FROM lockers WHERE id != ? AND coil = ?")
+      .get(id, address.coil) as { id: string } | undefined;
     if (clash) {
-      return fail("conflict", `Alamat PLC sudah dipakai ${clash.id}`);
+      return fail("conflict", `Slot PLC sudah dipakai ${clash.id}`);
     }
+    const doorInput = freeDoorInput(db, address.doorInput, id);
     db.prepare(
       "UPDATE lockers SET coil = ?, door_input = ?, door = 'unknown' WHERE id = ?",
-    ).run(address.coil, address.doorInput, id);
+    ).run(address.coil, doorInput, id);
     appendAudit(
       db,
       {
@@ -194,12 +190,42 @@ export function updateLockerAddress(
         action: "locker_rewire",
         lockerId: id,
         result: "ok",
-        detail: `coil ${row.coil}->${address.coil}, input ${row.door_input}->${address.doorInput}`,
+        detail: `coil ${row.coil}->${address.coil}, input ${row.door_input}->${doorInput}`,
       },
       now,
     );
-    return ok({ id, plcAddress: address });
+    return ok({ id, plcAddress: { coil: address.coil, doorInput } });
   });
+}
+
+function addressProblem(address: PlcAddress): string | null {
+  if (!plcAddressSchema.safeParse(address).success) {
+    return "Alamat PLC harus 0 sampai 65535";
+  }
+  if (!lockerSlotSchema.safeParse(address.coil).success) {
+    return `Slot PLC (coil) harus 0 sampai ${MAX_LOCKERS - 1}`;
+  }
+  return null;
+}
+
+/**
+ * The door input means nothing on register map v2 (the slot carries the
+ * door bit) but the column stays UNIQUE. The wanted value is kept when it is
+ * free; otherwise the next value above every used one is taken.
+ */
+function freeDoorInput(
+  db: Database,
+  wanted: number,
+  exceptId: string | null,
+): number {
+  const taken = db
+    .prepare("SELECT id FROM lockers WHERE door_input = ? AND id IS NOT ?")
+    .get(wanted, exceptId) as { id: string } | undefined;
+  if (!taken) return wanted;
+  const row = db
+    .prepare("SELECT MAX(door_input) AS top FROM lockers WHERE id IS NOT ?")
+    .get(exceptId) as { top: number | null };
+  return (row.top ?? -1) + 1;
 }
 
 /** A locker in use cannot be disabled; release it first. */
@@ -236,7 +262,7 @@ export function setLockerDisabled(
 }
 
 /**
- * Gives a fresh database A01..An on coils and inputs 0..n-1, n capped at
+ * Gives a fresh database A01..An on slots (coils) and inputs 0..n-1, n capped at
  * MAX_LOCKERS. A database that already has lockers is left alone, even one
  * from before the cap that holds more.
  */

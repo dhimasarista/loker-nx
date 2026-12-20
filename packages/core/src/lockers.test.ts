@@ -24,7 +24,7 @@ describe("lockers", () => {
       {
         id: "B01",
         label: " Loker B ",
-        plcAddress: { coil: 10, doorInput: 10 },
+        plcAddress: { coil: 4, doorInput: 10 },
       },
       "admin",
       T0,
@@ -32,12 +32,12 @@ describe("lockers", () => {
     expect(ok).toEqual({ ok: true, value: { id: "B01" } });
     expect(listLockers(db)[1]).toMatchObject({
       label: "Loker B",
-      plcAddress: { coil: 10, doorInput: 10 },
+      plcAddress: { coil: 4, doorInput: 10 },
       door: "unknown",
     });
     const clash = createLocker(
       db,
-      { id: "B02", label: "x", plcAddress: { coil: 10, doorInput: 11 } },
+      { id: "B02", label: "x", plcAddress: { coil: 4, doorInput: 11 } },
       "admin",
       T0,
     );
@@ -46,11 +46,44 @@ describe("lockers", () => {
       { id: "no space", label: "x", plcAddress: { coil: 1, doorInput: 1 } },
       { id: "C1", label: " ", plcAddress: { coil: 1, doorInput: 1 } },
       { id: "C1", label: "x", plcAddress: { coil: 70000, doorInput: 1 } },
+      { id: "C1", label: "x", plcAddress: { coil: 6, doorInput: 1 } },
+      { id: "C1", label: "x", plcAddress: { coil: 1, doorInput: -1 } },
     ]) {
       expect(createLocker(db, bad, "admin", T0)).toMatchObject({
         code: "validation_failed",
       });
     }
+  });
+
+  it("lets a door input repeat and stores a free one instead", () => {
+    const db = freshDb(2);
+    expect(
+      createLocker(
+        db,
+        { id: "B01", label: "x", plcAddress: { coil: 3, doorInput: 0 } },
+        "admin",
+        T0,
+      ).ok,
+    ).toBe(true);
+    expect(listLockers(db)[2]).toMatchObject({
+      id: "B01",
+      plcAddress: { coil: 3, doorInput: 2 },
+    });
+  });
+
+  it("refuses a slot past 5 with a clear message", () => {
+    const db = freshDb(1);
+    expect(
+      createLocker(
+        db,
+        { id: "B01", label: "x", plcAddress: { coil: 6, doorInput: 6 } },
+        "admin",
+        T0,
+      ),
+    ).toMatchObject({
+      code: "validation_failed",
+      message: "Slot PLC (coil) harus 0 sampai 5",
+    });
   });
 
   it("disables only a free locker and hides PLC wiring publicly", () => {
@@ -103,7 +136,7 @@ describe("locker cap", () => {
     expect(
       createLocker(
         db,
-        { id: "B01", label: "x", plcAddress: { coil: 50, doorInput: 50 } },
+        { id: "B01", label: "x", plcAddress: { coil: 5, doorInput: 50 } },
         "admin",
         T0,
       ),
@@ -124,7 +157,7 @@ describe("locker cap", () => {
     expect(
       createLocker(
         db,
-        { id: "B01", label: "x", plcAddress: { coil: 50, doorInput: 50 } },
+        { id: "B01", label: "x", plcAddress: { coil: 5, doorInput: 50 } },
         "admin",
         T0,
       ),
