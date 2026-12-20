@@ -67,14 +67,116 @@ Nomor telepon dan WhatsApp tampil sebagai teks besar, bukan link, karena kiosk t
 
 ## /hmi publik, artinya apa
 
-Halaman `/hmi`, route status `/api/hmi/lockers`, dan action scan tidak butuh login, cookie, atau pairing. Siapa pun yang bisa membuka URL itu bisa melihat status loker dan mencoba scan. Barcode-lah yang menjadi kunci: tanpa barcode yang valid, tidak ada loker yang terbuka.
+Halaman `/hmi`, endpoint `/api/hmi/*`, dan action scan tidak butuh login, cookie, atau pairing. Siapa pun yang bisa membuka URL itu bisa melihat status loker dan mencoba scan. Barcode-lah yang menjadi kunci: tanpa barcode yang valid, tidak ada loker yang terbuka.
 
 Konsekuensinya:
 
 - **Jangan expose web Loker ke internet publik.** Jalankan hanya di jaringan lokal lokasi. Siapa pun yang tahu barcode seseorang (misalnya dari foto kartu) dan bisa menjangkau server bisa membuka loker orang itu.
-- Ada rate limit: 30 scan per menit per IP, 10 percobaan per menit per barcode, dan 120 request status per menit per IP. Barcode yang tidak dikenal dijawab dengan pesan umum "Barcode tidak dikenal".
+- Ada rate limit: 30 scan per menit per IP, 10 percobaan per menit per barcode, dan 120 request baca (`lockers` dan `help` digabung) per menit per IP. Barcode yang tidak dikenal dijawab dengan pesan umum "Barcode tidak dikenal".
 - Status loker yang tampil tidak memuat nama atau email.
 - Rate limit per IP membaca header `X-Forwarded-For`. Tanpa reverse proxy di depan server, header ini bisa diisi sembarangan oleh klien, jadi limit per barcode tetap jadi pengaman utama.
+
+## API for custom clients
+
+Tiga endpoint publik ini dipakai halaman `/hmi` sendiri dan bisa dipakai klien lain, misalnya aplikasi HMI native (VB.NET WinForms, C#, Python) yang menerima scanner langsung. Tidak perlu login, cookie, atau token, dan tidak ada header CORS (klien native tidak butuh). Semua response memakai `Cache-Control: no-store` dan berformat JSON UTF-8. Ganti `192.168.1.10` dengan IP PC server.
+
+Scan dari endpoint ini dan dari layar `/hmi` memakai fungsi server yang sama, jadi rate limit dan aturannya sama persis.
+
+### `GET /api/hmi/lockers`
+
+Status loker, maksimal 6, urut id. Tidak ada nama atau email.
+
+```bash
+curl http://192.168.1.10:3000/api/hmi/lockers
+```
+
+```json
+{
+  "lockers": [
+    { "id": "A01", "label": "Loker A01", "state": "used" },
+    { "id": "A02", "label": "Loker A02", "state": "available" },
+    { "id": "A05", "label": "Loker A05", "state": "disabled" }
+  ]
+}
+```
+
+`state`: `available` (bisa dipilih untuk Simpan), `used` (sedang dipakai, atau pintunya terbuka), `disabled` (dimatikan admin). Layar `/hmi` memanggilnya setiap 3 detik.
+
+### `GET /api/hmi/help`
+
+Teks Bantuan yang diisi admin di Sistem > HMI help. Hanya field yang terisi, urutan tetap. `large: true` untuk telepon dan WhatsApp. `label` kosong berarti baris catatan bebas.
+
+```bash
+curl http://192.168.1.10:3000/api/hmi/help
+```
+
+```json
+{
+  "title": "Butuh bantuan?",
+  "lines": [
+    { "label": "Telepon", "value": "+62778123456", "large": true },
+    { "label": "", "value": "Hubungi petugas di lokasi.", "large": false }
+  ]
+}
+```
+
+Kalau melewati limit baca, kedua endpoint GET menjawab `429` dengan header `Retry-After` (detik) dan body `{"error":{"code":"rate_limited","message":"..."}}`.
+
+### `POST /api/hmi/scan`
+
+Body JSON, maksimal 1 KB, `Content-Type: application/json`. Key lain selain tiga ini ditolak.
+
+| Field      | Tipe                        | Keterangan                                                                                            |
+| ---------- | --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `code`     | string, 1-64 karakter       | Barcode persis seperti diketik scanner. Spasi dan Enter di ujung dibuang.                             |
+| `intent`   | `"store"` atau `"retrieve"` | Simpan atau Ambil.                                                                                    |
+| `lockerId` | string atau null, opsional  | Loker pilihan untuk Simpan (`id` dari `/api/hmi/lockers`). Tanpa ini server memilih loker kosong acak. Diabaikan untuk Ambil. |
+
+```bash
+curl -X POST http://192.168.1.10:3000/api/hmi/scan \
+  -H "Content-Type: application/json" \
+  -d '{"code":"LKC5DL2C8WSX","intent":"store","lockerId":"A02"}'
+```
+
+Berhasil, `200`:
+
+```json
+{
+  "ok": true,
+  "action": "assign",
+  "lockerId": "A02",
+  "lockerLabel": "Loker A02",
+  "firstName": "Budi",
+  "instruction": "Taruh barangmu, lalu tutup pintu."
+}
+```
+
+`action`: `assign` (Simpan, loker baru), `reopen` (Simpan lagi sebelum pintu ditutup), `retrieve` (Ambil). Tampilkan `lockerLabel` besar, "Halo {firstName}.", dan `instruction`. Jangan tampilkan apa pun selain itu.
+
+Gagal, status 4xx/5xx:
+
+```json
+{
+  "ok": false,
+  "code": "not_found",
+  "message": "Barcode tidak dikenal",
+  "hint": "Pakai barcode dari akun kamu. Kalau tetap gagal, tekan Bantuan.",
+  "chooseAgain": false
+}
+```
+
+Tampilkan `message`, lalu `hint` kalau tidak null. `chooseAgain: true` berarti loker pilihan baru saja diambil orang lain: muat ulang `/api/hmi/lockers` dan minta pengguna memilih lagi.
+
+| Status | `code`              | Contoh `message`                                                                                 |
+| ------ | ------------------- | ------------------------------------------------------------------------------------------------ |
+| 400    | `validation_failed` | "Barcode tidak terbaca" (JSON rusak, field salah, atau key tidak dikenal)                         |
+| 413    | `validation_failed` | Body lebih dari 1 KB                                                                             |
+| 404    | `not_found`         | "Barcode tidak dikenal", "Kamu belum menyimpan barang. Pilih Simpan."                            |
+| 409    | `conflict`          | "Semua loker sedang dipakai", "Loker itu baru saja dipakai orang lain. Pilih loker lain." (`chooseAgain: true`), "Kamu sudah menyimpan barang di Loker A01. Pilih Ambil." |
+| 429    | `rate_limited`      | "Terlalu banyak percobaan, coba lagi sebentar lagi" (dengan `Retry-After` kalau limit per IP)    |
+| 503    | `device_offline`    | "Perangkat loker sedang offline, coba lagi sebentar lagi"                                        |
+
+Endpoint ini tidak punya proteksi CSRF karena memang publik dan tanpa cookie. Yang melindungi loker adalah barcode, jadi aturan "jangan expose ke internet publik" di atas berlaku juga untuk klien custom.
 
 ## Troubleshooting
 
