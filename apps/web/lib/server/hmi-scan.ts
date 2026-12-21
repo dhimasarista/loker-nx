@@ -3,6 +3,7 @@ import {
   RATE_LIMITS,
   SCAN_MESSAGES,
   hitRateLimit,
+  isLocalClientIp,
   scanBarcode,
   type Database,
   type ScanAction,
@@ -110,11 +111,14 @@ export function hmiScan(
   input: HmiScanInput,
   now: Date,
 ): HmiScanReply {
-  const limit = hitRateLimit(db, `scan:${input.ip}`, RATE_LIMITS.scan, now);
-  if (!limit.allowed) {
-    return failure("rate_limited", SCAN_MESSAGES.tooMany, {
-      retryAfterMs: limit.retryAfterMs,
-    });
+  const exempt = isLocalClientIp(input.ip);
+  if (!exempt) {
+    const limit = hitRateLimit(db, `scan:${input.ip}`, RATE_LIMITS.scan, now);
+    if (!limit.allowed) {
+      return failure("rate_limited", SCAN_MESSAGES.tooMany, {
+        retryAfterMs: limit.retryAfterMs,
+      });
+    }
   }
   const parsed = hmiScanBodySchema.safeParse(input.body);
   if (!parsed.success) return failure("validation_failed", BAD_INPUT_MESSAGE);
@@ -125,7 +129,7 @@ export function hmiScan(
     intent,
     intent === "store" ? (lockerId ?? null) : null,
     now,
-    { stationActor: `hmi:${input.ip}`.slice(0, 64) },
+    { stationActor: `hmi:${input.ip}`.slice(0, 64), skipRateLimit: exempt },
   );
   if (!result.ok) {
     return failure(result.code, result.message, {

@@ -3,21 +3,10 @@ import {
   lockerIdSchema,
   type UnlockResponse,
 } from "@loker/contracts";
-import {
-  RATE_LIMITS,
-  getCommand,
-  hitRateLimit,
-  requestAdminUnlock,
-} from "@loker/core";
+import { getCommand, requestAdminUnlock } from "@loker/core";
 import type { NextRequest } from "next/server";
 import { getDb } from "./db";
-import {
-  NO_STORE,
-  apiError,
-  failureResponse,
-  isSameOrigin,
-  rateLimitedResponse,
-} from "./http";
+import { NO_STORE, apiError, failureResponse, isSameOrigin } from "./http";
 import { MUST_CHANGE_MESSAGE, userFromCookies } from "./session";
 
 const UNAUTHORIZED_MESSAGE = "Silakan masuk dulu";
@@ -25,8 +14,8 @@ const UNAUTHORIZED_MESSAGE = "Silakan masuk dulu";
 /**
  * The Buka button in the admin locker table. Users never open a locker from
  * the web: their doors open through the barcode scan at the station.
- * Order: session (and no pending temporary password), same origin, rate
- * limit, locker id, then core (which refuses non-admins and writes the audit).
+ * Order: session (and no pending temporary password), same origin,
+ * locker id, then core (which refuses non-admins and writes the audit).
  */
 export function handleUnlock(request: NextRequest, rawId: string): Response {
   const user = userFromCookies(request.cookies);
@@ -38,8 +27,6 @@ export function handleUnlock(request: NextRequest, rawId: string): Response {
   }
   const now = new Date();
   const db = getDb();
-  const limit = hitRateLimit(db, `unlock:${user.id}`, RATE_LIMITS.unlock, now);
-  if (!limit.allowed) return rateLimitedResponse(limit.retryAfterMs);
   const lockerId = lockerIdSchema.safeParse(rawId);
   if (!lockerId.success) {
     return apiError("validation_failed", "ID loker tidak valid");

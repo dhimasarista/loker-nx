@@ -16,8 +16,12 @@ export const RATE_LIMITS = {
   loginIp: { limit: 30, windowMs: 15 * 60 * 1000 },
   changePassword: { limit: 5, windowMs: 15 * 60 * 1000 },
   register: { limit: 5, windowMs: 60 * 60 * 1000 },
-  unlock: { limit: 6, windowMs: 60 * 1000 },
-  /** HMI scans per client IP; the web checks it before scanBarcode. */
+  /**
+   * Locker operations (admin Buka/Lepas, I/O tests) have no limit at all.
+   * Scans and HMI reads are limited only for public client addresses, see
+   * isLocalClientIp; the kiosk and the local network are exempt.
+   * HMI scans per public client IP; the web checks it before scanBarcode.
+   */
   scan: { limit: 30, windowMs: 60 * 1000 },
   /** Attempts per barcode, checked inside scanBarcode. */
   scanCode: { limit: 10, windowMs: 60 * 1000 },
@@ -27,6 +31,53 @@ export const RATE_LIMITS = {
 const LONGEST_WINDOW_MS = Math.max(
   ...Object.values(RATE_LIMITS).map((rule) => rule.windowMs),
 );
+
+function ipv4Octets(text: string): number[] | null {
+  const parts = text.split(".");
+  if (parts.length !== 4) return null;
+  const octets = parts.map((part) =>
+    /^\d{1,3}$/.test(part) ? Number(part) : Number.NaN,
+  );
+  return octets.every((n) => n >= 0 && n <= 255) ? octets : null;
+}
+
+function isPrivateIpv4(octets: readonly number[]): boolean {
+  const [a = 0, b = 0] = octets;
+  return (
+    a === 127 ||
+    a === 10 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 169 && b === 254)
+  );
+}
+
+/**
+ * True for the kiosk and the local network: loopback, private LAN and
+ * link-local addresses, plus "local" (no address known, a direct call without
+ * the proxy header). Anything that is not a clean single address is public.
+ * The caller must pass the real client IP that server.mjs derived, never a
+ * raw header: a tunnel request arrives from 127.0.0.1 but carries the
+ * visitor's address.
+ */
+export function isLocalClientIp(ip: string): boolean {
+  if (ip === "local") return true;
+  const text = ip.toLowerCase();
+  const v4 = ipv4Octets(text);
+  if (v4) return isPrivateIpv4(v4);
+  if (!/^[0-9a-f:.]+$/.test(text) || !text.includes(":")) return false;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(text);
+  if (mapped) {
+    const octets = ipv4Octets(mapped[1] ?? "");
+    return octets !== null && isPrivateIpv4(octets);
+  }
+  if (text === "::1") return true;
+  const first = Number.parseInt(text.split(":")[0] ?? "", 16);
+  if (Number.isNaN(first)) return false;
+  return (
+    (first >= 0xfc00 && first <= 0xfdff) || (first >= 0xfe80 && first <= 0xfebf)
+  );
+}
 
 export type RateLimitResult =
   | { readonly allowed: true }

@@ -33,6 +33,8 @@ export type ScanOptions = {
   readonly stationActor?: string;
   /** Random pick among the free ones when no lockerId is given; tests pass a fixed one. */
   readonly randomIndex?: RandomIndex;
+  /** Local callers (the kiosk, the LAN) are exempt from the per-barcode limit. */
+  readonly skipRateLimit?: boolean;
 };
 
 export const SCAN_MESSAGES = {
@@ -83,13 +85,15 @@ export function scanBarcode(
     // Per code, so one barcode cannot be hammered; the web also limits per IP.
     const key =
       normalizeBarcode(code) ?? code.trim().slice(0, 32).toUpperCase();
-    const limit = hitRateLimit(
-      db,
-      `scan-code:${key}`,
-      RATE_LIMITS.scanCode,
-      now,
-    );
-    if (!limit.allowed) return fail("rate_limited", SCAN_MESSAGES.tooMany);
+    if (!options.skipRateLimit) {
+      const limit = hitRateLimit(
+        db,
+        `scan-code:${key}`,
+        RATE_LIMITS.scanCode,
+        now,
+      );
+      if (!limit.allowed) return fail("rate_limited", SCAN_MESSAGES.tooMany);
+    }
     const user = findUserByBarcode(db, code);
     if (!user || user.disabledAt) {
       appendAudit(

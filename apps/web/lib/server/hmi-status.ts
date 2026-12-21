@@ -2,6 +2,7 @@ import {
   getHelpSettings,
   helpLines,
   hitRateLimit,
+  isLocalClientIp,
   listHmiLockers,
   type Database,
   type HmiLockerCell,
@@ -58,5 +59,6 @@ export function hitHmiReadLimit(
   ip: string,
   now: Date,
 ): RateLimitResult {
+  if (isLocalClientIp(ip)) return { allowed: true };
   return hitRateLimit(db, `hmi-read:${ip}`, HMI_READ_RATE, now);
 }

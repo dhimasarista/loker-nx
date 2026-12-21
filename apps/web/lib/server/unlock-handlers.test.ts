@@ -97,13 +97,12 @@ describe("POST /api/lockers/{id}/unlock (admin only)", () => {
     expect(getCommand(db, body.commandId)?.lockerId).toBe("A01");
   });
 
-  it("rate limits repeated unlocks per admin", () => {
+  it("never rate limits admin unlocks", () => {
     const statuses = Array.from(
-      { length: 7 },
+      { length: 40 },
       () => handleUnlock(unlockRequest(admin), "A01").status,
     );
-    expect(statuses.slice(0, 6).every((s) => s === 202)).toBe(true);
-    expect(statuses[6]).toBe(429);
+    expect(statuses.every((s) => s === 202)).toBe(true);
   });
 });
 

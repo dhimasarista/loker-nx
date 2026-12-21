@@ -1,3 +1,4 @@
+import { isLocalClientIp } from "@loker/core";
 import { describe, expect, it } from "vitest";
 import { forwardedFor } from "./server-ip.mjs";
 
@@ -68,5 +69,79 @@ describe("forwardedFor", () => {
         ...trust,
       }),
     ).toBe("127.0.0.1");
+  });
+});
+
+describe("which clients count as local (no rate limit for lockers)", () => {
+  const local = (input: Parameters<typeof forwardedFor>[0]) =>
+    isLocalClientIp(forwardedFor(input));
+
+  it("treats a kiosk on loopback with no proxy headers as local", () => {
+    expect(local({ peer: "127.0.0.1", headers: {}, trustProxy: false })).toBe(
+      true,
+    );
+    expect(local({ peer: "::1", headers: {}, trustProxy: true })).toBe(true);
+  });
+
+  it("treats a LAN peer as local", () => {
+    expect(
+      local({ peer: "192.168.16.40", headers: {}, trustProxy: true }),
+    ).toBe(true);
+  });
+
+  it("does not treat a tunnel request with a public CF-Connecting-IP as local", () => {
+    expect(
+      local({
+        peer: "127.0.0.1",
+        headers: { "cf-connecting-ip": "203.0.113.9" },
+        trustProxy: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("does not treat a tunnel request as local when the client IP is missing", () => {
+    expect(
+      local({
+        peer: "127.0.0.1",
+        headers: { "cf-ray": "8a1b2c3d4e5f-SIN" },
+        trustProxy: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("ignores forged headers from a public peer", () => {
+    const headers = {
+      "x-forwarded-for": "192.168.1.5",
+      "cf-connecting-ip": "127.0.0.1",
+    };
+    expect(local({ peer: "203.0.113.9", headers, trustProxy: true })).toBe(
+      false,
+    );
+    expect(local({ peer: "203.0.113.9", headers, trustProxy: false })).toBe(
+      false,
+    );
+  });
+
+  it("ignores forged headers from a LAN peer that is not loopback", () => {
+    expect(
+      forwardedFor({
+        peer: "192.168.16.50",
+        headers: { "cf-connecting-ip": "8.8.8.8" },
+        trustProxy: true,
+      }),
+    ).toBe("192.168.16.50");
+  });
+
+  it("does not let a public visitor pose as local through the tunnel", () => {
+    expect(
+      local({
+        peer: "127.0.0.1",
+        headers: {
+          "cf-connecting-ip": "203.0.113.9",
+          "x-forwarded-for": "127.0.0.1",
+        },
+        trustProxy: true,
+      }),
+    ).toBe(false);
   });
 });

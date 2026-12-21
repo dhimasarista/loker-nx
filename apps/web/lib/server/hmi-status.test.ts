@@ -78,6 +78,18 @@ describe("hitHmiReadLimit", () => {
   });
 });
 
+describe("hitHmiReadLimit for local clients", () => {
+  it.each(["local", "127.0.0.1", "::1", "192.168.16.40", "10.1.2.3"])(
+    "never limits %s",
+    (ip) => {
+      const db = freshDb();
+      for (let i = 0; i < HMI_READ_RATE.limit * 3; i++) {
+        expect(hitHmiReadLimit(db, ip, NOW).allowed).toBe(true);
+      }
+    },
+  );
+});
+
 describe("adminSaveHelp", () => {
   const form = (values: Record<string, string>) =>
     helpFromForm((key) => values[key] ?? "");

@@ -79,6 +79,25 @@ describe("GET /api/hmi/lockers", () => {
   });
 });
 
+describe("HMI routes for local callers", () => {
+  it.each(["local", "127.0.0.1", "192.168.16.30"])(
+    "never answer 429 to %s",
+    async (ip) => {
+      setup();
+      for (let i = 0; i < HMI_READ_RATE.limit + 30; i++) {
+        expect(getLockers(get("/api/hmi/lockers", ip)).status).toBe(200);
+        expect(getHelp(get("/api/hmi/help", ip)).status).toBe(200);
+      }
+      for (let i = 0; i < RATE_LIMITS.scan.limit + 30; i++) {
+        const res = await postScan(
+          post(JSON.stringify({ code: `X${i}`, intent: "retrieve" }), ip),
+        );
+        expect(res.status).not.toBe(429);
+      }
+    },
+  );
+});
+
 describe("GET /api/hmi/help", () => {
   it("returns title and lines", async () => {
     const { db } = setup();

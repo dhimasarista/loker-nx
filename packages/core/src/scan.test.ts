@@ -272,6 +272,22 @@ describe("scanBarcode refusals", () => {
     });
   });
 
+  it("does not throttle a barcode when the caller is exempt", () => {
+    const { db, user } = setup();
+    holdLocker(db, user.id, "A01", "stored");
+    for (let i = 0; i < 30; i++) {
+      const result = scanBarcode(db, user.barcode, "retrieve", null, at(i), {
+        skipRateLimit: true,
+      });
+      expect(result).not.toMatchObject({ code: "rate_limited" });
+    }
+    expect(
+      db
+        .prepare("SELECT 1 FROM rate_limits WHERE key LIKE 'scan-code:%'")
+        .get(),
+    ).toBeUndefined();
+  });
+
   it("refuses an unknown barcode and audits it", () => {
     const { db } = setup();
     for (const code of ["LKZZZZZZZZZZ", "rubbish", ""]) {

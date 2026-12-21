@@ -184,6 +184,35 @@ describe("hmiScan", () => {
     });
   });
 
+  it.each(["local", "127.0.0.1", "::1", "192.168.16.40", "10.0.0.5"])(
+    "never limits scans from the local address %s, neither per IP nor per code",
+    (ip) => {
+      const { db, user } = setup();
+      for (let i = 0; i < RATE_LIMITS.scan.limit + 20; i++) {
+        const reply = scan(db, { code: user.barcode, intent: "retrieve" }, ip);
+        expect(reply).not.toMatchObject({ code: "rate_limited" });
+      }
+      for (let i = 0; i < RATE_LIMITS.scanCode.limit + 20; i++) {
+        const reply = scan(
+          db,
+          { code: "LKZZZZZZZZZZ", intent: "retrieve" },
+          ip,
+        );
+        expect(reply).toMatchObject({ code: "not_found" });
+      }
+    },
+  );
+
+  it("still limits one barcode per minute for a public address", () => {
+    const { db } = setup();
+    for (let i = 0; i < RATE_LIMITS.scanCode.limit; i++) {
+      scan(db, { code: "LKZZZZZZZZZZ", intent: "retrieve" }, `1.2.3.${i}`);
+    }
+    expect(
+      scan(db, { code: "LKZZZZZZZZZZ", intent: "retrieve" }, "1.2.3.99"),
+    ).toMatchObject({ ok: false, code: "rate_limited" });
+  });
+
   it("limits scans per IP, junk included, with a retry time", () => {
     const { db } = setup();
     for (let i = 0; i < RATE_LIMITS.scan.limit; i++) {
