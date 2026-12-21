@@ -103,15 +103,29 @@ describe("loop with a driver whose unlock takes a pulse", () => {
     expect(t.link.merker.get(10)).toBe(0);
   });
 
-  it("takes an occupied locker out with the take bit", async () => {
+  it("a take command pulses the take bit even when the PLC says empty", async () => {
+    const t = await setup();
+    const id = requestA01(t, t.clock.now(), "take");
+    await t.loop.tick();
+    await flush();
+    expect(command(t.db, id).intent).toBe("take");
+    expect(t.link.merker.get(11)).toBe(1);
+    expect(t.link.merker.get(10) ?? 0).toBe(0);
+    await t.advance(500);
+    await t.loop.drain();
+    expect(command(t.db, id).status).toBe("done");
+  });
+
+  it("an open command pulses the store bit even when the PLC latched occupied", async () => {
     const t = await setup();
     t.link.merker.set(21, 1);
     await t.driver.exchange();
     const id = requestA01(t, t.clock.now());
     await t.loop.tick();
     await flush();
-    expect(t.link.merker.get(11)).toBe(1);
-    expect(t.link.merker.get(10) ?? 0).toBe(0);
+    expect(command(t.db, id).intent).toBe("open");
+    expect(t.link.merker.get(10)).toBe(1);
+    expect(t.link.merker.get(11) ?? 0).toBe(0);
     await t.advance(500);
     await t.loop.drain();
     expect(command(t.db, id).status).toBe("done");

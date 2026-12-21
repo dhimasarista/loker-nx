@@ -224,17 +224,38 @@ describe("S7Driver: command pulses", () => {
     expect(link.merker.get(11) ?? 0).toBe(0);
   });
 
-  it("pulses the take bit when the locker is occupied", async () => {
+  it.each([
+    ["store", 0, "M10.3"],
+    ["store", 1, "M10.3"],
+    ["open", 0, "M10.3"],
+    ["open", 1, "M10.3"],
+    ["take", 0, "M11.3"],
+    ["take", 1, "M11.3"],
+  ] as const)(
+    "intent %s with occupied=%i pulses %s (M21 never decides)",
+    async (intent, occupied, bit) => {
+      const { driver, link, advance } = harness();
+      link.merker.set(21, occupied ? 0b0000_1000 : 0);
+      await driver.exchange();
+      const box = track(driver.unlock("A04", undefined, intent));
+      await flush();
+      advance(500);
+      await flush();
+      expect(box.result).toEqual({ ok: true });
+      expect(link.bitWrites()).toEqual([`${bit}=1`, `${bit}=0`]);
+    },
+  );
+
+  it("treats a call without intent as open (store bit)", async () => {
     const { driver, link, advance } = harness();
     link.merker.set(21, 0b0000_1000);
     await driver.exchange();
     const box = track(driver.unlock("A04"));
     await flush();
-    expect(link.merker.get(11)).toBe(0b0000_1000);
     advance(500);
     await flush();
     expect(box.result).toEqual({ ok: true });
-    expect(link.bitWrites()).toEqual(["M11.3=1", "M11.3=0"]);
+    expect(link.bitWrites()).toEqual(["M10.3=1", "M10.3=0"]);
   });
 
   it("holds as long as pulseMs says", async () => {
@@ -265,8 +286,8 @@ describe("S7Driver: command pulses", () => {
     const { driver, link, advance } = harness();
     link.merker.set(21, 0b0000_0001);
     await driver.exchange();
-    const a = track(driver.unlock("A01"));
-    const b = track(driver.unlock("A02"));
+    const a = track(driver.unlock("A01", undefined, "take"));
+    const b = track(driver.unlock("A02", undefined, "store"));
     await flush();
     expect(link.merker.get(11)).toBe(0b01);
     expect(link.merker.get(10)).toBe(0b10);

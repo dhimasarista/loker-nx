@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { getActiveAssignment } from "./assignments.js";
 import { appendAudit } from "./audit.js";
 import { normalizeBarcode, type RandomIndex } from "./barcode.js";
+import type { CommandIntent } from "@loker/contracts";
 import { enqueueUnlock } from "./commands.js";
 import { transaction, type Database } from "./database.js";
 import { getPlcStatus } from "./plc-status.js";
@@ -120,7 +121,7 @@ export function scanBarcode(
           SCAN_MESSAGES.alreadyStored(active.lockerLabel),
         );
       }
-      return openAgain(db, user, active, "reopen", "scan_reopen", now);
+      return openAgain(db, user, active, "reopen", "scan_reopen", "store", now);
     }
     if (!active) return fail("not_found", SCAN_MESSAGES.nothingStored);
     if (active.phase !== "retrieving") {
@@ -128,7 +129,15 @@ export function scanBarcode(
         "UPDATE assignments SET phase = 'retrieving' WHERE id = ?",
       ).run(active.id);
     }
-    return openAgain(db, user, active, "retrieve", "scan_retrieve", now);
+    return openAgain(
+      db,
+      user,
+      active,
+      "retrieve",
+      "scan_retrieve",
+      "take",
+      now,
+    );
   });
 }
 
@@ -138,9 +147,10 @@ function openAgain(
   active: { readonly lockerId: string; readonly lockerLabel: string },
   action: ScanAction,
   auditAction: string,
+  intent: CommandIntent,
   now: Date,
 ): Result<ScanOutcome> {
-  enqueueUnlock(db, active.lockerId, user.id, now);
+  enqueueUnlock(db, active.lockerId, user.id, now, intent);
   appendAudit(
     db,
     {
@@ -225,7 +235,7 @@ function assign(
   db.prepare("UPDATE lockers SET status = 'assigned' WHERE id = ?").run(
     locker.id,
   );
-  enqueueUnlock(db, locker.id, user.id, now);
+  enqueueUnlock(db, locker.id, user.id, now, "store");
   appendAudit(
     db,
     {

@@ -530,3 +530,45 @@ describe("door closing after a scan", () => {
     expect(onDoorClosed(db, "A02", at(2))).toBeNull();
   });
 });
+
+describe("scanBarcode, command intent", () => {
+  function intents(db: Database, lockerId: string): string[] {
+    return (
+      db
+        .prepare(
+          "SELECT intent FROM commands WHERE locker_id = ? ORDER BY created_at",
+        )
+        .all(lockerId) as { intent: string }[]
+    ).map((r) => r.intent);
+  }
+
+  it("Simpan with no locker queues a store command", () => {
+    const { db, user } = setup();
+    const result = scanBarcode(db, user.barcode, "store", null, T0, {
+      randomIndex: first,
+    });
+    expect(result.ok).toBe(true);
+    expect(intents(db, "A01")).toEqual(["store"]);
+  });
+
+  it("Simpan again while depositing (reopen) queues a store command", () => {
+    const { db, user } = setup();
+    holdLocker(db, user.id, "A02", "depositing");
+    expect(scanBarcode(db, user.barcode, "store", null, T0).ok).toBe(true);
+    expect(intents(db, "A02")).toEqual(["store"]);
+  });
+
+  it("Ambil queues a take command", () => {
+    const { db, user } = setup();
+    holdLocker(db, user.id, "A02", "stored");
+    expect(scanBarcode(db, user.barcode, "retrieve", null, T0).ok).toBe(true);
+    expect(intents(db, "A02")).toEqual(["take"]);
+  });
+
+  it("Ambil again while retrieving queues a take command", () => {
+    const { db, user } = setup();
+    holdLocker(db, user.id, "A02", "retrieving");
+    expect(scanBarcode(db, user.barcode, "retrieve", null, T0).ok).toBe(true);
+    expect(intents(db, "A02")).toEqual(["take"]);
+  });
+});

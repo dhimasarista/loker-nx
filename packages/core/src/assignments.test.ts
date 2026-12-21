@@ -77,6 +77,21 @@ describe("releaseLockerByAdmin", () => {
     });
   });
 
+  it("queues a take command, the release that clears the PLC latch", () => {
+    const db = freshDb(1);
+    const user = addUser(db, "u@x.io");
+    const admin = addUser(db, "admin@x.io", "admin");
+    holdLocker(db, user.id, "A01");
+    plcUp(db);
+    releaseLockerByAdmin(db, "A01", admin.id, at(1000));
+    const rows = db
+      .prepare("SELECT intent, status, requested_by FROM commands")
+      .all();
+    expect(rows).toEqual([
+      { intent: "take", status: "pending", requested_by: admin.id },
+    ]);
+  });
+
   it("does not touch commands already sent", () => {
     const db = freshDb(1);
     const user = addUser(db, "u@x.io");

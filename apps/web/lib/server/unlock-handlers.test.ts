@@ -95,6 +95,7 @@ describe("POST /api/lockers/{id}/unlock (admin only)", () => {
     const body = unlockResponseSchema.parse(await response.json());
     expect(body.status).toBe("pending");
     expect(getCommand(db, body.commandId)?.lockerId).toBe("A01");
+    expect(getCommand(db, body.commandId)?.intent).toBe("open");
   });
 
   it("never rate limits admin unlocks", () => {

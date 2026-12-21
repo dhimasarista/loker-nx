@@ -1,4 +1,4 @@
-import type { LockerId } from "@loker/contracts";
+import type { CommandIntent, LockerId } from "@loker/contracts";
 
 export type DoorState = "open" | "closed" | "unknown";
 
@@ -33,7 +33,15 @@ export interface LockerDriver {
    * the poll loop instead of waiting for it, and passes the command deadline.
    */
   readonly waitsForAck?: boolean;
-  unlock(lockerId: LockerId, deadline?: Date): Promise<UnlockResult>;
+  /**
+   * `intent` says why the door opens (default "open"). The S7 driver picks its
+   * command bit from it: take pulses the take bit, store and open the store bit.
+   */
+  unlock(
+    lockerId: LockerId,
+    deadline?: Date,
+    intent?: CommandIntent,
+  ): Promise<UnlockResult>;
   readState(): Promise<ReadStateResult>;
 }
 

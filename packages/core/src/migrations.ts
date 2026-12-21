@@ -212,4 +212,11 @@ export const MIGRATIONS: readonly string[] = [
       WHERE o.id <> lockers.id AND o.label = 'LOKER-' || substr(lockers.id, 2)
     );
   `,
+  // Command intent (2026-12-22): why a door is opened (store, take, open), so
+  // the S7 driver picks its command bit from the app's intent and never from
+  // the PLC's occupied bit. Rows that exist already keep working as "open".
+  `
+  ALTER TABLE commands ADD COLUMN intent TEXT NOT NULL DEFAULT 'open'
+    CHECK (intent IN ('store', 'take', 'open'));
+  `,
 ];

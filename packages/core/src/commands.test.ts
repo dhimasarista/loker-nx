@@ -38,6 +38,13 @@ function bookedDb() {
 }
 
 describe("requestAdminUnlock", () => {
+  it("queues an open command: the door opens, nobody changes hands", () => {
+    const { db, user } = bookedDb();
+    const result = requestAdminUnlock(db, user, "A01", T0);
+    if (!result.ok) throw new Error(result.message);
+    expect(getCommand(db, result.value.commandId)?.intent).toBe("open");
+  });
+
   it("writes a pending command and an audit row", () => {
     const { db, user } = bookedDb();
     const result = requestAdminUnlock(db, user, "A01", T0);

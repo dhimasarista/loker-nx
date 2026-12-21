@@ -65,6 +65,16 @@ describe("admin-service", () => {
     );
   });
 
+  it("force-release queues a take command for the PLC latch", () => {
+    holdLocker(db, user.user, "A01", "stored");
+    adminRelease(db, admin.user, "A01", now());
+    expect(
+      db
+        .prepare("SELECT intent FROM commands ORDER BY rowid DESC LIMIT 1")
+        .get(),
+    ).toEqual({ intent: "take" });
+  });
+
   it("issues a new barcode, audits it, and the old one stops working", () => {
     const old = user.user.barcode;
     const state = adminRegenerateBarcode(db, admin.user, user.user.id, now());

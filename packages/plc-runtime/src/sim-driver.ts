@@ -29,6 +29,7 @@ export class AutoCloseSimulator implements LockerDriver {
     this.schedule = options.schedule ?? realScheduler;
   }
 
+  /** Same signature as LockerDriver.unlock; the simulator ignores the intent. */
   async unlock(lockerId: string): Promise<UnlockResult> {
     const result = await this.simulator.unlock(lockerId);
     if (result.ok && this.autoCloseMs > 0) {

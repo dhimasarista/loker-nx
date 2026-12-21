@@ -1,5 +1,6 @@
 import type { AssignmentPhase } from "@loker/contracts";
 import { appendAudit } from "./audit.js";
+import { enqueueUnlock } from "./commands.js";
 import { transaction, type Database } from "./database.js";
 import { cancelPendingUnlocks, type DoorState } from "./lockers.js";
 import { fail, iso, ok, type Result } from "./result.js";
@@ -96,6 +97,8 @@ export function releaseLockerByAdmin(
       "UPDATE lockers SET status = 'available' WHERE id = ? AND status = 'assigned'",
     ).run(lockerId);
     cancelPendingUnlocks(db, lockerId, now);
+    // The release that clears the PLC latch and lamp: the take bit.
+    enqueueUnlock(db, lockerId, adminId, now, "take");
     appendAudit(
       db,
       { actor: adminId, action: "admin_release", lockerId, result: "ok" },

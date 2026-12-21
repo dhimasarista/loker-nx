@@ -134,6 +134,16 @@ describe("hmiScan", () => {
     expect(JSON.stringify(reply)).not.toContain("Santoso");
   });
 
+  it("queues store for Simpan and take for Ambil", () => {
+    const { db, user } = setup();
+    scan(db, { code: user.barcode, intent: "store", lockerId: "A01" });
+    db.prepare("UPDATE commands SET status = 'done'").run();
+    scan(db, { code: user.barcode, intent: "retrieve" });
+    expect(
+      db.prepare("SELECT intent FROM commands ORDER BY rowid").all(),
+    ).toEqual([{ intent: "store" }, { intent: "take" }]);
+  });
+
   it("retrieves the user's locker and ignores a locker for Ambil", () => {
     const { db, user } = setup();
     scan(db, { code: user.barcode, intent: "store", lockerId: "A01" });

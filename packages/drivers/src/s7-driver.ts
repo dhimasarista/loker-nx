@@ -1,5 +1,6 @@
 import {
   plcAddressSchema,
+  type CommandIntent,
   type LockerId,
   type PlcAddress,
 } from "@loker/contracts";
@@ -123,9 +124,10 @@ export const realSchedule = (fn: () => void, ms: number) => {
  * - Every `pollMs` one exchange reads the door and occupied bytes (whole
  *   bytes, split into one bit per locker). A failed exchange takes the link
  *   offline, closes it and retries after 1 s, doubling to 10 s.
- * - unlock() pulses one command bit: write 1, hold `pulseMs`, write 0. A
- *   locker that is occupied gets the take bit, an empty one the store bit.
- *   Pulses of one locker run one after the other; other bits of the byte are
+ * - unlock() pulses one command bit: write 1, hold `pulseMs`, write 0. The
+ *   bit follows the app's intent, never the occupied bit (the PLC latches that
+ *   on any door opening): take gets the take bit, store and open the store
+ *   bit. The occupied byte is read as feedback only. Pulses of one locker run one after the other; other bits of the byte are
  *   never written. unlock() settles once the bit is back at 0.
  * - A command bit stuck at 1 is a safety problem: clearing is retried, the
  *   failure is logged loud and kept as the last error, and every reconnect
@@ -283,7 +285,11 @@ export class S7Driver implements LockerDriver {
     return this.exchangedAt;
   }
 
-  unlock(lockerId: LockerId, deadline?: Date): Promise<UnlockResult> {
+  unlock(
+    lockerId: LockerId,
+    deadline?: Date,
+    intent: CommandIntent = "open",
+  ): Promise<UnlockResult> {
     const locker = this.map.byId.get(lockerId);
     if (!locker) {
       return Promise.resolve(
@@ -308,7 +314,7 @@ export class S7Driver implements LockerDriver {
         ),
       );
     }
-    return this.startPulse(locker);
+    return this.startPulse(locker, intent);
   }
 
   async readState(): Promise<ReadStateResult> {
@@ -328,7 +334,7 @@ export class S7Driver implements LockerDriver {
   async requestOpen(slot: number): Promise<void> {
     const locker = this.map.bySlot.get(slot);
     if (!locker) throw new Error(`register slot ${slot} has no locker`);
-    const result = await this.unlock(locker.id);
+    const result = await this.unlock(locker.id, undefined, "open");
     if (!result.ok) throw new Error(`${result.code}: ${result.message}`);
   }
 
@@ -437,12 +443,13 @@ export class S7Driver implements LockerDriver {
     await this.link.close().catch(() => undefined);
   }
 
-  private startPulse(locker: MappedLocker): Promise<UnlockResult> {
-    const slot = locker.address.coil;
-    const take = this.occupied !== null && bitOf(this.occupied, slot);
+  private startPulse(
+    locker: MappedLocker,
+    intent: CommandIntent,
+  ): Promise<UnlockResult> {
     const bit: MerkerBit = {
-      byte: take ? this.merker.takeByte : this.merker.storeByte,
-      bit: slot,
+      byte: intent === "take" ? this.merker.takeByte : this.merker.storeByte,
+      bit: locker.address.coil,
     };
     const job = this.pulse(bit).finally(() => {
       const next = new Map(this.pulses);

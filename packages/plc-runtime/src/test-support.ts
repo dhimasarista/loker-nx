@@ -1,3 +1,4 @@
+import type { CommandIntent } from "@loker/contracts";
 import {
   createUser,
   getCommand,
@@ -5,6 +6,7 @@ import {
   openDatabase,
   recordHeartbeat,
   releasePlcRuntime,
+  enqueueUnlock,
   requestAdminUnlock,
   seedLockers,
   type Database,
@@ -96,9 +98,15 @@ export function fixture(now: Date, lockers = 3): Fixture {
  * Writes a fresh heartbeat (core refuses unlocks otherwise) and frees the
  * loop slot for the loop under test, then requests.
  */
-export function requestA01(f: Fixture, now: Date): string {
+export function requestA01(
+  f: Fixture,
+  now: Date,
+  intent?: CommandIntent,
+): string {
   recordHeartbeat(f.db, true, now, "test");
   releasePlcRuntime(f.db, "test");
+  if (intent)
+    return enqueueUnlock(f.db, "A01", f.adminId, now, intent).commandId;
   const result = requestAdminUnlock(
     f.db,
     { id: f.adminId, role: "admin" },

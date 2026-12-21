@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { CommandStatus } from "@loker/contracts";
+import type { CommandIntent, CommandStatus } from "@loker/contracts";
 import { appendAudit } from "./audit.js";
 import { transaction, type Database } from "./database.js";
 import { getPlcStatus } from "./plc-status.js";
@@ -15,6 +15,8 @@ export type StoredCommand = {
   readonly lockerId: string;
   readonly requestedBy: string;
   readonly status: CommandStatus;
+  /** Why the door opens; the PLC command bit follows it. Old rows: "open". */
+  readonly intent: CommandIntent;
   readonly error: string | null;
   readonly createdAt: string;
   readonly expiresAt: string;
@@ -25,6 +27,7 @@ type CommandRow = {
   locker_id: string;
   requested_by: string;
   status: CommandStatus;
+  intent: CommandIntent | null;
   error: string | null;
   created_at: string;
   expires_at: string;
@@ -36,6 +39,7 @@ function toCommand(r: CommandRow): StoredCommand {
     lockerId: r.locker_id,
     requestedBy: r.requested_by,
     status: r.status,
+    intent: r.intent ?? "open",
     error: r.error,
     createdAt: r.created_at,
     expiresAt: r.expires_at,
@@ -52,13 +56,15 @@ export type QueuedUnlock = {
 /**
  * Queues an unlock for the PLC loop, or returns the one already in flight
  * for that locker (a double tap or a second scan opens the door once). The
- * caller checks who may open it and writes the audit row.
+ * caller checks who may open it and writes the audit row. `intent` is why
+ * the door opens (store, take or open) and travels to the driver.
  */
 export function enqueueUnlock(
   db: Database,
   lockerId: string,
   requestedBy: string,
   now: Date,
+  intent: CommandIntent = "open",
 ): QueuedUnlock {
   const inFlight = db
     .prepare(
@@ -73,12 +79,13 @@ export function enqueueUnlock(
   const id = randomUUID();
   db.prepare(
     `INSERT INTO commands
-       (id, type, locker_id, requested_by, status, error, created_at, expires_at, updated_at)
-     VALUES (?, 'unlock', ?, ?, 'pending', NULL, ?, ?, ?)`,
+       (id, type, locker_id, requested_by, status, intent, error, created_at, expires_at, updated_at)
+     VALUES (?, 'unlock', ?, ?, 'pending', ?, NULL, ?, ?, ?)`,
   ).run(
     id,
     lockerId,
     requestedBy,
+    intent,
     iso(now),
     iso(new Date(now.getTime() + COMMAND_TTL_MS)),
     iso(now),
@@ -127,7 +134,7 @@ export function requestAdminUnlock(
     if (!getPlcStatus(db, now).loopRunning) {
       return deny("device_offline", "Perangkat loker sedang offline");
     }
-    const queued = enqueueUnlock(db, lockerId, actor.id, now);
+    const queued = enqueueUnlock(db, lockerId, actor.id, now, "open");
     if (queued.created) {
       appendAudit(
         db,

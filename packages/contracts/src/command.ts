@@ -9,6 +9,15 @@ import {
 export const COMMAND_TYPES = ["unlock"] as const;
 export const commandTypeSchema = z.enum(COMMAND_TYPES);
 
+/**
+ * Why a door is opened. The PLC command bit follows the app's intent, never
+ * the PLC's occupied bit: store pulses M10.x, take pulses M11.x (the release
+ * that clears the PLC latch and lamp), open pulses M10.x (door only).
+ */
+export const COMMAND_INTENTS = ["store", "take", "open"] as const;
+export const commandIntentSchema = z.enum(COMMAND_INTENTS);
+export type CommandIntent = z.infer<typeof commandIntentSchema>;
+
 export const COMMAND_STATUSES = [
   "pending",
   "sent",

@@ -221,7 +221,9 @@ describe("locker label migration", () => {
     const file = beforeLabels();
     const db = openDatabase(file);
     expect(
-      db.prepare("SELECT id, label, coil, status FROM lockers ORDER BY id").all(),
+      db
+        .prepare("SELECT id, label, coil, status FROM lockers ORDER BY id")
+        .all(),
     ).toEqual([
       { id: "A01", label: "LOKER-01", coil: 0, status: "assigned" },
       { id: "A02", label: "LOKER-02", coil: 1, status: "available" },
@@ -239,15 +241,59 @@ describe("locker label migration", () => {
     const file = beforeLabels();
     openDatabase(file).close();
     const db = openDatabase(file);
-    expect(
-      db.prepare("SELECT label FROM lockers ORDER BY id").all(),
-    ).toEqual([
+    expect(db.prepare("SELECT label FROM lockers ORDER BY id").all()).toEqual([
       { label: "LOKER-01" },
       { label: "LOKER-02" },
       { label: "Ruang Tamu" },
       { label: "LOKER-12" },
       { label: "Loker B01" },
     ]);
+    db.close();
+  });
+});
+
+describe("command intent migration", () => {
+  it("keeps existing commands working as 'open' and accepts new intents", () => {
+    const dir = mkdtempSync(join(tmpdir(), "loker-migrate-"));
+    dirs.push(dir);
+    const file = join(dir, "loker.db");
+    const old = new DatabaseSync(file);
+    const before = MIGRATIONS.findIndex((sql) =>
+      sql.includes("ADD COLUMN intent"),
+    );
+    expect(before).toBeGreaterThan(0);
+    for (const sql of MIGRATIONS.slice(0, before)) old.exec(sql);
+    old.exec(`PRAGMA user_version = ${before}`);
+    old
+      .prepare(
+        `INSERT INTO lockers (id, label, coil, door_input, status) VALUES ('A01', 'L', 0, 0, 'available')`,
+      )
+      .run();
+    old
+      .prepare(
+        `INSERT INTO commands (id, type, locker_id, requested_by, status, created_at, expires_at, updated_at)
+       VALUES ('c1', 'unlock', 'A01', 'u', 'done', 't', 't', 't')`,
+      )
+      .run();
+    old.close();
+
+    openDatabase(file).close();
+    const db = openDatabase(file);
+    expect(
+      db.prepare("SELECT intent FROM commands WHERE id = 'c1'").get(),
+    ).toEqual({ intent: "open" });
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO commands (id, type, locker_id, requested_by, status, intent, created_at, expires_at, updated_at)
+           VALUES ('c2', 'unlock', 'A01', 'u', 'pending', 'bogus', 't', 't', 't')`,
+        )
+        .run(),
+    ).toThrow();
+    const version = db.prepare("PRAGMA user_version").get() as {
+      user_version: number;
+    };
+    expect(version.user_version).toBe(MIGRATIONS.length);
     db.close();
   });
 });

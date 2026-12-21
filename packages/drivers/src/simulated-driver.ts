@@ -45,6 +45,10 @@ export class SimulatedDriver implements LockerDriver {
     );
   }
 
+  /**
+   * Opens the door whatever the intent is: the simulator has no latch, so the
+   * deadline and intent that LockerDriver.unlock accepts change nothing here.
+   */
   async unlock(lockerId: LockerId): Promise<UnlockResult> {
     await this.delay(this.latencyMs);
     if (this.offline) return failure("offline", "simulated PLC is offline");

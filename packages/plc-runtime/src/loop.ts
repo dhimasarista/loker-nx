@@ -198,8 +198,12 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
     command: StoredCommand,
   ): Promise<CommandOutcome> => {
     const result = driver.waitsForAck
-      ? await driver.unlock(command.lockerId, new Date(command.expiresAt))
-      : await driver.unlock(command.lockerId);
+      ? await driver.unlock(
+          command.lockerId,
+          new Date(command.expiresAt),
+          command.intent,
+        )
+      : await driver.unlock(command.lockerId, undefined, command.intent);
     if (result.ok) return { ok: true };
     if (result.code !== "io_error") return { ok: false, error: result.code };
     // The write may have reached the PLC; the door tells us whether it did.

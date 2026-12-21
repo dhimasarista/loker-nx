@@ -27,7 +27,7 @@ export class SimulatedRawIo implements RawIo {
     if (!this.driver) return;
     const locker = this.lockers.find((l) => l.address.coil === slot);
     if (!locker) return;
-    const result = await this.driver.unlock(locker.id);
+    const result = await this.driver.unlock(locker.id, undefined, "open");
     if (!result.ok) throw new Error(`${result.code}: ${result.message}`);
   }
 
