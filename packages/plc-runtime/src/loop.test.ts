@@ -13,7 +13,7 @@ import {
   type UnlockResult,
 } from "@loker/drivers";
 import { describe, expect, it, vi } from "vitest";
-import { createPlcLoop } from "./loop.js";
+import { HEARTBEAT_EVERY_MS, createPlcLoop } from "./loop.js";
 import {
   captureLog,
   command,
@@ -83,6 +83,35 @@ describe("loop tick", () => {
     await t.loop.tick();
     const status = getPlcStatus(t.db, t.clock.now());
     expect(status).toMatchObject({ online: true, loopRunning: true });
+  });
+
+  it("rewrites the heartbeat at most once a second while nothing changes", async () => {
+    const t = setup();
+    await t.loop.tick();
+    await t.loop.tick(); // the PLC state changed after the first read: one more beat
+    const first = getPlcStatus(t.db, t.clock.now()).seenAt;
+    t.clock.advance(HEARTBEAT_EVERY_MS - 200);
+    await t.loop.tick();
+    expect(getPlcStatus(t.db, t.clock.now()).seenAt).toBe(first);
+    t.clock.advance(200);
+    await t.loop.tick();
+    const later = getPlcStatus(t.db, t.clock.now()).seenAt;
+    expect(later).not.toBe(first);
+    expect(later).toBe(t.clock.now().toISOString());
+  });
+
+  it("beats at once when the PLC link state changes", async () => {
+    const driver = sim();
+    const t = setup(driver);
+    await t.loop.tick();
+    t.clock.advance(200);
+    driver.setOffline(true);
+    await t.loop.tick();
+    await t.loop.tick();
+    expect(getPlcStatus(t.db, t.clock.now()).seenAt).toBe(
+      t.clock.now().toISOString(),
+    );
+    expect(getPlcStatus(t.db, t.clock.now()).online).toBe(false);
   });
 
   it("never sends an expired command", async () => {

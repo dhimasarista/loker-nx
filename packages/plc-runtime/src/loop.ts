@@ -57,6 +57,12 @@ export const IO_REQUEST_KEEP_MS = 10 * 60 * 1000;
 const PRUNE_EVERY_MS = 60_000;
 /** The stored link info (last exchange time) is refreshed this often. */
 export const INFO_REFRESH_MS = 5000;
+/**
+ * The heartbeat row is rewritten at most this often while nothing changed.
+ * Readers call the loop dead after HEARTBEAT_STALE_MS (5 s), so one beat per
+ * second keeps a wide margin and writes 5x less than one per 200 ms poll.
+ */
+export const HEARTBEAT_EVERY_MS = 1000;
 
 export type PlcLoopOptions = {
   readonly db: Database;
@@ -126,6 +132,8 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
     options.owner ?? `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`;
   /** Whether this loop wrote the last heartbeat; false = standing by. */
   let owning: boolean | null = null;
+  let beatAt = Number.NEGATIVE_INFINITY;
+  let beatOnline: boolean | null = null;
   /** Set by start(): the first owned tick reconciles, then writes the info. */
   let needsReconcile = false;
 
@@ -329,7 +337,20 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
    * one touches nothing (no doors, commands, info) until that one stops.
    */
   const claim = (): boolean => {
-    const owned = recordHeartbeat(db, plcOnline === true, now(), owner);
+    const online = plcOnline === true;
+    const at = now().getTime();
+    // Owner and PLC state unchanged and the last beat is fresh: skip the write.
+    if (
+      owning === true &&
+      online === beatOnline &&
+      at - beatAt >= 0 &&
+      at - beatAt < HEARTBEAT_EVERY_MS
+    ) {
+      return true;
+    }
+    const owned = recordHeartbeat(db, online, now(), owner);
+    beatAt = at;
+    beatOnline = online;
     if (owned !== owning) {
       if (!owned) {
         log.error(
