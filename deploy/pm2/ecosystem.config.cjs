@@ -28,9 +28,15 @@ module.exports = {
       exec_mode: "fork",
       instances: 1,
       autorestart: true,
-      max_restarts: 10,
+      // Never give up: after a power cut or a crash loop the app must come
+      // back by itself. Restarts back off from 100 ms up to 15 s (the delay
+      // resets after the app stayed up for 30 s), so a crash loop cannot spin.
+      // max_restarts is only a huge ceiling; without it pm2 marks the app
+      // "errored" after 10 quick restarts and stops trying.
+      max_restarts: 1000000,
       min_uptime: "20s",
       restart_delay: 3000,
+      exponential_backoff_restart_delay: 100,
       // Next.js grows over weeks; restart before it hurts the other services.
       max_memory_restart: "700M",
       // server.mjs stops the PLC runtime on SIGTERM (5 s budget).

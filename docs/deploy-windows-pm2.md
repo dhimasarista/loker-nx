@@ -57,5 +57,5 @@ Pengaturan ada di `shared\.env` (PORT, ADMIN_*, DRIVER, TRUST_PROXY, PUBLIC_BASE
 
 - Satu instance saja (SQLite dan satu koneksi PLC). Jangan pakai mode cluster.
 - Restart singkat saat redeploy, bukan nol-henti.
-- Setelah reboot, pm2 tidak hidup sendiri kecuali memakai `-AutostartTask` (task saat login) atau `pm2 resurrect` manual.
+- Setelah reboot, pm2 tidak hidup sendiri kecuali memakai `-AutostartTask` (task saat login), `pm2 resurrect` manual, atau (disarankan untuk PC kiosk) task saat startup dari [deploy-windows-kiosk.md](deploy-windows-kiosk.md), yang juga menyalakan HMI.
 - Diuji di Windows 11 dengan Node 26 dan pm2 5.4.3: first run, redeploy, pembaruan skrip otomatis, pembersihan rilis lama, health check gagal dengan pemulihan, rollback, dan restore database. Belum diuji: `-OpenFirewall` dan `-AutostartTask`, serta Windows Server.

@@ -120,7 +120,7 @@ function Invoke-FirstRun {
     Write-Host "  Rollback:       powershell -ExecutionPolicy Bypass -File $Repo\deploy\windows\pm2\rollback.ps1"
     if (-not $AutostartTask) {
         Write-Host '  After a reboot pm2 does not start by itself. Re-run first-run.ps1 -AutostartTask (administrator)'
-        Write-Host '  or run `pm2 resurrect` by hand.'
+        Write-Host '  or run `pm2 resurrect` by hand. For a kiosk PC use deploywindowshmiinstall-kiosk.ps1 (starts at boot).'
     }
 }
 
