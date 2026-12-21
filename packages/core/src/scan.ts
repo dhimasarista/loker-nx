@@ -67,7 +67,8 @@ export const SCAN_MESSAGES = {
  * - no locker: refused, the user should pick Simpan.
  *
  * The door closing moves the phase on (see onDoorClosed). Nothing has a time
- * limit. While the PLC loop is not running the scan is refused and nothing
+ * limit. While the PLC is not online (link down, no heartbeat from the
+ * PLC, the loop not beating, or no status yet) the scan is refused and nothing
  * changes, so nobody is handed a locker that cannot open.
  */
 export function scanBarcode(
@@ -103,7 +104,7 @@ export function scanBarcode(
       );
       return fail("not_found", SCAN_MESSAGES.unknown);
     }
-    if (!getPlcStatus(db, now).loopRunning) {
+    if (!getPlcStatus(db, now).online) {
       return fail("device_offline", SCAN_MESSAGES.offline);
     }
     const active = getActiveAssignment(db, user.id);

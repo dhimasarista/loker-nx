@@ -34,6 +34,8 @@ describe("scan flow through the PLC loop", () => {
   it("Ambil opens the door; closing it releases the locker", async () => {
     const t = setup();
     await t.loop.tick();
+    // The heartbeat of a tick carries the link state of the one before.
+    await t.loop.tick();
     expect(
       scanBarcode(t.db, t.barcode, "retrieve", null, t.clock.now()),
     ).toMatchObject({ ok: true, value: { action: "retrieve" } });
@@ -64,6 +66,8 @@ describe("scan flow through the PLC loop", () => {
     t.db.prepare("UPDATE assignments SET status = 'released'").run();
     t.db.prepare("UPDATE lockers SET status = 'available'").run();
     await t.loop.tick();
+    // The heartbeat of a tick carries the link state of the one before.
+    await t.loop.tick();
     expect(
       scanBarcode(t.db, t.barcode, "store", "A02", t.clock.now()),
     ).toMatchObject({ ok: true, value: { action: "assign", lockerId: "A02" } });
@@ -85,6 +89,8 @@ describe("scan flow through the PLC loop", () => {
 
   it("a door that stays shut changes nothing", async () => {
     const t = setup();
+    await t.loop.tick();
+    // The heartbeat of a tick carries the link state of the one before.
     await t.loop.tick();
     t.clock.advance(200);
     await t.loop.tick();

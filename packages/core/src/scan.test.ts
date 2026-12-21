@@ -9,6 +9,8 @@ import {
   listEventsAfter,
   listLockers,
   onDoorClosed,
+  recordHeartbeat,
+  recordPlcLinkInfo,
   requestAdminUnlock,
   scanBarcode,
   SCAN_MESSAGES,
@@ -307,6 +309,116 @@ describe("scanBarcode refusals", () => {
       scanBarcode(db, user.barcode, "store", null, at(HEARTBEAT_STALE_MS)),
     ).toMatchObject({ code: "device_offline" });
     expect(getActiveAssignment(db, user.id)).toBeNull();
+  });
+});
+
+function snapshot(db: Database) {
+  const count = (table: string) =>
+    (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+  return {
+    assignments: count("assignments"),
+    commands: count("commands"),
+    audit: count("audit_log"),
+    phases: db.prepare("SELECT id, phase FROM assignments ORDER BY id").all(),
+  };
+}
+
+describe("scanBarcode while the PLC link is down", () => {
+  const offline = { ok: false, code: "device_offline" } as const;
+
+  it("refuses Simpan, Ambil and a second Simpan, and writes nothing", () => {
+    const { db, user } = setup();
+    const other = addUser(db, "ani@x.io");
+    const fresh = addUser(db, "cici@x.io");
+    holdLocker(db, user.id, "A01", "depositing");
+    holdLocker(db, other.id, "A02", "stored");
+    recordHeartbeat(db, false, T0); // the loop beats, the PLC does not answer
+    const before = snapshot(db);
+    for (const [who, intent] of [
+      [fresh, "store"],
+      [fresh, "retrieve"],
+      [user, "store"],
+      [user, "retrieve"],
+      [other, "retrieve"],
+    ] as const) {
+      expect(scanBarcode(db, who.barcode, intent, null, T0)).toMatchObject({
+        ...offline,
+        message: SCAN_MESSAGES.offline,
+      });
+    }
+    expect(snapshot(db)).toEqual(before);
+  });
+
+  it("refuses before any locker is chosen, even a chosen one", () => {
+    const { db, user } = setup();
+    recordHeartbeat(db, false, T0);
+    expect(scanBarcode(db, user.barcode, "store", "A01", T0)).toMatchObject(
+      offline,
+    );
+    expect(getActiveAssignment(db, user.id)).toBeNull();
+    expect(pendingUnlocks(db, "A01")).toBe(0);
+  });
+
+  it("accepts again once the PLC is back", () => {
+    const { db, user } = setup();
+    recordHeartbeat(db, false, T0);
+    expect(scanBarcode(db, user.barcode, "store", null, T0)).toMatchObject(
+      offline,
+    );
+    recordHeartbeat(db, true, at(200));
+    expect(
+      scanBarcode(db, user.barcode, "store", null, at(200), {
+        randomIndex: first,
+      }),
+    ).toMatchObject({ ok: true, value: { action: "assign" } });
+  });
+
+  it("accepts while the PLC is online and the loop is fresh", () => {
+    const { db, user } = setup();
+    expect(
+      scanBarcode(db, user.barcode, "store", null, at(HEARTBEAT_STALE_MS - 1)),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("refuses when the heartbeat row is stale, even if it said online", () => {
+    const { db, user } = setup();
+    expect(
+      scanBarcode(db, user.barcode, "store", null, at(HEARTBEAT_STALE_MS)),
+    ).toMatchObject(offline);
+  });
+
+  it("refuses before the first PLC connection and with no status at all", () => {
+    const db = freshDb(3);
+    const user = addUser(db, "budi@x.io");
+    expect(scanBarcode(db, user.barcode, "store", null, T0)).toMatchObject(
+      offline,
+    );
+    recordPlcLinkInfo(db, {
+      driver: "s7",
+      endpoint: "s7 x",
+      pollMs: 200,
+      startedAt: T0.toISOString(),
+      lockersLoaded: 3,
+      lastError: null,
+      lastErrorAt: null,
+    });
+    expect(scanBarcode(db, user.barcode, "store", null, T0)).toMatchObject(
+      offline,
+    );
+    recordHeartbeat(db, false, T0);
+    expect(scanBarcode(db, user.barcode, "store", null, T0)).toMatchObject(
+      offline,
+    );
+  });
+
+  it("adds no audit row for a refused scan", () => {
+    const { db, user } = setup();
+    recordHeartbeat(db, false, T0);
+    const before = listAudit(db, 50).length;
+    for (let i = 0; i < 5; i++) {
+      scanBarcode(db, user.barcode, "store", null, at(i));
+    }
+    expect(listAudit(db, 50).length).toBe(before);
   });
 });
 
