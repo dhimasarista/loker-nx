@@ -137,8 +137,10 @@ Sistem dirancang untuk jaringan tertutup di satu lokasi:
    difoto** — pengguna diminta menjaga kartunya, dan admin bisa mematikan barcode kapan saja
    lewat tombol "Barcode baru".
 2. **Login**: kata sandi di-hash (scrypt), sesi lewat cookie dengan masa berlaku 7 hari.
-   Login dibatasi per kombinasi email + IP dan per IP; scan di HMI dibatasi per barcode
-   (10 per menit) dan per IP (30 per menit), sehingga tebakan barcode dibatasi. Ganti
+   Login dibatasi per kombinasi email + IP dan per IP; operasi loker tidak pernah dibatasi: perintah admin tanpa
+   limit, dan scan di HMI serta jaringan lokasi (kiosk, LAN) bebas limit. Hanya akses dari internet
+   (lewat Cloudflare Tunnel) dibatasi per barcode (10 per menit) dan per IP (30 per menit),
+   sehingga tebakan barcode dan banjir request dari luar dibatasi. Ganti
    password mengeluarkan perangkat lain dari akun itu (sesi yang sedang dipakai tetap
    aktif); reset password dan penonaktifan akun mengeluarkan semua sesi.
 3. **Audit log** mencatat hal penting: scan yang berhasil, buka pintu, lepas paksa, ganti

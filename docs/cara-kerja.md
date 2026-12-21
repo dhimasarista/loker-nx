@@ -57,7 +57,7 @@ Hanya transisi nyata **terbuka lalu tertutup** yang dihitung. Pintu yang tidak p
 ## 5. Yang terjadi di dalam
 
 1. HMI mengirim `POST /api/hmi/scan` dengan `{code, intent}` (`store` atau `retrieve`).
-2. Server menjalankan aturan scan (`scanBarcode`) dalam **satu transaksi** database: memeriksa barcode dan batas laju, memilih loker (acak, hanya yang tersedia, tidak nonaktif, pintu tidak sedang terbuka), memperbarui status, mencatat audit, dan **mengantrekan perintah buka**.
+2. Server menjalankan aturan scan (`scanBarcode`) dalam **satu transaksi** database: memeriksa barcode dan batas laju (khusus akses publik), memilih loker (acak, hanya yang tersedia, tidak nonaktif, pintu tidak sedang terbuka), memperbarui status, mencatat audit, dan **mengantrekan perintah buka**.
 3. **PLC runtime** mengambil perintah itu dan menyampaikannya ke PLC lewat peta register (bagian 6).
 4. Status pintu yang dilaporkan PLC masuk ke satu jalur (`applyDoorStates`). Di situlah transisi terbuka lalu tertutup memindahkan tahap (bagian 4).
 5. HMI menampilkan hasilnya: label loker, nama depan pengguna, dan satu kalimat petunjuk. Layar kembali ke Home otomatis.
@@ -99,7 +99,7 @@ Semua perubahan penting tercatat di audit.
 
 ## 9. Keamanan dan batasannya
 
-- Kata sandi di-hash dengan scrypt, sesi memakai cookie, ada batas laju per IP dan per barcode, dan kueri database berparameter.
+- Kata sandi di-hash dengan scrypt, sesi memakai cookie, ada batas laju untuk login dan akun, serta batas laju scan per IP dan per barcode khusus akses dari internet (kiosk, jaringan lokasi, dan perintah admin loker tidak pernah dibatasi), dan kueri database berparameter.
 - `/hmi` dan aksi scan sengaja **publik tanpa login**; pengamannya adalah barcode itu sendiri. Barcode statis bisa difoto atau dilihat orang lain, sehingga situs sebaiknya hanya bisa dijangkau dari jaringan lokasi, bukan dari internet.
 - S7 PUT/GET tidak punya autentikasi yang berarti. Jaringan PLC harus terpisah (VLAN atau switch sendiri) dan hanya PC loker-nx yang boleh menjangkau port 102 PLC.
 - HTTP di Wi-Fi lokasi tidak terenkripsi. Nyalakan client isolation di access point.

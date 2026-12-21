@@ -91,7 +91,7 @@ sehingga dua orang yang scan bersamaan tidak mungkin dapat loker yang sama.
 
 ```
 POST /api/hmi/scan { code, intent, lockerId? }        (app/api/hmi/scan/route.ts)
-  │  rate limit per IP (30 scan/menit) di lapisan web
+  │  rate limit per IP (30 scan/menit) di lapisan web, hanya untuk IP publik
   ▼
 scanBarcode(db, code, intent, lockerId, now)          (core/scan.ts, transaction)
   ├─ 1. hitRateLimit key "scan-code:<barcode>" (10/menit per barcode)
@@ -352,10 +352,16 @@ createEventStream (lib/server/sse.ts)
   menghapus sesi **lain** milik user (sesi yang sedang dipakai tetap); reset password dan
   penonaktifan akun menghapus **semua** sesi user.
 - **Rate limit berbasis DB** (`core/rate-limit.ts`, tabel `rate_limits`): login per
-  email + IP (10 per 15 menit) dan per IP (30 per 15 menit); scan HMI per IP (30/menit,
-  dicek web sebelum `scanBarcode`) dan per barcode (10/menit, di dalam `scanBarcode`);
-  baca status HMI per IP 120/menit. Berbasis DB, jadi persist terhadap restart dan
-  konsisten di semua jalur.
+  email + IP (10 per 15 menit) dan per IP (30 per 15 menit); Operasi loker
+  tidak dibatasi sama sekali. Perintah admin (Buka, Lepas, uji I/O) tanpa limit. Scan HMI per
+  IP (30/menit, dicek web sebelum `scanBarcode`), per barcode (10/menit, di dalam
+  `scanBarcode`, lewat opsi `skipRateLimit`) dan baca status HMI per IP (120/menit) hanya
+  berlaku untuk IP klien publik (lewat Cloudflare Tunnel). IP loopback, LAN privat
+  (10/8, 172.16/12, 192.168/16, fc00::/7) dan link-local bebas limit (`isLocalClientIp`).
+  Yang dinilai adalah IP klien hasil `server.mjs`, bukan koneksi ke proses: request
+  tunnel datang dari cloudflared di 127.0.0.1 tetapi membawa `CF-Connecting-IP` publik,
+  jadi tetap dibatasi. Berbasis DB, jadi persist terhadap restart dan konsisten di
+  semua jalur.
 - **IP klien anti-spoof**: server produksi = `apps/web/server.mjs` (bukan `next start`),
   IP diambil dari socket. `X-Forwarded-For` hanya dipercaya dari loopback saat
   `TRUST_PROXY=true` (behind nginx/Cloudflare Tunnel), `CF-Connecting-IP` didahulukan.

@@ -80,15 +80,15 @@ Halaman `/hmi`, endpoint `/api/hmi/*`, dan action scan tidak butuh login, cookie
 Konsekuensinya:
 
 - **Jangan expose web Loker ke internet publik.** Jalankan hanya di jaringan lokal lokasi. Siapa pun yang tahu barcode seseorang (misalnya dari foto kartu) dan bisa menjangkau server bisa membuka loker orang itu.
-- Ada rate limit: 30 scan per menit per IP, 10 percobaan per menit per barcode, dan 120 request baca (`lockers` dan `help` digabung) per menit per IP. Barcode yang tidak dikenal dijawab dengan pesan umum "Barcode tidak dikenal".
+- Rate limit hanya untuk klien dengan IP publik (akses lewat Cloudflare Tunnel): 30 scan per menit per IP, 10 percobaan per menit per barcode, dan 120 request baca (`lockers` dan `help` digabung) per menit per IP. Kiosk dan jaringan lokasi (127.0.0.0/8, ::1, 10/8, 172.16/12, 192.168/16, fc00::/7, link-local) tidak pernah dibatasi, dan perintah admin (Buka, Lepas, uji I/O) tidak punya limit. Barcode yang tidak dikenal dijawab dengan pesan umum "Barcode tidak dikenal".
 - Status loker yang tampil tidak memuat nama atau email.
-- Rate limit per IP membaca header `X-Forwarded-For`. Tanpa reverse proxy di depan server, header ini bisa diisi sembarangan oleh klien, jadi limit per barcode tetap jadi pengaman utama.
+- IP klien ditentukan `server.mjs`, bukan header dari klien: IP koneksi TCP, dan hanya dari koneksi loopback dengan `TRUST_PROXY=true` dipercaya `CF-Connecting-IP`. Request tunnel datang dari cloudflared di 127.0.0.1 tetapi membawa IP publik pengunjung, jadi tetap dibatasi. Header palsu dari klien non-loopback diabaikan, sehingga tidak bisa menyamar sebagai IP lokal. Request Cloudflare tanpa IP klien dianggap "unknown" (dibatasi), bukan lokal.
 
 ## API for custom clients
 
 Tiga endpoint publik ini dipakai halaman `/hmi` sendiri dan bisa dipakai klien lain, misalnya aplikasi HMI native (VB.NET WinForms, C#, Python) yang menerima scanner langsung. Tidak perlu login, cookie, atau token, dan tidak ada header CORS (klien native tidak butuh). Semua response memakai `Cache-Control: no-store` dan berformat JSON UTF-8. Ganti `192.168.1.10` dengan IP PC server.
 
-Scan dari endpoint ini dan dari layar `/hmi` memakai fungsi server yang sama, jadi rate limit dan aturannya sama persis.
+Scan dari endpoint ini dan dari layar `/hmi` memakai fungsi server yang sama, jadi rate limit (hanya IP publik) dan aturannya sama persis.
 
 ### `GET /api/hmi/lockers`
 
@@ -128,7 +128,7 @@ curl http://192.168.1.10:3000/api/hmi/help
 }
 ```
 
-Kalau melewati limit baca, kedua endpoint GET menjawab `429` dengan header `Retry-After` (detik) dan body `{"error":{"code":"rate_limited","message":"..."}}`.
+Untuk klien publik yang melewati limit baca, kedua endpoint GET menjawab `429` dengan header `Retry-After` (detik) dan body `{"error":{"code":"rate_limited","message":"..."}}`.
 
 ### `POST /api/hmi/scan`
 
@@ -181,7 +181,7 @@ Tampilkan `message`, lalu `hint` kalau tidak null. `chooseAgain: true` hanya bis
 | 413    | `validation_failed` | Body lebih dari 1 KB                                                                                                                                                      |
 | 404    | `not_found`         | "Barcode tidak dikenal", "Kamu belum menyimpan barang. Pilih Simpan."                                                                                                     |
 | 409    | `conflict`          | "Semua loker sedang dipakai", "Loker itu baru saja dipakai orang lain. Pilih loker lain." (`chooseAgain: true`), "Kamu sudah menyimpan barang di LOKER-01. Pilih Ambil." |
-| 429    | `rate_limited`      | "Terlalu banyak percobaan, coba lagi sebentar lagi" (dengan `Retry-After` kalau limit per IP)                                                                             |
+| 429    | `rate_limited`      | "Terlalu banyak percobaan, coba lagi sebentar lagi" (hanya untuk IP publik; dengan `Retry-After` kalau limit per IP)                                                                             |
 | 503    | `device_offline`    | "Perangkat loker sedang offline, coba lagi sebentar lagi"                                                                                                                 |
 
 Endpoint ini tidak punya proteksi CSRF karena memang publik dan tanpa cookie. Yang melindungi loker adalah barcode, jadi aturan "jangan expose ke internet publik" di atas berlaku juga untuk klien custom.
