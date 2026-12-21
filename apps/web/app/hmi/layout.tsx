@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
-  title: "Loker",
+  title: "SIMAS Loker",
   robots: { index: false, follow: false },
 };
 

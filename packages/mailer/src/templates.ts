@@ -2,7 +2,7 @@
 
 export type EmailContent = { readonly subject: string; readonly text: string };
 
-const SIGNATURE = "\n\n-- \nSistem Loker (email otomatis, jangan dibalas)";
+const SIGNATURE = "\n\n-- \nSIMAS Loker (email otomatis, jangan dibalas)";
 
 const TIME_FORMAT = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
@@ -30,10 +30,10 @@ export function passwordResetEmail(input: {
   readonly validMinutes: number;
 }): EmailContent {
   return {
-    subject: "Atur ulang password Loker",
+    subject: "Atur ulang password SIMAS Loker",
     text:
       `Halo ${input.name},\n\n` +
-      `Ada permintaan untuk mengatur ulang password akun Loker kamu. ` +
+      `Ada permintaan untuk mengatur ulang password akun SIMAS Loker kamu. ` +
       `Buka tautan ini untuk membuat password baru:\n\n${input.url}\n\n` +
       `Tautan berlaku ${input.validMinutes} menit dan hanya bisa dipakai sekali. ` +
       `Kalau kamu tidak meminta ini, abaikan email ini; password kamu tidak berubah.` +
@@ -47,7 +47,7 @@ export function plcOfflineEmail(input: {
   readonly endpoint: string;
 }): EmailContent {
   return {
-    subject: "[Loker] PLC tidak terhubung",
+    subject: "[SIMAS Loker] PLC tidak terhubung",
     text:
       `PLC loker tidak menjawab sejak ${formatWhen(input.since)}.\n\n` +
       `Alamat: ${input.endpoint}\nError: ${input.reason}\n\n` +
@@ -62,7 +62,7 @@ export function plcOnlineEmail(input: {
   readonly endpoint: string;
 }): EmailContent {
   return {
-    subject: "[Loker] PLC terhubung kembali",
+    subject: "[SIMAS Loker] PLC terhubung kembali",
     text:
       `PLC loker di ${input.endpoint} sudah menjawab lagi ` +
       `setelah offline sekitar ${formatDuration(input.downForMs)}. ` +
