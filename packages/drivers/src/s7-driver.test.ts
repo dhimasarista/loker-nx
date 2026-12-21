@@ -446,3 +446,20 @@ describe("S7Driver: options", () => {
     expect(link.calls[1]).toContain("M31.5=0");
   });
 });
+
+describe("S7Driver: log volume while the PLC stays down", () => {
+  it("logs the first failure, then a failed retry at most once a minute", async () => {
+    const { driver, link, advance, lines } = harness();
+    link.failConnect = new S7Error("connect_failed", "refused");
+    for (let i = 0; i < 12; i++) {
+      await driver.exchange();
+      advance(10_000);
+    }
+    const warns = lines.filter((l) => l.message === "S7 link failed");
+    const retries = lines.filter((l) => l.message === "S7 link retry failed");
+    expect(warns).toHaveLength(1);
+    // 12 failures over 110 s: the first retry, then one per minute.
+    expect(retries.length).toBeGreaterThanOrEqual(1);
+    expect(retries.length).toBeLessThanOrEqual(3);
+  });
+});

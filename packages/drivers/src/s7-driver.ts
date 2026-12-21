@@ -107,6 +107,9 @@ type DoneWaiter = {
 
 type DoneOutcome = "done" | "timeout" | "stopped";
 
+/** Failed reconnects are logged at most this often. */
+export const RETRY_LOG_EVERY_MS = 60_000;
+
 const silent: S7DriverLog = { info: () => undefined, warn: () => undefined };
 
 export const realSchedule = (fn: () => void, ms: number) => {
@@ -149,6 +152,7 @@ export class S7Driver implements LockerDriver {
   private cancelNext: (() => void) | null = null;
   private inFlight: Promise<number> | null = null;
   private backoffMs = 0;
+  private retryLoggedAt = Number.NEGATIVE_INFINITY;
   private exchangedAt: number | null = null;
   private down: string | null = null;
   private lastError: { message: string; at: number } | null = null;
@@ -413,7 +417,11 @@ export class S7Driver implements LockerDriver {
     const context = { error: message, retryInMs: this.backoffMs };
     // Once per failure streak at warn level; the retries are quieter.
     if (first) this.log.warn("S7 link failed", context);
-    else this.log.info("S7 link retry failed", context);
+    else if (this.clock() - this.retryLoggedAt >= RETRY_LOG_EVERY_MS) {
+      // A PLC that stays down fails every 10 s; one line a minute is enough.
+      this.retryLoggedAt = this.clock();
+      this.log.info("S7 link retry failed", context);
+    }
     return this.backoffMs;
   }
 
