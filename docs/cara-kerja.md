@@ -52,7 +52,7 @@ Aturannya:
 | `stored` (tersimpan) | Barang di dalam, loker terkunci | Scan Ambil: menjadi `retrieving` |
 | `retrieving` (mengambil) | Loker dibuka untuk mengambil barang | Pintu terbuka lalu tertutup: loker **dilepas** |
 
-Hanya transisi nyata **terbuka lalu tertutup** yang dihitung. Pintu yang tidak pernah dibuka, atau pembacaan status "tidak diketahui", tidak mengubah apa pun. Kalau scan Simpan diulang saat tahap `depositing` (pintu macet), loker dibuka lagi. Kalau scan Ambil dilakukan saat `depositing`, diperlakukan sebagai Ambil.
+Hanya transisi nyata **terbuka lalu tertutup** yang dihitung. Pintu yang tidak pernah dibuka, atau pembacaan status "tidak diketahui", tidak mengubah apa pun. Pantulan saklar yang lebih pendek dari waktu filter (`S7_DOOR_DEBOUNCE_MS`, default 500 ms) disaring, dan setelah koneksi PLC putus, keadaan pintu dibandingkan dengan keadaan terakhir yang diketahui: terbuka sebelum putus dan tertutup sesudahnya tetap dihitung satu kali, pintu yang tidak berubah tidak menulis event. Kalau scan Simpan diulang saat tahap `depositing` (pintu macet), loker dibuka lagi. Kalau scan Ambil dilakukan saat `depositing`, diperlakukan sebagai Ambil.
 
 ## 5. Yang terjadi di dalam
 

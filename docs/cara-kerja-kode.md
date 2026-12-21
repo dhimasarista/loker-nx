@@ -168,9 +168,16 @@ Transisi **hanya** terjadi lewat kode, dua sumbernya:
   pintu + event — jadi status DB dan kejadian pintu selalu satu paket atomik.
 - Penutupan pada phase lain (mis. `stored`) atau pada loker bebas = **tidak ada efek**
   (`door-close.ts`).
-- Pintu yang kembali dari `'unknown'` (PLC sempat offline) **tidak** dihitung sebagai
-  transisi — "tidak ada yang melihat pintunya membuka" (`plc-status.ts`). Ini yang
-  membuat reboot PLC tidak memicu pelepasan loker fiktif.
+- Pembanding adalah **keadaan stabil terakhir yang diketahui** (`lockers.last_door`),
+  bukan kolom `door`, yang menjadi `'unknown'` saat PLC offline (`plc-status.ts`).
+  Pintu yang kembali dari `'unknown'` dengan keadaan sama tidak menulis event; pintu
+  yang berubah selama putus menulis satu event; terbuka sebelum putus dan tertutup
+  sesudahnya menulis satu `door_closed` dan memindahkan tahap tepat sekali. Loker yang
+  belum pernah terbaca tidak punya keadaan terakhir: event dicatat, tahap tidak pindah.
+  Ini yang membuat reboot atau putus koneksi PLC tidak memicu event atau pelepasan palsu.
+- Pantulan saklar disaring lebih awal, di driver S7 (`door-debounce.ts`, `S7_DOOR_DEBOUNCE_MS`,
+  default 500 ms): `readState()` hanya mengembalikan keadaan yang sudah stabil. Bacaan
+  pertama setelah menyambung langsung diterima.
 - Saat `released`: `cancelPendingUnlocks` membatalkan perintah buka yang masih mengantre
   untuk loker itu (`door-close.ts`).
 
@@ -213,7 +220,8 @@ runTick()                                                (loop.ts)
  ├─ syncDoors(driver):                                   (loop.ts)
  │    ├─ driver.readState() OK  → applyDoorStates(...)   ← titik masuk sensor pintu
  │    │     └─ perubahan pintu → events door_open/door_closed + onDoorClosed (bagian 4a)
- │    └─ gagal → pertama kali: markPlcOffline (semua pintu 'unknown', event plc_offline)
+ │    └─ gagal → pertama kali: markPlcOffline (semua pintu 'unknown', event plc_offline;
+ │               `last_door` tetap, jadi pulih tanpa event palsu)
  │               transisi online↔offline saja yang menulis info/log (debounce)
  ├─ onPlcState → alerter email (offline > ALERT_AFTER_MS kirim 1x, pulih kirim 1x)
  ├─ runCommands(driver):                                 (loop.ts)
@@ -321,8 +329,17 @@ sinyal (`drivers/extra-feedback.ts`). Empat jenis:
 
 ## 7. Realtime: events tabel + SSE
 
-Tidak ada pub/sub in-memory — **tabel `events` adalah bus-nya**, karena penulis
-(PLC loop) dan pembaca (SSE) bisa berada di request yang berbeda.
+**Tabel `events` adalah sumber kebenarannya**; ada satu sinyal in-memory tanpa data
+(`core/change-bus.ts`: `notifyChange()` / `onChange()`) hanya untuk mempercepat. PLC loop
+memanggil `notifyChange()` setelah menulis perubahan pintu, hasil perintah, atau status
+PLC; tiap stream SSE di proses yang sama langsung menjalankan tick (digabung per
+`setImmediate`) tanpa menunggu poll 500 ms. Poll tetap berjalan sebagai cadangan (dan
+satu-satunya jalur lintas proses). Karena tick selalu membaca ulang database dan
+kursor/key snapshot dijaga, sinyal ganda atau terlewat tidak pernah menampilkan status
+salah atau render ganda. Driver S7 juga menjalankan satu tick loop segera saat
+keadaan pintu yang stabil berubah (`onDoorChange` di `runtime.ts`), jadi jalur
+PLC → browser tidak menunggu timer loop. Terukur dengan server S7 tiruan (poll 200 ms,
+tanpa filter): median sekitar 0,1 detik, maksimum sekitar 0,22 detik.
 
 ```
 loop/SSE boundary          tulis                        baca (tiap 500 ms per stream)
@@ -341,7 +358,7 @@ createEventStream (lib/server/sse.ts)
   tidak spam.
 - Kuota stream in-process: 4 stream/klien, 100 total (`sse.ts`) — tiap stream
   polling SQLite, jadi dibatasi eksplisit.
-- HMI web juga polling `/api/hmi/lockers` tiap 3 detik sebagai jalur terpisah dari SSE.
+- HMI web juga polling `/api/hmi/lockers` tiap 1 detik (`POLL_MS` di `hmi-flow.ts`) sebagai jalur terpisah dari SSE.
 
 ---
 

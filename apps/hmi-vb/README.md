@@ -71,7 +71,7 @@ Dalam mode jendela (`--windowed`) pakai tombol X biasa. Dalam layar penuh tanpa 
 
 Sama dengan web `/hmi`:
 
-- **Home**: tombol besar Simpan dan Ambil, tombol Bantuan di kanan atas, deretan sel loker (maksimal 6) dengan status Tersedia, Terpakai, atau Nonaktif. Sel loker hanya informasi, tidak bisa diketuk. Status diperbarui setiap 3 detik.
+- **Home**: tombol besar Simpan dan Ambil, tombol Bantuan di kanan atas, deretan sel loker (maksimal 6) dengan status Tersedia, Terpakai, atau Nonaktif. Sel loker hanya informasi, tidak bisa diketuk. Status diperbarui setiap 1 detik (konstanta `PollMs` di `src/HmiFlow.vb`, bukan di `hmi.ini`; sebelumnya 3 detik. Perubahan ini belum dikompilasi atau dijalankan: aplikasi VB tidak bisa dibangun di mesin dev ini).
 - **Simpan**: langsung ke "Scan barcode kamu" dengan keterangan "Loker dipilihkan otomatis." Request scan hanya berisi `code` dan `intent: "store"`, tanpa `lockerId`; server memilih loker kosong secara acak. Kalau status terakhir tidak punya loker Tersedia, layar scan tidak muncul: tampil "Semua loker sedang dipakai" dengan tombol Kembali (kembali ke Home sendiri setelah 8 detik).
 - **Ambil**: langsung ke "Scan barcode kamu".
 - **Scan barcode kamu**: menunggu scanner. Kembali ke Home setelah 15 detik tanpa scan. Saat request berjalan tampil "Memeriksa..." dan input diabaikan.

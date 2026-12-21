@@ -18,7 +18,7 @@ Layar yang ada:
 - **Hasil**: label loker besar, "Halo {nama depan}.", instruksi, dan tombol Selesai.
 - **Error**: pesan dari server, langkah berikutnya, Kembali dan Bantuan.
 
-Tidak ada batas waktu pemakaian. Layar scan kembali ke Home setelah 15 detik tanpa scan, layar hasil, error, dan "Semua loker sedang dipakai" setelah 8 detik. Status loker di Home diperbarui setiap 3 detik.
+Tidak ada batas waktu pemakaian. Layar scan kembali ke Home setelah 15 detik tanpa scan, layar hasil, error, dan "Semua loker sedang dipakai" setelah 8 detik. Status loker di Home diperbarui setiap 1 detik. Perubahan pintu sampai ke API sekitar 0,5 detik setelah pintu berubah (filter pantulan `S7_DOOR_DEBOUNCE_MS`, default 500 ms, ditambah poll PLC 200 ms).
 
 Layar hanya menampilkan label loker, statusnya, dan nama depan pengguna setelah scan berhasil. Email, barcode, dan nama lengkap tidak pernah tampil.
 
@@ -108,7 +108,7 @@ curl http://192.168.1.10:3000/api/hmi/lockers
 }
 ```
 
-`state`: `available` (kosong, bisa diberikan server saat Simpan), `used` (sedang dipakai, atau pintunya terbuka), `disabled` (dimatikan admin). Layar `/hmi` memanggilnya setiap 3 detik.
+`state`: `available` (kosong, bisa diberikan server saat Simpan), `used` (sedang dipakai, atau pintunya terbuka), `disabled` (dimatikan admin). Layar `/hmi` memanggilnya setiap 1 detik.
 
 ### `GET /api/hmi/help`
 

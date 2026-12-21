@@ -193,6 +193,7 @@ Di halaman Sistem (kartu PLC connection, Save and restart) atau di `apps\web\.en
 | `S7_STORE_BYTE`, `S7_TAKE_BYTE` | `10`, `11` | Byte Merker perintah simpan dan ambil (loker-nx menulis) |
 | `S7_DOOR_BYTE`, `S7_OCCUPIED_BYTE` | `20`, `21` | Byte Merker pintu (1 = terbuka) dan terisi (PLC menulis) |
 | `S7_PULSE_MS` | `500` | Lama bit perintah ditahan 1 (50 sampai 10000) |
+| `S7_DOOR_DEBOUNCE_MS` | `500` | Perubahan pintu dihitung setelah dibaca sama selama ini, supaya pantulan saklar tidak jadi event palsu (0 sampai 5000, 0 = mati) |
 | `S7_TIMEOUT_MS` | `2000` | Batas waktu tiap connect, baca, dan tulis |
 | `POLL_MS` | `200` | Interval satu pertukaran (baca `MB20` dan `MB21`) |
 
@@ -213,6 +214,8 @@ Slot s = kolom slot loker (0 sampai 5, loker n = s + 1).
 - Saat ada perintah Buka, PLC runtime memilih bit dari `MB21`: loker kosong mendapat perintah simpan (`MB10`), loker terisi perintah ambil (`MB11`). Bit ditulis 1, ditahan `S7_PULSE_MS`, lalu ditulis 0 (satu bit per tulis, bit lain di byte yang sama tidak disentuh). Perintah selesai bila bit kembali 0. Tidak ada ack dari PLC.
 - Pulse loker yang sama berjalan satu per satu; loker yang berbeda boleh bersamaan.
 - Bit perintah yang tertinggal 1 adalah masalah keselamatan: menulis 0 diulang 3 kali, lalu error keras (`command bit M10.3 could NOT be cleared ...`) tampil di Error terakhir dan log, perintah baru untuk loker itu ditolak, dan menulis 0 dicoba lagi di tiap pertukaran. Semua 12 bit perintah ditulis 0 saat menyambung (ulang) dan saat service berhenti dengan rapi.
+- Pintu yang berubah dibaca sama selama `S7_DOOR_DEBOUNCE_MS` baru dihitung (pantulan saklar tidak membuat event). Bacaan pertama setelah menyambung langsung dihitung. Saat PLC putus dan pulih, event pintu hanya ditulis bila keadaan pintu benar-benar berbeda dari yang terakhir diketahui. Detail dan bukti di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) bagian 5.2.
+- Perubahan pintu didorong langsung ke halaman yang terbuka (SSE) dalam sekitar 0,1 detik setelah filter; layar HMI memperbarui setiap 1 detik.
 - Saat PLC offline, Buka langsung gagal dengan kode `offline`.
 - PLC offline begitu satu baca atau tulis S7 gagal (Error terakhir berisi alasannya), lalu PLC runtime menyambung ulang setelah 1, 2, 4, 8, lalu tiap 10 detik. Event `plc_offline`, status pintu "?", dan alert email bekerja seperti biasa.
 - Tidak ada heartbeat: CPU di mode STOP tetap menjawab PUT/GET, jadi PLC tidak ditandai offline karena itu.

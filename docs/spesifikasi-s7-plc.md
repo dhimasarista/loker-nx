@@ -37,11 +37,12 @@ Setiap pihak hanya menulis byte miliknya. loker-nx menulis **satu bit per perint
 | Rack / slot | **rack 0, slot 1** (S7-1200 dan S7-1500; bisa diubah di halaman Sistem) |
 | Instruksi di PLC | **Tidak ada.** Tidak perlu `TCON`, `MB_CLIENT`, `PUT`, `GET`, atau connection di Network view |
 | Siklus loker-nx | tiap `POLL_MS` (default 200 ms): satu request baca `MB20` dan `MB21` |
+| Filter pintu | perubahan pintu baru dihitung setelah dibaca sama selama `S7_DOOR_DEBOUNCE_MS` (default **500 ms**, 0 = mati). Bacaan pertama setelah menyambung langsung dihitung (bagian 5) |
 | Perintah | bit perintah ditulis 1, ditahan `S7_PULSE_MS` (default **500 ms**), ditulis 0. Satu pulse per perintah, satu per loker pada satu waktu |
 | Koneksi putus | loker-nx menyambung ulang sendiri: tunggu 1 detik, lalu 2, 4, 8, sampai 10 detik |
 | Firewall | koneksi **keluar** dari PC loker-nx ke PLC port 102. Tidak ada port masuk yang dibuka di PC |
 
-Pengaturan di halaman Sistem (menimpa variabel lingkungan `S7_*`): `S7_STORE_BYTE` (10), `S7_TAKE_BYTE` (11), `S7_DOOR_BYTE` (20), `S7_OCCUPIED_BYTE` (21), `S7_PULSE_MS` (500, rentang 50 sampai 10000). Keempat nomor byte harus berbeda, masing-masing 0 sampai 65534. Pengaturan lama `S7_DB`, `S7_CMD_OFFSET`, `S7_FB_OFFSET` diabaikan.
+Pengaturan di halaman Sistem (menimpa variabel lingkungan `S7_*`): `S7_STORE_BYTE` (10), `S7_TAKE_BYTE` (11), `S7_DOOR_BYTE` (20), `S7_OCCUPIED_BYTE` (21), `S7_PULSE_MS` (500, rentang 50 sampai 10000), `S7_DOOR_DEBOUNCE_MS` (500, rentang 0 sampai 5000, 0 = tanpa filter). Keempat nomor byte harus berbeda, masing-masing 0 sampai 65534. Pengaturan lama `S7_DB`, `S7_CMD_OFFSET`, `S7_FB_OFFSET` diabaikan.
 
 Library di sisi loker-nx: `nodes7` 0.3.18 (JavaScript murni). Sintaks alamat yang dipakai, dicek di kode sumber nodes7 dan di test terhadap CPU tiruan: bit `M10.3`, byte `MB20`. Perintah ditulis sebagai item bit (transport size BIT, nilai boolean), umpan balik dibaca sebagai byte. nodes7 menggabungkan `MB20` dan `MB21` menjadi satu item 2 byte di area Merker (0x83).
 
@@ -91,10 +92,38 @@ Bila loker-nx mati mendadak (kabel putus, PC mati) saat pulse berjalan, bit bisa
 
 ## 5. Umpan balik dari PLC
 
-- `M20.x` = **1 bila pintu terbuka**. PLC menulis tiap siklus, walau tidak ada perubahan. Jangan memfilter lebih dari 100 ms. loker-nx membaca tiap 200 ms; pintu yang terbuka kurang dari itu bisa terlewat, jadi bila sensor memantul, perpanjang `M20.x` minimal 300 ms di PLC daripada memfilternya.
+- `M20.x` = **1 bila pintu terbuka**. PLC menulis tiap siklus, walau tidak ada perubahan. Jangan memfilter lebih dari 100 ms di PLC: filter ada di loker-nx (bagian 5.2).
 - `M21.x` = **1 bila loker terisi** menurut PLC. Hanya umpan balik: loker-nx **tidak** memakainya untuk memilih perintah simpan atau ambil (bagian 4). Di program contoh: perintah simpan menaikkan, perintah ambil menurunkan. Di PLC asli bit ini juga terkunci saat pintu dibuka tanpa perintah (bagian 4).
 - Melepas loker dari pengguna di sisi loker-nx diputuskan dari **perubahan `M20.x` dari 1 ke 0** (pintu dibuka lalu ditutup lagi).
 - Tidak ada heartbeat. Konsekuensinya: CPU yang berada di mode STOP tetap menjawab PUT/GET, jadi loker-nx **tidak bisa membedakan** CPU STOP dari CPU RUN. Pintu terakhir yang dibaca tetap dilaporkan sampai komunikasi gagal. Perintah yang dikirim ke CPU STOP tidak membuat solenoid bergerak. Heartbeat opsional tersedia lewat sinyal tambahan (bagian 5.1); selama belum dipasang, perilaku di atas yang berlaku.
+
+### 5.2 Pantulan saklar, filter, dan koneksi yang putus
+
+**Temuan pada PLC asli (2026-12-22).** Saklar pintu memantul. Loker 3 terbaca tertutup, terbuka, tertutup dalam sekitar 1 detik (T+63,26 tertutup, 64,03 terbuka, 64,34 tertutup: gangguan 0,31 detik). Loker 4 terbaca terbuka, tertutup, terbuka dalam 0,62 detik (8,24 / 8,38 / 8,86). Saklar loker 1 dilaporkan goyah oleh pengguna. Tanpa filter, setiap gangguan itu menjadi event `door_open` dan `door_closed` palsu, dan gangguan terbuka lalu tertutup pada loker yang sedang menaruh barang bisa memindahkan tahap padahal tidak ada yang membuka pintu.
+
+**Siklus nyata setelah perintah** (loker 1): bit pintu menjadi 1 sekitar 0,16 detik setelah perintah, lalu kembali 0 setelah sekitar **4,76 detik**. Kunci dan saklar kembali sekitar 5 detik setelah pulse. Ini perubahan nyata dan **tidak boleh** disaring.
+
+**Filter di loker-nx** (`S7_DOOR_DEBOUNCE_MS`, default 500 ms, rentang 0 sampai 5000, 0 = mati; disimpan di `plc_settings`, bisa diubah di halaman Sistem, database menimpa `.env`):
+
+- Per loker, berdasarkan waktu baca: perubahan diterima hanya bila nilai baru dibaca **sama terus** selama waktu itu. Gangguan yang lebih pendek tidak pernah menghasilkan event `door_open` atau `door_closed` dan tidak memicu pelepasan atau pindah tahap. Gangguan 0,31 dan 0,62 detik di atas hilang pada 500 ms.
+- Pulse pintu terbuka 4,7 detik tetap dilaporkan: terbuka dilaporkan sekitar 0,5 sampai 0,7 detik setelah pintu benar-benar terbuka (waktu filter ditambah paling banyak satu `POLL_MS`), lalu tertutup setelah dibaca tertutup selama 500 ms.
+- Bacaan pertama setelah menyambung diterima **langsung** (tanpa filter), supaya status langsung diketahui.
+- Dengan 0 perilakunya sama seperti sebelum filter ada.
+- Halaman Sistem (Read door bits) tetap menampilkan bit mentah.
+- Pilih nilai sedikit di atas pantulan terpanjang yang pernah terlihat, tetapi jauh di bawah lama pintu benar-benar terbuka (sekitar 5 detik). Kalau pantulan lebih dari 500 ms masih lolos, naikkan, misalnya 1000.
+
+**Koneksi yang putus (status "tidak diketahui").** PLC pernah menutup koneksi S7 sendiri (log aplikasi 17:59:02 `the PLC closed the S7 connection`, kembali online 5 detik kemudian). Saat itu semua pintu menjadi "tidak diketahui". Dulu, begitu kembali, semua loker menulis event palsu karena transisi tidak diketahui ke nilai dihitung sebagai perubahan. Sekarang loker-nx menyimpan **keadaan stabil terakhir yang diketahui** (`lockers.last_door`) dan membandingkan bacaan stabil pertama setelah pulih dengan itu:
+
+| Keadaan | Hasil |
+|---|---|
+| Koneksi putus, pintu tidak berubah | tidak ada event pintu (hanya `plc_offline`) |
+| Pintu dibuka saat putus | satu event `door_open` |
+| Terbuka sebelum putus, tertutup sesudahnya | satu event `door_closed`; tahap loker pindah tepat satu kali |
+| Loker belum pernah terbaca | belum ada keadaan terakhir: event dicatat, tahap tidak pindah |
+
+Pelepasan atau pindah tahap hanya terjadi untuk perubahan nyata terbuka lalu tertutup dari keadaan terakhir yang diketahui, juga melewati koneksi yang putus, tidak pernah dari "tidak diketahui".
+
+**Latensi PLC ke browser.** Perubahan pintu yang diterima (setelah filter) didorong dari PLC runtime ke aliran SSE `/api/events` langsung di proses yang sama (tanpa menunggu poll database aliran; poll 500 ms tetap sebagai cadangan). Diukur dengan server S7 tiruan lewat TCP sungguhan, poll 200 ms, filter 0: median sekitar 0,1 detik, maksimum sekitar 0,22 detik dalam 50 perubahan (`apps/web/lib/server/plc-sse-latency.test.ts`). Total yang dilihat pengguna = waktu filter + angka itu. Belum diukur terhadap CPU sungguhan.
 
 ### 5.1 Sinyal umpan balik tambahan (opsional, nonaktif secara bawaan)
 
@@ -270,6 +299,7 @@ Kode lain (`0x06`, `0x07`) berarti tipe data tidak cocok dengan alamat. Teks yan
 - Program SCL belum pernah dikompilasi di TIA Portal.
 - Arti `M21.x` dan LED (bagian 13) adalah asumsi.
 - Reaksi PLC asli terhadap pulse `M10.x` dan `M11.x` dari loker-nx belum diuji. Terutama: apakah `M11.x` menghapus latch `M21.x` dan LED, dan apakah `M10.x` (niat `open`) tidak menghapusnya.
+- Filter pintu dan penanganan "tidak diketahui" (bagian 5.2) diuji terhadap server S7 tiruan dan jam tiruan; angka pantulan dan siklus 5 detik adalah pengamatan PLC asli, tetapi filter itu sendiri belum dijalankan terhadap PLC asli.
 - Sinyal tambahan (bagian 5.1) hanya diuji terhadap server S7 tiruan; alamat dan arti sinyal nyata belum ada sampai programmer PLC menentukannya.
 
 ## 15. Riwayat revisi
@@ -279,3 +309,4 @@ Kode lain (`0x06`, `0x07`) berarti tipe data tidak cocok dengan alamat. Teks yan
 | S7 v1 | 2026-12-20 | Transport S7 (PUT/GET) menggantikan Modbus TCP. Isi `Cmd`/`Fb` di `dbLoker`, handshake, dan heartbeat sama dengan peta register v2 |
 | S7 v2 | 2026-12-21 | Bit Merker menggantikan data block: perintah simpan dan ambil (`M10.x`, `M11.x`, pulse 500 ms dari loker-nx), umpan balik pintu dan terisi (`M20.x`, `M21.x`). Handshake `OPEN_REQ`/`OPEN_ACK`, heartbeat `SYS_HB`/`PLC_HB`, dan `IN_USE` dihapus. Alasan: DB1 optimized membuat baca `bad quality`; Merker tidak butuh DB |
 | S7 v2 + sinyal tambahan | 2026-12-21 | Bagian 5.1: sinyal umpan balik tambahan opsional (info, fault, heartbeat, done), nonaktif secara bawaan, tanpa mengubah alamat yang ada |
+| S7 v2 + filter pintu | 2026-12-22 | Bagian 5.2: `S7_DOOR_BYTE` disaring `S7_DOOR_DEBOUNCE_MS`, keadaan terakhir yang diketahui menggantikan event palsu setelah koneksi putus, dorongan langsung ke SSE |
