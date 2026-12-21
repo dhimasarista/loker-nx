@@ -13,7 +13,7 @@ Target: PC di loker yang menjalankan server Node (pm2) dan HMI VB. Setelah listr
 ## Yang sudah ada di dalam aplikasi
 
 - **pm2**: `deploy/pm2/ecosystem.config.cjs` memakai `max_restarts: 1000000` dan `exponential_backoff_restart_delay: 100` (jeda naik dari 100 ms sampai 15 detik, reset setelah 30 detik stabil). Sebelumnya `max_restarts: 10`: setelah 10 crash cepat pm2 menyerah ("errored"). Perubahan ini berlaku setelah `deploy.ps1 -Force`.
-- **Koneksi PLC** (di dalam proses server, `packages/drivers/src/s7-driver.ts`): kalau PLC mati atau belum boot, `start()` tidak pernah gagal dan server tetap naik. Tiap putaran poll mencoba connect lagi; kalau gagal, jeda 1 detik lalu berlipat dua sampai maksimal 10 detik, selamanya, tanpa batas percobaan. Saat PLC kembali: log "S7 link back online", semua bit perintah dibersihkan ke 0 lebih dulu, lalu jalan normal. Selama offline status PLC di server offline dan scan di HMI ditolak dengan pesan offline. Tidak ada celah yang ditemukan.
+- **Koneksi PLC** (di dalam proses server, `packages/drivers/src/s7-driver.ts`): kalau PLC mati atau belum boot, `start()` tidak pernah gagal dan server tetap naik. Tiap putaran poll mencoba connect lagi; kalau gagal, jeda 1 detik lalu berlipat dua sampai maksimal 10 detik, selamanya, tanpa batas percobaan. Saat PLC kembali: log "S7 link back online", semua bit perintah dibersihkan ke 0 lebih dulu, lalu jalan normal. Selama offline status PLC di server offline dan scan di HMI (Simpan dan Ambil) ditolak dengan pesan offline sebelum loker dipilih. Tidak ada celah yang ditemukan.
 
 ## Pasang
 

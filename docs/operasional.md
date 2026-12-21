@@ -155,7 +155,7 @@ Tab Audit menampilkan 100 kejadian terakhir: siapa, aksi, loker, hasil. Aksi pen
 | `scan_assign` ok / denied | Scan Simpan: loker ditetapkan dan dibuka (denied = loker pilihan sudah dipakai atau semua penuh) |
 | `scan_reopen` | Scan Simpan lagi sebelum pintu tertutup, pintu dibuka ulang |
 | `scan_retrieve` | Scan Ambil, loker dibuka untuk mengambil barang |
-| `scan_denied` | Barcode tidak dikenal atau milik akun nonaktif |
+| `scan_denied` | Barcode tidak dikenal atau milik akun nonaktif. Scan yang ditolak karena PLC offline atau batas laju tidak dicatat |
 | `door_stored` | Pintu tertutup setelah Simpan, barang tersimpan |
 | `door_released` | Pintu tertutup setelah Ambil, loker dilepas |
 | `admin_release` | Admin melepas paksa loker |
@@ -239,7 +239,7 @@ Slot s = kolom slot loker (0 sampai 5, loker n = s + 1).
 | Service `loker-web` mati | Pengguna tidak bisa login, scan di HMI tidak berjalan, pintu tidak dipantau. Perintah lama kedaluwarsa. Tidak ada email. | Service restart otomatis. Cek `data\logs\loker-web*.log`. |
 | PLC loop berhenti, web masih jalan | Scan di HMI, Buka dari Kelola, dan alat uji I/O ditolak dengan "perangkat offline" (heartbeat lebih dari 5 detik). Tidak ada loker yang ditetapkan selama itu. | Cek log `loker-web`, lalu `Restart-Service loker-web`. |
 | Dua proses memakai database yang sama (misalnya dev server yang lupa dimatikan) | Proses kedua tidak menjalankan PLC loop dan menulis log `another PLC runtime is active on this database, standing by` sampai proses pertama berhenti atau diam 5 detik. | Matikan proses yang tidak dipakai. |
-| PLC tercabut atau mati | Event `plc_offline`, semua pintu tampil "?", scan dan Buka ditolak. Admin menerima email setelah `ALERT_AFTER_MS` bila SMTP aktif. | Colok lagi, PLC runtime menyambung ulang sendiri. |
+| PLC tercabut atau mati | Event `plc_offline`, semua pintu tampil "?". Scan di HMI ditolak dengan "perangkat offline" sebelum loker dipilih, jadi tidak ada loker yang ditetapkan; Buka dari admin gagal dengan kode `offline`. Admin menerima email setelah `ALERT_AFTER_MS` bila SMTP aktif. | Colok lagi, PLC runtime menyambung ulang sendiri. |
 | Disk penuh | SQLite gagal menulis, web menjawab error. | Hapus backup lama dan log di `data\`. |
 | SMTP mati | Lupa password menampilkan "Email gagal dikirim", alert PLC hanya tercatat di log. Fungsi loker tidak terpengaruh. | Cek server SMTP dan isian `SMTP_*`. |
 | Pintu tidak pernah tertutup, atau sensor pintu rusak | Tahap tertahan di Menyimpan atau Mengambil; monitor menampilkan loker itu di Perlu perhatian. Tidak ada batas waktu yang melepasnya. | Tutup pintunya. Kalau sensor rusak atau pengguna sudah pergi: Lepas di Kelola, lalu Nonaktifkan sampai diperbaiki. |

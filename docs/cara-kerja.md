@@ -62,7 +62,7 @@ Hanya transisi nyata **terbuka lalu tertutup** yang dihitung. Pintu yang tidak p
 4. Status pintu yang dilaporkan PLC masuk ke satu jalur (`applyDoorStates`). Di situlah transisi terbuka lalu tertutup memindahkan tahap (bagian 4).
 5. HMI menampilkan hasilnya: label loker, nama depan pengguna, dan satu kalimat petunjuk. Layar kembali ke Home otomatis.
 
-Kalau PLC offline, scan ditolak dengan "perangkat loker sedang offline", supaya tidak ada yang diberi loker yang tidak bisa dibuka.
+Scan ditolak dengan "perangkat loker sedang offline" kalau PLC tidak online, supaya tidak ada yang diberi loker yang tidak bisa dibuka. "Online" berarti PLC loop berdetak (heartbeat kurang dari 5 detik) dan tautan ke PLC sedang sehat; kalau sinyal heartbeat tambahan diaktifkan, CPU yang tidak berjalan juga dihitung offline. Tepat setelah server start, sebelum koneksi PLC pertama berhasil, statusnya belum diketahui dan scan juga ditolak. Penolakan ini berlaku untuk Simpan dan Ambil, diperiksa sebelum loker dipilih, jadi tidak ada penetapan atau perintah buka yang ditulis dan tidak ada baris audit. Driver simulator selalu online. Perintah Buka dan Lepas dari admin serta alat uji I/O tidak berubah.
 
 ## 6. Komunikasi dengan PLC (S7, bit Merker)
 

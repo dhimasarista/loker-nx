@@ -190,7 +190,7 @@ Endpoint ini tidak punya proteksi CSRF karena memang publik dan tanpa cookie. Ya
 
 **Badge kuning "Offline, mencoba lagi" di pojok kanan atas.** Browser tidak bisa menjangkau server. Cek service web di PC lokasi jalan, kabel atau Wi-Fi monitor HMI tersambung, dan IP di URL benar. Badge hilang sendiri begitu koneksi kembali, tidak perlu reload.
 
-**"Perangkat loker sedang offline".** Server jalan tapi PLC loop tidak. Cek panel Koneksi PLC di halaman Sistem.
+**"Perangkat loker sedang offline".** Server jalan tapi PLC tidak online: PLC loop berhenti, kabel atau PLC mati, atau server baru start dan belum tersambung ke PLC. Scan Simpan dan Ambil ditolak sampai PLC kembali, dan tidak ada loker yang ditetapkan. Cek panel Koneksi PLC di halaman Sistem.
 
 **Scan tidak terbaca di layar "Scan barcode kamu".** Input tersembunyi yang menerima scan kehilangan fokus. Ketuk layar sekali, lalu scan lagi. Kalau tetap tidak bisa, tes scanner di Notepad (lihat di atas). Pastikan tidak ada jendela lain (notifikasi Windows, dialog update) di depan browser.
 
