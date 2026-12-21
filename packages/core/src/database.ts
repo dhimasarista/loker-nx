@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { backfillBarcodes } from "./barcode.js";
 import { MIGRATIONS } from "./migrations.js";
+import { trimLockersOverCap } from "./trim-lockers.js";
 
 export type Database = DatabaseSync;
 
@@ -21,6 +22,7 @@ export function openDatabase(path: string): Database {
   db.exec("PRAGMA foreign_keys = ON");
   migrate(db);
   transaction(db, () => backfillBarcodes(db));
+  trimLockersOverCap(db);
   return db;
 }
 
@@ -58,3 +60,4 @@ export function transaction<T>(db: Database, fn: () => T): T {
 export function backupTo(db: Database, targetPath: string): void {
   db.exec(`VACUUM INTO '${targetPath.replaceAll("'", "''")}'`);
 }
+

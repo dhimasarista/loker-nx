@@ -207,7 +207,7 @@ describe("locker label migration", () => {
     locker.run("A01", "Loker A01", 0, 0, "assigned");
     locker.run("A02", "A02", 1, 1, "available");
     locker.run("A03", "Ruang Tamu", 2, 2, "available");
-    locker.run("A12", "Loker A12", 11, 11, "disabled");
+    locker.run("A12", "Loker A12", 4, 4, "disabled");
     locker.run("B01", "Loker B01", 3, 3, "available");
     db.prepare(
       `INSERT INTO assignments (id, locker_id, user_id, starts_at, status, phase)
@@ -226,7 +226,7 @@ describe("locker label migration", () => {
       { id: "A01", label: "LOKER-01", coil: 0, status: "assigned" },
       { id: "A02", label: "LOKER-02", coil: 1, status: "available" },
       { id: "A03", label: "Ruang Tamu", coil: 2, status: "available" },
-      { id: "A12", label: "LOKER-12", coil: 11, status: "disabled" },
+      { id: "A12", label: "LOKER-12", coil: 4, status: "disabled" },
       { id: "B01", label: "Loker B01", coil: 3, status: "available" },
     ]);
     expect(
