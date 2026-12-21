@@ -80,6 +80,8 @@ main() {
   log "building (this takes a minute)"
   (cd "$release" && pnpm nx run @loker/web:build)
   [[ -f "$release/apps/web/.next/BUILD_ID" ]] || die "build produced no .next/BUILD_ID"
+  # The build cache (about 75 MB) is only for the next build; the app does not read it.
+  rm -rf "$release/apps/web/.next/cache"
 
   # Linked only after the build: Turbopack cannot trace a symlink that points
   # outside the project, and shared/data holds the live database.

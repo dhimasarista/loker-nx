@@ -92,6 +92,8 @@ function Invoke-Deploy {
                 Invoke-Checked 'build' { pnpm nx run '@loker/web:build' }
             } finally { Pop-Location }
             if (-not (Test-Path (Join-Path $release 'apps\web\.next\BUILD_ID'))) { Fail 'build produced no .next\BUILD_ID' }
+            # The build cache (about 75 MB) is only for the next build; the app does not read it.
+            Remove-Tree (Join-Path $release 'apps\web\.next\cache')
 
             Backup-Database
 
