@@ -19,7 +19,7 @@ test("shows the PLC link and the simulator connection", async ({ page }) => {
 test("an open request for a slot opens its door, seen on its door bit", async ({
   page,
 }) => {
-  await page.getByLabel("Slot", { exact: true }).fill("1");
+  await page.locator("#io-slot").fill("1");
   await page.getByRole("button", { name: "Request open", exact: true }).click();
   const confirm = page.getByRole("alertdialog");
   await expect(confirm).toContainText("locker A02");
