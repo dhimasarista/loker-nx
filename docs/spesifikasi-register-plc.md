@@ -1,6 +1,6 @@
 # Peta register Modbus untuk program PLC (loker-nx)
 
-> **Digantikan oleh [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) sejak 2026-12-20 (branch `feat/s7-protocol`).** Transport Modbus TCP (loker-nx sebagai server, PLC dengan `MB_CLIENT`) dihapus dari loker-nx di branch itu. Isi bit `CMD`/`FB`, handshake, dan heartbeat di dokumen ini tetap sama di S7, tetapi bagian koneksi, function code, `MB_CLIENT`, persetujuan client, dan server uji tidak berlaku lagi. Dokumen ini disimpan sebagai riwayat.
+> **Digantikan, Modbus tidak dipakai lagi.** Digantikan oleh [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) sejak 2026-12-20 (branch `feat/s7-protocol`).** Transport Modbus TCP (loker-nx sebagai server, PLC dengan `MB_CLIENT`) dihapus dari loker-nx di branch itu. Isi bit `CMD`/`FB`, handshake, dan heartbeat di dokumen ini tetap sama di S7, tetapi bagian koneksi, function code, `MB_CLIENT`, persetujuan client, dan server uji tidak berlaku lagi. Dokumen ini disimpan sebagai riwayat.
 
 Dokumen ini khusus untuk programmer PLC. Isinya definisi dua register 16-bit yang dipakai PLC untuk bertukar data dengan loker-nx pada lokasi 6 loker, PLC Siemens S7-1200 atau S7-1500 (TIA Portal).
 

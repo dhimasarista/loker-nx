@@ -1,8 +1,8 @@
 # Cara kerja loker-nx
 
-Dokumen ini menjelaskan bagaimana sistem bekerja dari awal sampai akhir: komponen, alur pengguna, apa yang terjadi di dalam, dan batasannya. Untuk pemasangan dan pengoperasian lihat [operasional.md](operasional.md), untuk layar HMI lihat [hmi.md](hmi.md), untuk programmer PLC lihat [spesifikasi-register-plc.md](spesifikasi-register-plc.md) dan folder [plc/](plc/).
+Dokumen ini menjelaskan bagaimana sistem bekerja dari awal sampai akhir: komponen, alur pengguna, apa yang terjadi di dalam, dan batasannya. Untuk pemasangan dan pengoperasian lihat [operasional.md](operasional.md), untuk layar HMI lihat [hmi.md](hmi.md), untuk programmer PLC lihat [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) dan folder [plc/](plc/).
 
-Status per 2026-12-20: komunikasi dengan PLC di `main` memakai Modbus TCP (peta register v2). Penggantian ke protokol S7 sedang dikerjakan di branch terpisah `feat/s7-protocol`, belum digabung, dan belum diuji pada PLC sungguhan.
+Status per 2026-12-21: komunikasi dengan PLC memakai protokol Siemens S7 (bit Merker, PUT/GET). Modbus tidak dipakai lagi. Belum diuji pada PLC sungguhan.
 
 ## 1. Gambaran
 
@@ -15,7 +15,7 @@ loker-nx adalah sistem loker yang dibuka dengan barcode. Server web memutuskan s
               ┌──────────── satu proses: loker-web ────────────┐
  HP / admin ─>│  Web (Next.js)  +  PLC runtime  +  SQLite      │
   (browser)   └───────────────────────┬────────────────────────┘
-                                      │ Modbus TCP (dua register)
+                                      │ Siemens S7 (bit Merker)
                                       ▼
                        PLC Siemens: solenoid, sensor pintu, lampu
 ```
@@ -87,7 +87,7 @@ Perintah buka: loker-nx menaikkan bit perintah (simpan bila loker kosong, ambil 
 | `commands` | Perintah buka yang diantrekan ke PLC dan hasilnya |
 | `events`, `audit_log` | Kejadian pintu dan catatan audit (scan, ubah pengaturan, reset password) |
 | `sessions`, `rate_limits` | Sesi login dan penghitung batas laju |
-| `plc_status`, `plc_settings`, `plc_clients`, `app_settings` | Status koneksi PLC, pengaturan koneksi, persetujuan IP PLC, kontak Bantuan |
+| `plc_status`, `plc_settings`, `plc_clients`, `app_settings` | Status koneksi PLC, pengaturan koneksi, riwayat persetujuan IP PLC (tidak dipakai lagi), kontak Bantuan |
 
 ## 8. Halaman untuk admin
 
@@ -101,7 +101,7 @@ Semua perubahan penting tercatat di audit.
 
 - Kata sandi di-hash dengan scrypt, sesi memakai cookie, ada batas laju per IP dan per barcode, dan kueri database berparameter.
 - `/hmi` dan aksi scan sengaja **publik tanpa login**; pengamannya adalah barcode itu sendiri. Barcode statis bisa difoto atau dilihat orang lain, sehingga situs sebaiknya hanya bisa dijangkau dari jaringan lokasi, bukan dari internet.
-- Modbus TCP tidak punya autentikasi. Satu-satunya kontrol adalah persetujuan IP PLC oleh admin. Jaringan PLC sebaiknya terpisah.
+- S7 PUT/GET tidak punya autentikasi yang berarti. Jaringan PLC harus terpisah (VLAN atau switch sendiri) dan hanya PC loker-nx yang boleh menjangkau port 102 PLC.
 - HTTP di Wi-Fi lokasi tidak terenkripsi. Nyalakan client isolation di access point.
 
 ## 10. Cara menjalankan

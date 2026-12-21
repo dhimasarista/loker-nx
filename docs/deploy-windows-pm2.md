@@ -16,7 +16,7 @@ powershell -ExecutionPolicy Bypass -File C:\loker-app\repo\deploy\windows\pm2\fi
   -AdminEmail admin@contoh.com -OpenFirewall -AutostartTask
 ```
 
-Opsi: `-Port 3000`, `-HostnameBind 127.0.0.1` (di belakang proxy), `-PublicBaseUrl https://...`, `-TrustProxy`, `-Driver simulated`.
+Opsi: `-Port 3000`, `-HostnameBind 127.0.0.1` (di belakang proxy), `-PublicBaseUrl https://...`, `-TrustProxy`, `-Driver simulated` atau `-Driver s7`.
 `-OpenFirewall` membuka port hanya untuk subnet lokal dan `-AutostartTask` menjalankan `pm2 resurrect` saat login. Keduanya butuh PowerShell sebagai administrator.
 
 Password admin acak dicetak **sekali** di akhir. Setelah itu app jalan di `http://localhost:3000`.

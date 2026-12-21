@@ -220,7 +220,7 @@ Slot s = kolom slot loker (0 sampai 5, loker n = s + 1).
 
 ### Memasang dan memeriksa di server Windows
 
-1. Di checkout branch `feat/s7-protocol`: `pnpm install`, lalu `pnpm nx run @loker/web:build`, lalu `Restart-Service loker-web`.
+1. Di checkout `main`: `git pull`, `pnpm install`, lalu `pnpm nx run @loker/web:build`, lalu `Restart-Service loker-web`.
 2. Di halaman Sistem, kartu PLC connection: Connection mode Siemens S7, alamat PLC, rack 0, slot 1, byte Merker 10/11/20/21, pulse 500, Save and restart.
 3. Periksa dari PC yang satu jaringan dengan PLC (hanya membaca, tidak pernah menulis): `pnpm s7:probe -- --host <IP PLC>`. Harus ada empat baris `OK` (`MB10`, `MB11`, `MB20`, `MB21`) dan `result: OK`. Baris `FAIL` memuat petunjuk dari kode return S7 (bagian 12.1 spesifikasi).
 

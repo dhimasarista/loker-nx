@@ -15,7 +15,7 @@
     -HostnameBind <addr>  address to listen on (default 0.0.0.0; 127.0.0.1 behind a proxy)
     -PublicBaseUrl <url>  public address (https://... makes the session cookie Secure)
     -TrustProxy           read the client IP from a proxy on this machine
-    -Driver simulated     PLC mode (simulated needs no PLC)
+    -Driver simulated|s7  PLC mode (simulated needs no PLC; s7 = Siemens S7, set S7_HOST on /app/system)
     -OpenFirewall         allow inbound TCP on the port from the local subnet (needs administrator)
     -AutostartTask        register a task that runs `pm2 resurrect` at logon (may need administrator)
   Docs: docs/deploy-windows-pm2.md
@@ -28,6 +28,7 @@ param(
     [string]$HostnameBind = '',
     [string]$PublicBaseUrl = '',
     [switch]$TrustProxy,
+    [ValidateSet('simulated', 's7')]
     [string]$Driver = 'simulated',
     [string]$Ref = 'main',
     [switch]$OpenFirewall,

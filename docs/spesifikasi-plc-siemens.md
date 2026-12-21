@@ -1,6 +1,6 @@
 # Spesifikasi program PLC Siemens untuk loker-nx
 
-> **Digantikan oleh [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md)** (transport S7, PUT/GET), yang menggantikan juga peta register v2. Riwayat di bawah tetap berlaku sebagai catatan.
+> **Digantikan, Modbus tidak dipakai lagi.** Digantikan oleh [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md)** (transport S7, PUT/GET), yang menggantikan juga peta register v2. Riwayat di bawah tetap berlaku sebagai catatan.
 >
 > **Tidak berlaku lagi sejak 2026-12-20.** Peta coil (v1) ini sudah digantikan peta dua register 16-bit (v2) di [spesifikasi-register-plc.md](spesifikasi-register-plc.md), dan server loker-nx tidak lagi melayani coil v1 (`MODBUS_SERVER_DOOR_OFFSET` dan `MODBUS_SERVER_LED_OFFSET` dihapus). Dokumen ini disimpan hanya sebagai riwayat. Jangan membuat program PLC dari dokumen ini.
 

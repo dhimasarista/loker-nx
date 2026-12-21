@@ -6,7 +6,7 @@ Dokumen ini khusus untuk programmer PLC. Isinya cara loker-nx berbicara dengan P
 |---|---|
 | Versi dokumen | S7 v2 (Merker), 2026-12-21 |
 | Menggantikan | S7 v1 (dua word `Cmd` dan `Fb` di `dbLoker`, handshake `OPEN_REQ`/`OPEN_ACK`, heartbeat). Semua itu **dihapus**. Yang tetap: koneksi S7 PUT/GET dan arti bit pintu |
-| Status sisi loker-nx | Diimplementasikan di branch `feat/s7-protocol` (`DRIVER=s7`), belum digabung ke `main`. Diuji terhadap server S7 tiruan, **belum terhadap CPU sungguhan** (lihat bagian 12 dan 15) |
+| Status sisi loker-nx | Diimplementasikan dan digabung ke `main` (`DRIVER=s7`). Diuji terhadap server S7 tiruan, **belum terhadap CPU sungguhan** (lihat bagian 12 dan 15) |
 | Ditetapkan oleh | peta alamat dari programmer PLC (bagian 3); perilaku loker-nx dari sisi loker-nx |
 
 ## 1. Gambaran
