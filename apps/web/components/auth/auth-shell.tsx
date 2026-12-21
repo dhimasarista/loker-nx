@@ -19,9 +19,9 @@ export function AuthShell({ title, description, children }: AuthShellProps) {
       <div className="relative w-full max-w-md rounded-2xl border border-hero-border bg-hero-raised p-6 sm:p-8">
         <Link
           href="/login"
-          className="mx-auto flex size-12 items-center justify-center rounded-xl border border-hero-border bg-hero outline-none focus-visible:ring-2 focus-visible:ring-hero-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-hero-raised"
+          className="mx-auto flex h-12 items-center justify-center rounded-xl px-4 border border-hero-border bg-hero outline-none focus-visible:ring-2 focus-visible:ring-hero-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-hero-raised"
         >
-          <Logo variant="mark" className="text-2xl" />
+          <Logo className="text-2xl" />
         </Link>
         <h1 className="mt-5 text-center font-display text-2xl font-semibold tracking-tight">
           {title}
