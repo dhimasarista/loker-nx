@@ -41,7 +41,7 @@ loker-nx adalah sistem loker yang dibuka dengan barcode. Server web memutuskan s
 Aturannya:
 - Satu pengguna memegang paling banyak satu loker.
 - **Tidak ada batas waktu** antara Simpan dan Ambil. Tidak ada perpanjangan, kedaluwarsa, maupun pengingat.
-- Maksimal **6 loker** (A01 sampai A06).
+- Maksimal **6 loker** (label LOKER-01 sampai LOKER-06, id A01 sampai A06).
 - Simpan hanya diterima kalau pengguna belum punya loker; Ambil hanya kalau ia sudah menyimpan.
 
 ## 4. Tahap penyimpanan

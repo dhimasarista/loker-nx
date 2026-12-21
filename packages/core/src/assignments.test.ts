@@ -18,7 +18,7 @@ describe("getActiveAssignment", () => {
     holdLocker(db, user.id, "A02", "depositing");
     expect(getActiveAssignment(db, user.id)).toMatchObject({
       lockerId: "A02",
-      lockerLabel: "Loker A02",
+      lockerLabel: "LOKER-02",
       phase: "depositing",
       door: "unknown",
       startsAt: T0.toISOString(),
@@ -37,7 +37,7 @@ describe("getUserStatus", () => {
     holdLocker(db, user.id, "A03", "retrieving");
     expect(getUserStatus(db, user.id)).toEqual({
       barcode: user.barcode,
-      assignment: { lockerLabel: "Loker A03", phase: "retrieving" },
+      assignment: { lockerLabel: "LOKER-03", phase: "retrieving" },
     });
     expect(getUserStatus(db, "ghost")).toBeNull();
   });

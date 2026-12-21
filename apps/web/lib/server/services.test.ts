@@ -118,7 +118,7 @@ describe("admin-service", () => {
         a,
         {
           id: `A0${i}`,
-          label: `Loker A0${i}`,
+          label: `LOKER-0${i}`,
           coil: i - 1,
         },
         now(),
@@ -130,7 +130,7 @@ describe("admin-service", () => {
       adminCreateLocker(
         db,
         a,
-        { id: "A07", label: "Loker A07", coil: 5 },
+        { id: "A07", label: "LOKER-07", coil: 5 },
         now(),
       ),
     ).toEqual({ status: "error", message: "Maksimal 6 loker" });
@@ -173,7 +173,7 @@ describe("loadUserStatus", () => {
     const { user } = addUser(db, "u@contoh.com");
     holdLocker(db, user, "A02", "depositing");
     expect(loadUserStatus(db, user).assignment).toEqual({
-      lockerLabel: "Loker A02",
+      lockerLabel: "LOKER-02",
       phase: "depositing",
     });
   });

@@ -125,7 +125,7 @@ describe("hmiScan", () => {
         action: "assign",
         firstName: "Budi",
         lockerId: "A02",
-        lockerLabel: "Loker A02",
+        lockerLabel: "LOKER-02",
         instruction: "Taruh barangmu, lalu tutup pintu.",
       },
     });

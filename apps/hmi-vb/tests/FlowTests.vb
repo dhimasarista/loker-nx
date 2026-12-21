@@ -21,7 +21,7 @@ Public Module FlowTests
     End Function
 
     Private Function Cell(id As String, state As LockerState) As LockerCell
-        Return New LockerCell(id, "Loker " & id, state)
+        Return New LockerCell(id, "LOKER-" & id.Substring(1), state)
     End Function
 
     Private Function SixLockers() As LockerCell()
@@ -56,7 +56,7 @@ Public Module FlowTests
     End Function
 
     Private Function Assigned() As ScanReply
-        Return ScanReply.Success(New ScanOutcome("assign", "A03", "Loker A03", "Budi", "Taruh barangmu, lalu tutup pintu."))
+        Return ScanReply.Success(New ScanOutcome("assign", "A03", "LOKER-03", "Budi", "Taruh barangmu, lalu tutup pintu."))
     End Function
 
     Public Function Main() As Integer
@@ -192,7 +192,7 @@ Public Module FlowTests
             flow.Submit()
             flow.Reply(Assigned())
             Check(flow.State.Screen = ScreenName.Result, "result")
-            Check(flow.State.Outcome.LockerLabel = "Loker A03", "server's locker label")
+            Check(flow.State.Outcome.LockerLabel = "LOKER-03", "server's locker label")
             Check(flow.State.Outcome.FirstName = "Budi", "first name")
             Check(flow.State.Outcome.Instruction = "Taruh barangmu, lalu tutup pintu.", "server's instruction")
             flow.Cancel()
@@ -332,7 +332,7 @@ Public Module FlowTests
         End Sub)
 
         Test("parsers: lockers (with and without help), help, scan replies", Sub()
-            Dim r = ApiClient.ParseLockers("{""lockers"":[{""id"":""a1"",""label"":""Loker A01"",""state"":""available""},{""id"":""a2"",""label"":""Loker A02"",""state"":""used""},{""id"":""a3"",""label"":""Loker A03"",""state"":""disabled""},{""id"":""a4"",""label"":""x"",""state"":""weird""},{""id"":""a5"",""label"":""x"",""state"":""used""},{""id"":""a6"",""label"":""x"",""state"":""used""},{""id"":""a7"",""label"":""x"",""state"":""used""}]}")
+            Dim r = ApiClient.ParseLockers("{""lockers"":[{""id"":""a1"",""label"":""LOKER-01"",""state"":""available""},{""id"":""a2"",""label"":""LOKER-02"",""state"":""used""},{""id"":""a3"",""label"":""LOKER-03"",""state"":""disabled""},{""id"":""a4"",""label"":""x"",""state"":""weird""},{""id"":""a5"",""label"":""x"",""state"":""used""},{""id"":""a6"",""label"":""x"",""state"":""used""},{""id"":""a7"",""label"":""x"",""state"":""used""}]}")
             Check(r IsNot Nothing AndAlso r.Lockers.Count = 6, "at most 6 lockers")
             Check(r.Lockers(0).State = LockerState.Available AndAlso r.Lockers(1).State = LockerState.Used AndAlso r.Lockers(3).State = LockerState.Disabled, "states")
             Check(r.Help Is Nothing, "no help block")
@@ -343,15 +343,15 @@ Public Module FlowTests
             Check(emptyHelp Is Nothing, "help without lines is rejected, the old texts stay")
             Check(HelpInfo.Fallback().Lines(0).Value = "Hubungi petugas di lokasi.", "fallback text")
             Check(ScanReply.NoAnswer().Message <> ScanReply.Offline().Message, "timeout is not reported as offline")
-            Dim ok = ApiClient.ParseScan(200, "{""ok"":true,""action"":""assign"",""lockerId"":""a3"",""lockerLabel"":""Loker A03"",""firstName"":""Budi"",""instruction"":""Taruh barangmu, lalu tutup pintu.""}")
-            Check(ok.Ok AndAlso ok.Outcome.LockerLabel = "Loker A03" AndAlso ok.Outcome.FirstName = "Budi", "success")
+            Dim ok = ApiClient.ParseScan(200, "{""ok"":true,""action"":""assign"",""lockerId"":""a3"",""lockerLabel"":""LOKER-03"",""firstName"":""Budi"",""instruction"":""Taruh barangmu, lalu tutup pintu.""}")
+            Check(ok.Ok AndAlso ok.Outcome.LockerLabel = "LOKER-03" AndAlso ok.Outcome.FirstName = "Budi", "success")
             Dim bad = ApiClient.ParseScan(404, "{""ok"":false,""code"":""not_found"",""message"":""Barcode tidak dikenal"",""hint"":null}")
             Check(Not bad.Ok AndAlso bad.Message = "Barcode tidak dikenal" AndAlso bad.Hint Is Nothing, "failure as-is")
             Dim taken = ApiClient.ParseScan(409, "{""ok"":false,""code"":""conflict"",""message"":""Semua loker sedang dipakai"",""chooseAgain"":true}")
             Check(Not taken.Ok AndAlso taken.Code = "conflict" AndAlso taken.Message = "Semua loker sedang dipakai", "conflict is a plain failure, extra fields ignored")
             Dim junk = ApiClient.ParseScan(502, "Bad Gateway")
             Check(Not junk.Ok AndAlso junk.Message.Length > 0, "non-JSON error gets a generic message")
-            Check(LockerCell.ShortLabel("Loker A03") = "A03" AndAlso LockerCell.ShortLabel("B1") = "B1", "short label")
+            Check(LockerCell.ShortLabel("LOKER-03") = "03" AndAlso LockerCell.ShortLabel("B1") = "B1", "short label")
         End Sub)
 
         Console.WriteLine()

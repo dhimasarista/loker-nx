@@ -26,9 +26,9 @@ describe("listMonitorLockers", () => {
     const lockers = listMonitorLockers(db);
 
     expect(lockers).toEqual([
-      { id: "A01", label: "Loker A01", status: "available", door: "unknown" },
-      { id: "A02", label: "Loker A02", status: "assigned", door: "unknown" },
-      { id: "A03", label: "Loker A03", status: "disabled", door: "unknown" },
+      { id: "A01", label: "LOKER-01", status: "available", door: "unknown" },
+      { id: "A02", label: "LOKER-02", status: "assigned", door: "unknown" },
+      { id: "A03", label: "LOKER-03", status: "disabled", door: "unknown" },
     ]);
     expect(JSON.stringify(lockers)).not.toContain("u@x.io");
   });
@@ -40,7 +40,7 @@ describe("listHmiLockers", () => {
     for (let i = 7; i >= 0; i--) {
       db.prepare(
         "INSERT INTO lockers (id, label, coil, door_input, status) VALUES (?, ?, ?, ?, 'available')",
-      ).run(`A0${i}`, `Loker A0${i}`, i, i);
+      ).run(`A0${i}`, `LOKER-0${i}`, i, i);
     }
     const user = addUser(db, "u@x.io");
     holdLocker(db, user.id, "A01");
@@ -51,12 +51,12 @@ describe("listHmiLockers", () => {
     const cells = listHmiLockers(db);
 
     expect(cells).toEqual([
-      { id: "A00", label: "Loker A00", state: "available" },
-      { id: "A01", label: "Loker A01", state: "used" },
-      { id: "A02", label: "Loker A02", state: "disabled" },
-      { id: "A03", label: "Loker A03", state: "used" },
-      { id: "A04", label: "Loker A04", state: "available" },
-      { id: "A05", label: "Loker A05", state: "available" },
+      { id: "A00", label: "LOKER-00", state: "available" },
+      { id: "A01", label: "LOKER-01", state: "used" },
+      { id: "A02", label: "LOKER-02", state: "disabled" },
+      { id: "A03", label: "LOKER-03", state: "used" },
+      { id: "A04", label: "LOKER-04", state: "available" },
+      { id: "A05", label: "LOKER-05", state: "available" },
     ]);
     expect(JSON.stringify(cells)).not.toContain("u@x.io");
   });
@@ -102,7 +102,7 @@ describe("listLockerActivity", () => {
       ["A01", "opened"],
       ["A01", "taken"],
     ]);
-    expect(activity[0]).toMatchObject({ lockerLabel: "Loker A02" });
+    expect(activity[0]).toMatchObject({ lockerLabel: "LOKER-02" });
     expect(activity[0]!.createdAt).toBe(at(4 * HOUR).toISOString());
     expect(JSON.stringify(activity)).not.toMatch(/u@x\.io|a@x\.io/);
   });

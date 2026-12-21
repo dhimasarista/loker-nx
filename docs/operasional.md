@@ -25,7 +25,7 @@ Hal yang perlu diketahui operator:
 
 - **Pintu tidak pernah tertutup.** Tahap hanya berpindah saat sensor melaporkan pintu terbuka lalu tertutup. Selama pintu terbuka, loker muncul di **Perlu perhatian** pada monitor ("Pintu terbuka, menunggu barang disimpan" atau "... diambil"). Tutup pintunya di lokasi; tahap berpindah sendiri. Kalau pintu macet sebelum barang masuk, pengguna boleh scan Simpan lagi (pintu dibuka ulang) atau scan Ambil untuk membatalkan. Sensor yang rusak atau PLC yang offline membuat tahap tertahan sampai pintu terbaca lagi.
 - **Lepas paksa.** Pengguna pergi tanpa scan Ambil, barcode hilang, atau sensor rusak: admin membuka Kelola, tab Loker, tombol **Lepas**. Loker langsung Tersedia; barang yang masih di dalam menjadi urusan admin. Tombol **Buka** di tabel yang sama membuka pintu tanpa mengubah pemakaian.
-- **Maksimal 6 loker.** Satu lemari, enam loker (`A01` sampai `A06`). Halaman Sistem menyembunyikan form tambah loker setelah ada enam. Database lama yang sudah punya lebih dari enam loker tidak diubah, tetapi HMI hanya menampilkan enam yang pertama.
+- **Maksimal 6 loker.** Satu lemari, enam loker (label `LOKER-01` sampai `LOKER-06`, id `A01` sampai `A06`). Halaman Sistem menyembunyikan form tambah loker setelah ada enam. Database lama yang sudah punya lebih dari enam loker tidak diubah, tetapi HMI hanya menampilkan enam yang pertama.
 - **Tidak ada lagi** masa sewa, perpanjangan, pengingat email masa pakai, tombol Buka dan Lepas untuk pengguna, maupun bukti kehadiran (Network/GPS). Semua itu sudah dihapus.
 
 ## Deployment (sekali)

@@ -75,7 +75,7 @@ Sama dengan web `/hmi`:
 - **Simpan**: langsung ke "Scan barcode kamu" dengan keterangan "Loker dipilihkan otomatis." Request scan hanya berisi `code` dan `intent: "store"`, tanpa `lockerId`; server memilih loker kosong secara acak. Kalau status terakhir tidak punya loker Tersedia, layar scan tidak muncul: tampil "Semua loker sedang dipakai" dengan tombol Kembali (kembali ke Home sendiri setelah 8 detik).
 - **Ambil**: langsung ke "Scan barcode kamu".
 - **Scan barcode kamu**: menunggu scanner. Kembali ke Home setelah 15 detik tanpa scan. Saat request berjalan tampil "Memeriksa..." dan input diabaikan.
-- **Hasil**: label loker dari jawaban server (misalnya A03) besar, "Halo {nama depan}." dan instruksi dari server. Kembali ke Home setelah 8 detik.
+- **Hasil**: label loker dari jawaban server (misalnya LOKER-03, ditampilkan 03) besar, "Halo {nama depan}." dan instruksi dari server. Kembali ke Home setelah 8 detik.
 - **Error**: pesan dari server apa adanya (termasuk kalau loker habis tepat saat scan), langkah berikutnya, Kembali dan Bantuan. Kembali ke Home setelah 8 detik.
 - **Bantuan**: kontak dari admin (telepon dan WhatsApp tampil besar), tombol Tutup, tertutup sendiri setelah 60 detik.
 

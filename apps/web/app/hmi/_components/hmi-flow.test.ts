@@ -40,7 +40,7 @@ const ok: HmiScanReply = {
     action: "assign",
     firstName: "Budi",
     lockerId: "A03",
-    lockerLabel: "Loker A03",
+    lockerLabel: "LOKER-03",
     instruction: "Taruh barangmu, lalu tutup pintu.",
   },
 };
@@ -349,6 +349,8 @@ describe("copy helpers", () => {
   it("shortLabel drops a leading Loker", () => {
     expect(shortLabel("Loker A03")).toBe("A03");
     expect(shortLabel("loker   B1")).toBe("B1");
+    expect(shortLabel("LOKER-03")).toBe("03");
+    expect(shortLabel("Loker-12")).toBe("12");
     expect(shortLabel("A03")).toBe("A03");
     expect(shortLabel("Loker")).toBe("Loker");
   });

@@ -57,7 +57,7 @@ describe("scanBarcode, Simpan with no locker", () => {
         action: "assign",
         userName: "budi",
         lockerId: "A01",
-        lockerLabel: "Loker A01",
+        lockerLabel: "LOKER-01",
       },
     });
     expect(getActiveAssignment(db, user.id)).toMatchObject({
@@ -158,7 +158,7 @@ type Expected =
   | { readonly action: "reopen" | "retrieve"; readonly phase: AssignmentPhase }
   | { readonly error: string };
 
-const STORED_ELSEWHERE = SCAN_MESSAGES.alreadyStored("Loker A02");
+const STORED_ELSEWHERE = SCAN_MESSAGES.alreadyStored("LOKER-02");
 
 const CASES: readonly {
   phase: AssignmentPhase;
@@ -215,7 +215,7 @@ describe("scanBarcode, every intent in every phase", () => {
           action: expected.action,
           userName: "budi",
           lockerId: "A02",
-          lockerLabel: "Loker A02",
+          lockerLabel: "LOKER-02",
         },
       });
       expect(getActiveAssignment(db, user.id)?.phase).toBe(expected.phase);

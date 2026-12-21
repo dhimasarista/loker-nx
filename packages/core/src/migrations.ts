@@ -198,4 +198,18 @@ export const MIGRATIONS: readonly string[] = [
   CREATE UNIQUE INDEX assignments_one_active_user
     ON assignments (user_id) WHERE status = 'active';
   `,
+  // Locker labels (2026-12-21): the seeded "Loker A01" becomes "LOKER-01". Ids,
+  // slots and every foreign key stay as they are. Only labels still equal to
+  // the old default ("Loker A01" or "A01") are renamed, so a label an admin
+  // typed is left alone.
+  `
+  UPDATE lockers
+  SET label = 'LOKER-' || substr(id, 2)
+  WHERE id GLOB 'A[0-9][0-9]'
+    AND label IN (id, 'Loker ' || id)
+    AND NOT EXISTS (
+      SELECT 1 FROM lockers o
+      WHERE o.id <> lockers.id AND o.label = 'LOKER-' || substr(lockers.id, 2)
+    );
+  `,
 ];

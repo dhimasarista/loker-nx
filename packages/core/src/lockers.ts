@@ -262,7 +262,7 @@ export function setLockerDisabled(
 }
 
 /**
- * Gives a fresh database A01..An on slots (coils) and inputs 0..n-1, n capped at
+ * Gives a fresh database ids A01..An (labels LOKER-01..) on slots (coils) and inputs 0..n-1, n capped at
  * MAX_LOCKERS. A database that already has lockers is left alone, even one
  * from before the cap that holds more.
  */
@@ -277,7 +277,7 @@ export function seedLockers(
     const id = `A${String(i + 1).padStart(2, "0")}`;
     createLocker(
       db,
-      { id, label: `Loker ${id}`, plcAddress: { coil: i, doorInput: i } },
+      { id, label: `LOKER-${id.slice(1)}`, plcAddress: { coil: i, doorInput: i } },
       "system",
       now,
     );

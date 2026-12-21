@@ -44,6 +44,7 @@ test("admin keeps a locker on its slot and cannot take another's", async ({
   page,
 }) => {
   const row = page.getByRole("row").filter({ hasText: "A06" });
+  await expect(row).toContainText("LOKER-06");
   await expect(row.getByRole("cell").nth(1)).toHaveText("5");
   await row.getByRole("button", { name: "Change slot" }).click();
   const dialog = page.getByRole("dialog");

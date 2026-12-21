@@ -43,12 +43,12 @@ Public NotInheritable Class LockerCell
         Return New LockerCell(_id, _label, newState)
     End Function
 
-    ''' <summary>"Loker A03" reads as "A03": the cell already says it is a locker.</summary>
+    ''' <summary>"LOKER-03" and "Loker A03" read as "03" and "A03": the cell already says it is a locker.</summary>
     Public Shared Function ShortLabel(text As String) As String
         If text Is Nothing Then Return ""
         Dim trimmed = text.Trim()
         If trimmed.StartsWith("loker", StringComparison.OrdinalIgnoreCase) AndAlso
-           trimmed.Length > 5 AndAlso Char.IsWhiteSpace(trimmed(5)) Then
+           trimmed.Length > 5 AndAlso (Char.IsWhiteSpace(trimmed(5)) OrElse trimmed(5) = "-"c) Then
             Dim rest = trimmed.Substring(6).Trim()
             If rest.Length > 0 Then Return rest
         End If

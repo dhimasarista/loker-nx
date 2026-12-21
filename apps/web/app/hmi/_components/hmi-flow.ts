@@ -71,9 +71,9 @@ export function hasAvailableLocker(lockers: readonly HmiLockerCell[]): boolean {
   return lockers.some((l) => l.state === "available");
 }
 
-/** "Loker A03" reads as "A03": the cell already says it is a locker. */
+/** "LOKER-03" and "Loker A03" read as "03" and "A03": the cell already says it is a locker. */
 export function shortLabel(label: string): string {
-  const short = label.replace(/^loker\s+/i, "").trim();
+  const short = label.replace(/^loker[\s-]+/i, "").trim();
   return short.length > 0 ? short : label;
 }
 

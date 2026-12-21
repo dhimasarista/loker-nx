@@ -63,9 +63,9 @@ describe("loadMonitor", () => {
       ["A04", "disabled", "unknown", null],
     ]);
     expect(data.activity.map((x) => x.text)).toEqual([
-      "Loker A02 dipakai",
-      "Loker A01 terisi",
-      "Loker A01 dipakai",
+      "LOKER-02 dipakai",
+      "LOKER-01 terisi",
+      "LOKER-01 dipakai",
     ]);
     expect(data.activity[0]!.time).toBe("14:00");
     expect(data.attention).toBe("doors");
@@ -99,7 +99,7 @@ describe("loadMonitor", () => {
 
     expect(data.counts.inUse).toBe(0);
     expect(data.tiles[0]).toMatchObject({ status: "available", phase: null });
-    expect(data.activity[0]!.text).toBe("Loker A01 dilepas");
+    expect(data.activity[0]!.text).toBe("LOKER-01 dilepas");
   });
 
   it("compares with a day ago and counts the week once the data is old enough", () => {

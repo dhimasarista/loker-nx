@@ -45,7 +45,7 @@ export function CreateLockerForm({ full }: { full: boolean }) {
       <PanelHeader
         level={3}
         title="Add locker"
-        description={`The slot (0 to ${MAX_SLOT}) picks the locker's bits in CMD (HR0) and FB (HR1): slot 0 is A01, slot 5 is A06. Each slot holds one locker.`}
+        description={`The slot (0 to ${MAX_SLOT}) picks the locker's bits in CMD (HR0) and FB (HR1): slot 0 is LOKER-01, slot 5 is LOKER-06. Each slot holds one locker.`}
       />
       <div className="grid gap-4 px-4 py-4 sm:grid-cols-3 sm:px-5">
         <div className="grid gap-2">
@@ -64,7 +64,7 @@ export function CreateLockerForm({ full }: { full: boolean }) {
           <Input
             id="new-locker-label"
             name="label"
-            placeholder="Loker A06"
+            placeholder="LOKER-06"
             maxLength={64}
             required
           />

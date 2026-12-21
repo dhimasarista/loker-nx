@@ -244,7 +244,7 @@ describe("database", () => {
         throw new Error("boom");
       }),
     ).toThrow("boom");
-    expect(listLockers(db)[0]?.label).toBe("Loker A01");
+    expect(listLockers(db)[0]?.label).toBe("LOKER-01");
   });
 
   it("opens a file in WAL mode, reopens without re-migrating, and backs up", () => {

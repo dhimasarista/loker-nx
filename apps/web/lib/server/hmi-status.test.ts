@@ -41,7 +41,7 @@ describe("loadHmiLockers", () => {
     expect(lockers).toHaveLength(6);
     expect(lockers[0]).toEqual({
       id: "A01",
-      label: "Loker A01",
+      label: "LOKER-01",
       state: "available",
     });
     expect(JSON.stringify(lockers)).not.toContain("budi");

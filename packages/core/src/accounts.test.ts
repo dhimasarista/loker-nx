@@ -235,7 +235,7 @@ describe("setUserDisabled", () => {
     holdLocker(db, budi.id, "A01");
     expect(setUserDisabled(db, third, budi.id, true, T0)).toMatchObject({
       code: "conflict",
-      message: "Masih memakai Loker A01, lepas lokernya dulu",
+      message: "Masih memakai LOKER-01, lepas lokernya dulu",
     });
     expect(setUserDisabled(db, budi, third.id, true, T0)).toMatchObject({
       code: "forbidden",

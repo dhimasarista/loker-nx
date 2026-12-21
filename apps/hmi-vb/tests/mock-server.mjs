@@ -19,12 +19,12 @@ const port = Number(argValue("--port", "3015"));
 let mode = argValue("--mode", "normal");
 
 const NORMAL = [
-  { id: "a01", label: "Loker A01", state: "used" },
-  { id: "a02", label: "Loker A02", state: "available" },
-  { id: "a03", label: "Loker A03", state: "available" },
-  { id: "a04", label: "Loker A04", state: "disabled" },
-  { id: "a05", label: "Loker A05", state: "available" },
-  { id: "a06", label: "Loker A06", state: "used" },
+  { id: "a01", label: "LOKER-01", state: "used" },
+  { id: "a02", label: "LOKER-02", state: "available" },
+  { id: "a03", label: "LOKER-03", state: "available" },
+  { id: "a04", label: "LOKER-04", state: "disabled" },
+  { id: "a05", label: "LOKER-05", state: "available" },
+  { id: "a06", label: "LOKER-06", state: "used" },
 ];
 
 const HELP = {
@@ -63,7 +63,7 @@ const ASSIGNED = {
   ok: true,
   action: "assign",
   lockerId: "a03",
-  lockerLabel: "Loker A03",
+  lockerLabel: "LOKER-03",
   firstName: "Budi",
   instruction: "Taruh barangmu, lalu tutup pintu.",
 };
@@ -72,7 +72,7 @@ const RETRIEVED = {
   ok: true,
   action: "retrieve",
   lockerId: "a03",
-  lockerLabel: "Loker A03",
+  lockerLabel: "LOKER-03",
   firstName: "Sari",
   instruction: "Ambil barangmu, lalu tutup pintu.",
 };

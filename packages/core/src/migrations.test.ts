@@ -187,3 +187,67 @@ describe("barcode flow migration", () => {
     db.close();
   });
 });
+
+describe("locker label migration", () => {
+  function beforeLabels(): string {
+    const dir = mkdtempSync(join(tmpdir(), "loker-migrate-"));
+    dirs.push(dir);
+    const file = join(dir, "loker.db");
+    const db = new DatabaseSync(file);
+    const before = MIGRATIONS.findIndex((sql) => sql.includes("'LOKER-'"));
+    for (const sql of MIGRATIONS.slice(0, before)) db.exec(sql);
+    db.exec(`PRAGMA user_version = ${before}`);
+    db.prepare(
+      `INSERT INTO users (id, email, name, password_hash, role, created_at, barcode)
+       VALUES ('u1', 'budi@x.io', 'Budi', 'x', 'user', ?, 'LKBUDI000001')`,
+    ).run(T0.toISOString());
+    const locker = db.prepare(
+      "INSERT INTO lockers (id, label, coil, door_input, status) VALUES (?, ?, ?, ?, ?)",
+    );
+    locker.run("A01", "Loker A01", 0, 0, "assigned");
+    locker.run("A02", "A02", 1, 1, "available");
+    locker.run("A03", "Ruang Tamu", 2, 2, "available");
+    locker.run("A12", "Loker A12", 11, 11, "disabled");
+    locker.run("B01", "Loker B01", 3, 3, "available");
+    db.prepare(
+      `INSERT INTO assignments (id, locker_id, user_id, starts_at, status, phase)
+       VALUES ('r1', 'A01', 'u1', ?, 'active', 'stored')`,
+    ).run(T0.toISOString());
+    db.close();
+    return file;
+  }
+
+  it("renames default labels only and keeps ids, slots and assignments", () => {
+    const file = beforeLabels();
+    const db = openDatabase(file);
+    expect(
+      db.prepare("SELECT id, label, coil, status FROM lockers ORDER BY id").all(),
+    ).toEqual([
+      { id: "A01", label: "LOKER-01", coil: 0, status: "assigned" },
+      { id: "A02", label: "LOKER-02", coil: 1, status: "available" },
+      { id: "A03", label: "Ruang Tamu", coil: 2, status: "available" },
+      { id: "A12", label: "LOKER-12", coil: 11, status: "disabled" },
+      { id: "B01", label: "Loker B01", coil: 3, status: "available" },
+    ]);
+    expect(
+      db.prepare("SELECT locker_id, status FROM assignments").all(),
+    ).toEqual([{ locker_id: "A01", status: "active" }]);
+    db.close();
+  });
+
+  it("is idempotent: reopening changes nothing", () => {
+    const file = beforeLabels();
+    openDatabase(file).close();
+    const db = openDatabase(file);
+    expect(
+      db.prepare("SELECT label FROM lockers ORDER BY id").all(),
+    ).toEqual([
+      { label: "LOKER-01" },
+      { label: "LOKER-02" },
+      { label: "Ruang Tamu" },
+      { label: "LOKER-12" },
+      { label: "Loker B01" },
+    ]);
+    db.close();
+  });
+});

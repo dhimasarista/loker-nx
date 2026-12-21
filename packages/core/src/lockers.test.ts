@@ -107,7 +107,7 @@ describe("lockers", () => {
     });
     expect(listPublicLockers(db)[0]).toEqual({
       id: "A01",
-      label: "Loker A01",
+      label: "LOKER-01",
       status: "assigned",
       door: "unknown",
     });

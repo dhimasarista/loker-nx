@@ -101,9 +101,9 @@ curl http://192.168.1.10:3000/api/hmi/lockers
 ```json
 {
   "lockers": [
-    { "id": "A01", "label": "Loker A01", "state": "used" },
-    { "id": "A02", "label": "Loker A02", "state": "available" },
-    { "id": "A05", "label": "Loker A05", "state": "disabled" }
+    { "id": "A01", "label": "LOKER-01", "state": "used" },
+    { "id": "A02", "label": "LOKER-02", "state": "available" },
+    { "id": "A05", "label": "LOKER-05", "state": "disabled" }
   ]
 }
 ```
@@ -153,7 +153,7 @@ Berhasil, `200`:
   "ok": true,
   "action": "assign",
   "lockerId": "A02",
-  "lockerLabel": "Loker A02",
+  "lockerLabel": "LOKER-02",
   "firstName": "Budi",
   "instruction": "Taruh barangmu, lalu tutup pintu."
 }
@@ -180,7 +180,7 @@ Tampilkan `message`, lalu `hint` kalau tidak null. `chooseAgain: true` hanya bis
 | 400    | `validation_failed` | "Barcode tidak terbaca" (JSON rusak, field salah, atau key tidak dikenal)                                                                                                 |
 | 413    | `validation_failed` | Body lebih dari 1 KB                                                                                                                                                      |
 | 404    | `not_found`         | "Barcode tidak dikenal", "Kamu belum menyimpan barang. Pilih Simpan."                                                                                                     |
-| 409    | `conflict`          | "Semua loker sedang dipakai", "Loker itu baru saja dipakai orang lain. Pilih loker lain." (`chooseAgain: true`), "Kamu sudah menyimpan barang di Loker A01. Pilih Ambil." |
+| 409    | `conflict`          | "Semua loker sedang dipakai", "Loker itu baru saja dipakai orang lain. Pilih loker lain." (`chooseAgain: true`), "Kamu sudah menyimpan barang di LOKER-01. Pilih Ambil." |
 | 429    | `rate_limited`      | "Terlalu banyak percobaan, coba lagi sebentar lagi" (dengan `Retry-After` kalau limit per IP)                                                                             |
 | 503    | `device_offline`    | "Perangkat loker sedang offline, coba lagi sebentar lagi"                                                                                                                 |
 

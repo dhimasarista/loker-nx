@@ -62,9 +62,9 @@ describe("GET /api/hmi/lockers", () => {
     const body = (await res.json()) as Record<string, unknown>;
     expect(Object.keys(body)).toEqual(["lockers"]);
     expect(body.lockers).toEqual([
-      { id: "A01", label: "Loker A01", state: "available" },
-      { id: "A02", label: "Loker A02", state: "available" },
-      { id: "A03", label: "Loker A03", state: "available" },
+      { id: "A01", label: "LOKER-01", state: "available" },
+      { id: "A02", label: "LOKER-02", state: "available" },
+      { id: "A03", label: "LOKER-03", state: "available" },
     ]);
   });
 
@@ -111,7 +111,7 @@ describe("POST /api/hmi/scan", () => {
       ok: true,
       action: "assign",
       lockerId: "A02",
-      lockerLabel: "Loker A02",
+      lockerLabel: "LOKER-02",
       firstName: "Budi",
       instruction: "Taruh barangmu, lalu tutup pintu.",
     });
