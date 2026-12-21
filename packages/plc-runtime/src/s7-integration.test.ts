@@ -16,9 +16,9 @@ import { LockerPlcProgram } from "./test-support/locker-plc-program.js";
 /**
  * End to end over real TCP on 127.0.0.1: the real runtime (loop, driver
  * manager, S7 driver, nodes7 link) on an in-memory SQLite database talks
- * S7comm to the fake CPU, whose data block is scanned by a JS port of
- * FB_LokerLogic (docs/plc/loker-plc.scl). Times are shortened: pulse
- * 100 ms, PLC_HB every 50 ms, watchdogs a few hundred ms.
+ * S7comm to the fake CPU, whose Merker memory is scanned by a JS port of
+ * FB_LokerLogic (docs/plc/loker-plc.scl). Times are shortened: command pulse
+ * 100 ms, solenoid pulse 100 ms.
  */
 
 const cwd = path.resolve("/srv/loker/apps/web");
@@ -29,15 +29,13 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-async function system() {
+async function system(pulseMs = 100) {
   const cpu = new FakeS7Plc({ db: 10 });
   const port = await cpu.start(0);
   cleanups.push(() => cpu.stop());
-  const plc = new LockerPlcProgram(cpu, {
-    pulseMs: 100,
-    hbHalfMs: 50,
-    linkTimeoutMs: 300,
-  });
+  const plc = new LockerPlcProgram(cpu, { pulseMs: 100 });
+  // Limit switch input 1 = door CLOSED: all six doors start closed.
+  plc.doorSwitch.fill(true);
   plc.run(10);
   cleanups.push(() => plc.halt());
   const f = fixture(new Date());
@@ -50,16 +48,22 @@ async function system() {
         S7_HOST: "127.0.0.1",
         S7_PORT: String(port),
         S7_TIMEOUT_MS: "300",
+        S7_PULSE_MS: String(pulseMs),
         POLL_MS: "50",
       },
       cwd,
     ),
     log,
-    s7Tuning: { heartbeatMs: 400, minBackoffMs: 50, maxBackoffMs: 200 },
+    s7Tuning: { minBackoffMs: 50, maxBackoffMs: 200 },
   });
   cleanups.push(() => runtime.stop());
   const online = () => getPlcStatus(f.db, new Date()).online;
   await vi.waitFor(() => expect(online()).toBe(true), WAIT);
+  await vi.waitFor(
+    () =>
+      expect(listLockers(f.db).every((l) => l.door === "closed")).toBe(true),
+    WAIT,
+  );
   return { ...f, cpu, plc, port, runtime, log, online };
 }
 
@@ -83,11 +87,8 @@ describe(
   "S7 end to end: runtime + nodes7 + fake CPU running the SCL logic",
   { timeout: 20_000 },
   () => {
-    it("stores and retrieves through OPEN_REQ, OPEN_ACK and DOOR_OPEN", async () => {
+    it("stores and retrieves through command pulses, door bits and occupied bits", async () => {
       const t = await system();
-      // A01 is in use from the fixture: IN_USE_1 lights the LED.
-      expect(t.cpu.word(0) & 0x7fff).toBe(0b10);
-      await vi.waitFor(() => expect(t.plc.led(0)).toBe(true), WAIT);
       expect(releaseLockerByAdmin(t.db, "A01", t.adminId, new Date()).ok).toBe(
         true,
       );
@@ -99,12 +100,16 @@ describe(
         () => expect(lastCommandOf(t.db, "A02")).toBe("done"),
         WAIT,
       );
+      // An empty locker gets the store bit (M10.1), once, and it is back at 0.
+      expect(t.plc.stores[1]).toBe(1);
+      expect(t.plc.takes[1]).toBe(0);
       expect(t.plc.pulses[1]).toBe(1);
-      // OPEN_REQ_2 dropped after the ack, IN_USE_2 on, A01 released.
-      await vi.waitFor(() => expect(t.cpu.word(0) & 0x7fff).toBe(0b1000), WAIT);
-      await vi.waitFor(() => expect(t.plc.led(1)).toBe(true), WAIT);
+      expect(t.cpu.merkerByte(10)).toBe(0);
+      expect(t.cpu.merkerByte(11)).toBe(0);
+      await vi.waitFor(() => expect(t.plc.occupied(1)).toBe(true), WAIT);
+      await vi.waitFor(() => expect(t.cpu.merkerByte(21)).toBe(0b10), WAIT);
 
-      t.plc.doorSwitch[1] = true;
+      t.plc.doorSwitch[1] = false;
       await vi.waitFor(
         () =>
           expect(locker(t.db, "A02")).toMatchObject({
@@ -113,7 +118,8 @@ describe(
           }),
         WAIT,
       );
-      t.plc.doorSwitch[1] = false;
+      expect(t.cpu.merkerByte(20) & 0b10).toBe(0b10);
+      t.plc.doorSwitch[1] = true;
       await vi.waitFor(
         () =>
           expect(locker(t.db, "A02")).toMatchObject({
@@ -123,23 +129,23 @@ describe(
           }),
         WAIT,
       );
-      // REQ held at 0 after the ack: no second pulse.
       expect(t.plc.pulses[1]).toBe(1);
 
       expect(
         scanBarcode(t.db, t.barcode, "retrieve", null, new Date()).ok,
       ).toBe(true);
-      await vi.waitFor(() => expect(t.plc.pulses[1]).toBe(2), WAIT);
+      await vi.waitFor(() => expect(t.plc.takes[1]).toBe(1), WAIT);
       await vi.waitFor(
         () => expect(lastCommandOf(t.db, "A02")).toBe("done"),
         WAIT,
       );
-      t.plc.doorSwitch[1] = true;
+      expect(t.plc.stores[1]).toBe(1);
+      t.plc.doorSwitch[1] = false;
       await vi.waitFor(
         () => expect(locker(t.db, "A02")?.door).toBe("open"),
         WAIT,
       );
-      t.plc.doorSwitch[1] = false;
+      t.plc.doorSwitch[1] = true;
       await vi.waitFor(
         () =>
           expect(locker(t.db, "A02")).toMatchObject({
@@ -148,35 +154,55 @@ describe(
           }),
         WAIT,
       );
-      await vi.waitFor(() => expect(t.cpu.word(0) & 0x7fff).toBe(0), WAIT);
-      await vi.waitFor(() => expect(t.plc.led(1)).toBe(false), WAIT);
-      // Only DBW0 (CMD) is ever written; reads cover DBW0 and DBW2.
+      await vi.waitFor(() => expect(t.cpu.merkerByte(21)).toBe(0), WAIT);
+      expect(t.cpu.merkerByte(10)).toBe(0);
+      expect(t.cpu.merkerByte(11)).toBe(0);
+      // loker-nx only ever writes single command bits in MB10 and MB11 and
+      // reads the door and occupied bytes together; no DB, no MB20/MB21 writes.
       const kinds = new Set(
         t.cpu.accesses.map(
-          (a) => `${a.kind} DB${a.db} +${a.offset} ${a.bytes}`,
+          (a) => `${a.kind} ${a.area} MB${a.offset} ${a.bytes}`,
         ),
       );
-      expect([...kinds].sort()).toEqual(["read DB10 +0 4", "write DB10 +0 2"]);
+      expect([...kinds].sort()).toEqual([
+        "read merker MB20 2",
+        "write merker MB10 1",
+        "write merker MB11 1",
+      ]);
     });
 
-    it("reports the PLC not responding when PLC_HB freezes, and recovers", async () => {
-      const t = await system();
-      t.plc.halt(); // CPU in STOP: S7 still answers, the program does not run
-      await vi.waitFor(() => expect(t.online()).toBe(false), WAIT);
-      await vi.waitFor(
-        () =>
-          expect(getPlcLinkInfo(t.db)?.lastError).toMatch(
-            /not responding: PLC_HB/,
-          ),
-        WAIT,
+    it("clears command bits a crashed run left at 1 when it connects", async () => {
+      const cpu = new FakeS7Plc({ db: 10 });
+      const port = await cpu.start(0);
+      cleanups.push(() => cpu.stop());
+      cpu.setMerkerByte(10, 0b11_1111);
+      cpu.setMerkerByte(11, 0b00_1000);
+      const f = fixture(new Date());
+      const runtime = await startPlcRuntime({
+        db: f.db,
+        config: loadPlcConfig(
+          { DRIVER: "s7", S7_HOST: "127.0.0.1", S7_PORT: String(port) },
+          cwd,
+        ),
+        log: captureLog(),
+      });
+      cleanups.push(() => runtime.stop());
+      await vi.waitFor(() => expect(cpu.merkerByte(10)).toBe(0), WAIT);
+      expect(cpu.merkerByte(11)).toBe(0);
+    });
+
+    it("clears a running command pulse when loker-nx stops", async () => {
+      const t = await system(5000);
+      expect(releaseLockerByAdmin(t.db, "A01", t.adminId, new Date()).ok).toBe(
+        true,
       );
-      expect(locker(t.db, "A01")?.door).toBe("unknown");
-      t.plc.run(10);
-      await vi.waitFor(() => expect(t.online()).toBe(true), WAIT);
-      await vi.waitFor(
-        () => expect(locker(t.db, "A01")?.door).toBe("closed"),
-        WAIT,
+      expect(scanBarcode(t.db, t.barcode, "store", "A02", new Date()).ok).toBe(
+        true,
       );
+      await vi.waitFor(() => expect(t.cpu.merkerBit(10, 1)).toBe(true), WAIT);
+      await t.runtime.stop();
+      expect(t.cpu.merkerByte(10)).toBe(0);
+      expect(t.cpu.merkerByte(11)).toBe(0);
     });
 
     it("goes offline when the connection drops or the CPU is gone, and back online", async () => {
@@ -194,25 +220,14 @@ describe(
           ),
         WAIT,
       );
-      // The restarted CPU lost its (non-retain) data block: CMD is written again.
+      // The restarted CPU comes back with its Merker memory in whatever state.
       await t.cpu.start(t.port);
-      t.cpu.setWord(0, 0);
+      t.cpu.setMerkerByte(10, 0b100);
       await vi.waitFor(() => expect(t.online()).toBe(true), WAIT);
-      await vi.waitFor(() => expect(t.cpu.word(0) & 0x7fff).toBe(0b10), WAIT);
+      await vi.waitFor(() => expect(t.cpu.merkerByte(10)).toBe(0), WAIT);
       expect(t.log.lines.map((l) => l.message)).toContain(
         "S7 link back online",
       );
-    });
-
-    it("lets the PLC drop its LEDs once loker-nx stops (SYS_HB watchdog)", async () => {
-      const t = await system();
-      await vi.waitFor(() => expect(t.plc.led(0)).toBe(true), WAIT);
-      expect(t.plc.linkOk).toBe(true);
-      await t.runtime.stop();
-      await vi.waitFor(() => expect(t.plc.linkOk).toBe(false), WAIT);
-      expect(t.plc.led(0)).toBe(false);
-      // The last CMD written on stop carries no OPEN_REQ.
-      expect(t.cpu.word(0) & 0b0101_0101_0101).toBe(0);
     });
   },
 );

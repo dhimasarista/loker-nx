@@ -22,7 +22,7 @@
   <onfailure action="restart" delay="10 sec" />
   <onfailure action="restart" delay="30 sec" />
   <resetfailure>1 hour</resetfailure>
-  <!-- Ctrl+C first: the PLC runtime clears OPEN_REQ and closes the S7 link. -->
+  <!-- Ctrl+C first: the PLC runtime clears the command bits and closes the S7 link. -->
   <stoptimeout>15 sec</stoptimeout>
   <log mode="roll-by-size">
     <sizeThreshold>10240</sizeThreshold>

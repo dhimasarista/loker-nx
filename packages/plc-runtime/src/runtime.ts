@@ -1,9 +1,5 @@
 import type { Database } from "@loker/core";
-import {
-  S7Driver,
-  type RegisterLinkOptions,
-  type S7Link,
-} from "@loker/drivers";
+import { S7Driver, type S7DriverOptions, type S7Link } from "@loker/drivers";
 import type { Mailer } from "@loker/mailer";
 import { createPlcAlerter } from "./alerts.js";
 import { startBackupScheduler } from "./backup.js";
@@ -14,10 +10,7 @@ import { createPlcLoop, describeIdentity } from "./loop.js";
 import { NodeS7Link } from "./s7-client.js";
 
 /** Test hooks for the S7 driver's timing; production uses the defaults. */
-export type S7Tuning = Pick<
-  RegisterLinkOptions,
-  "onlineMs" | "heartbeatMs" | "ackTimeoutMs"
-> & {
+export type S7Tuning = Pick<S7DriverOptions, "onlineMs"> & {
   readonly minBackoffMs?: number;
   readonly maxBackoffMs?: number;
 };
@@ -38,7 +31,7 @@ export type PlcRuntimeOptions = {
 export type PlcRuntime = {
   /** "host:port" of the PLC this runtime connects to, or null (simulator). */
   readonly plcAddress: string | null;
-  /** Stops the loop and the backups, then the S7 link (CMD cleared once more). */
+  /** Stops the loop and the backups, then the S7 link (command bits cleared once more). */
   stop(): Promise<void>;
 };
 
@@ -56,16 +49,28 @@ function createS7Driver(
 ): S7Driver | null {
   const { config } = options;
   if (config.driver !== "s7") return null;
-  const { host, port, rack, slot, timeoutMs, db, cmdOffset, fbOffset } =
-    config.s7;
+  const {
+    host,
+    port,
+    rack,
+    slot,
+    timeoutMs,
+    storeByte,
+    takeByte,
+    doorByte,
+    occupiedByte,
+    pulseMs,
+  } = config.s7;
   const link =
     options.createLink?.(config) ??
     new NodeS7Link({ host: host ?? "", port, rack, slot, timeoutMs });
   return new S7Driver({
     link,
-    db,
-    cmdOffset,
-    fbOffset,
+    storeByte,
+    takeByte,
+    doorByte,
+    occupiedByte,
+    pulseMs,
     pollMs: config.pollMs,
     log,
     ...options.s7Tuning,
@@ -100,12 +105,11 @@ export async function startPlcRuntime(
     ...(s7 ? { s7 } : {}),
   });
   if (s7) {
-    // The first CMD written carries no OPEN_REQ and IN_USE from the assignments.
+    // The locker map is loaded before the first exchange reads the doors.
     try {
       await drivers.getDriver();
-      drivers.refreshIndicators();
     } catch (error) {
-      log.warn("cannot load lockers in use before connecting", {
+      log.warn("cannot load the locker map before connecting", {
         error: describeError(error),
       });
     }
@@ -131,7 +135,6 @@ export async function startPlcRuntime(
     getDriver: drivers.getDriver,
     getRawIo: drivers.getRawIo,
     lockersLoaded: drivers.lockersLoaded,
-    refreshIndicators: drivers.refreshIndicators,
     identity,
     ...(s7 ? { lastExchange: () => isoOrNull(s7.lastExchangeAt()) } : {}),
     ...(alerter ? { onPlcState: alerter.observe } : {}),

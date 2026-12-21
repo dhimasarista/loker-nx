@@ -147,24 +147,15 @@ describe("createDriverManager (simulated)", () => {
 });
 
 /** An S7 driver over a data block that always answers. */
-function s7Driver(): { driver: S7Driver; block: Map<number, number> } {
-  const block = new Map<number, number>();
+function s7Driver(): { driver: S7Driver } {
   const link: S7Link = {
     connect: async () => undefined,
-    readWords: async (_db, offsets) => offsets.map((o) => block.get(o) ?? 0),
-    writeWord: async (_db, offset, value) => {
-      block.set(offset, value);
-    },
+    readMerkerBytes: async (bytes) => bytes.map(() => 0),
+    writeMerkerBits: async () => undefined,
     close: async () => undefined,
   };
-  const driver = new S7Driver({
-    link,
-    db: 10,
-    cmdOffset: 0,
-    fbOffset: 2,
-    pollMs: 200,
-  });
-  return { driver, block };
+  const driver = new S7Driver({ link, pollMs: 200 });
+  return { driver };
 }
 
 describe("DriverManager raw io", () => {
@@ -259,41 +250,5 @@ describe("DriverManager with the S7 driver", () => {
     expect(await manager.getDriver()).toBe(driver);
     expect(manager.lockersLoaded()).toBe(1);
     expect(log.lines.map((l) => l.level)).toContain("error");
-  });
-
-  it("feeds the lockers in use into the IN_USE bits of CMD", async () => {
-    const clock = fakeClock();
-    const { db } = fixture(clock.now(), 2);
-    const { driver, block } = s7Driver();
-    const manager = createDriverManager({
-      db,
-      config: { driver: "s7", simAutoCloseMs: 0 },
-      now: clock.now,
-      log: captureLog(),
-      s7: driver,
-    });
-    await manager.getDriver();
-    manager.refreshIndicators();
-    // A01 in use = bit 1, A02 free = bit 3 clear.
-    expect(driver.registers().cmd & 0x7fff).toBe(0b10);
-    await driver.exchange();
-    expect(block.get(0)! & 0x7fff).toBe(0b10);
-    // No time limit: still in use days later.
-    clock.advance(2 * 24 * 60 * 60 * 1000);
-    manager.refreshIndicators();
-    expect(driver.registers().cmd & 0x7fff).toBe(0b10);
-    manager.close();
-  });
-
-  it("refreshes no indicators for the simulator", () => {
-    const clock = fakeClock();
-    const { db } = fixture(clock.now(), 1);
-    const manager = createDriverManager({
-      db,
-      config: { driver: "simulated", simAutoCloseMs: 0 },
-      now: clock.now,
-      log: captureLog(),
-    });
-    expect(() => manager.refreshIndicators()).not.toThrow();
   });
 });

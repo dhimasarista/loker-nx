@@ -64,16 +64,18 @@ Hanya transisi nyata **terbuka lalu tertutup** yang dihitung. Pintu yang tidak p
 
 Kalau PLC offline, scan ditolak dengan "perangkat loker sedang offline", supaya tidak ada yang diberi loker yang tidak bisa dibuka.
 
-## 6. Komunikasi dengan PLC (Modbus v2)
+## 6. Komunikasi dengan PLC (S7, bit Merker)
 
-Dua register 16-bit (holding register), satu per arah, sehingga tidak ada tabrakan tulis:
+loker-nx adalah S7 client yang aktif (PUT/GET, TCP port 102). Satu loker = satu bit (loker n = bit n-1) di empat byte Merker, satu pemilik per byte, sehingga tidak ada tabrakan tulis:
 
-| Register | Alamat protokol | Ditulis oleh | Isi |
-|---|---|---|---|
-| **CMD** | 0 (40001) | loker-nx | `OPEN_REQ` dan `IN_USE` per loker, heartbeat sistem (bit 15) |
-| **FB** | 1 (40002) | PLC | `OPEN_ACK` dan `DOOR_OPEN` per loker, heartbeat PLC (bit 15) |
+| Byte (default) | Ditulis oleh | Isi |
+|---|---|---|
+| **MB10** | loker-nx | perintah **simpan** per loker (pulse 500 ms) |
+| **MB11** | loker-nx | perintah **ambil** per loker (pulse 500 ms) |
+| **MB20** | PLC | pintu per loker, **1 = terbuka** |
+| **MB21** | PLC | status terisi per loker, 1 = terisi |
 
-Handshake buka: loker-nx menaikkan `OPEN_REQ`, PLC memulse solenoid lalu menaikkan `OPEN_ACK`, loker-nx menurunkan `OPEN_REQ` dan menandai perintah selesai, PLC menurunkan `OPEN_ACK`. Tanpa ack dalam 15 detik perintah dianggap gagal. Heartbeat di dua arah mendeteksi koneksi putus atau program PLC macet (10 detik): lampu mati dan scan ditolak. Susunan bit lengkap, contoh nilai, dan kode PLC ada di [spesifikasi-register-plc.md](spesifikasi-register-plc.md) dan [plc/](plc/).
+Perintah buka: loker-nx menaikkan bit perintah (simpan bila loker kosong, ambil bila terisi), menahannya 500 ms, lalu menurunkannya; PLC memicu solenoid dari tepi naik dan memulse sendiri. Tidak ada ack dan tidak ada heartbeat. Bit perintah dipaksa kembali 0 saat menyambung dan saat berhenti, dan kegagalan menurunkannya dicatat sebagai error keras. Alamat lengkap, peta I/O, dan pengaturan TIA Portal ada di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) dan [plc/](plc/).
 
 ## 7. Data
 

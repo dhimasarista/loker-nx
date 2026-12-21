@@ -67,7 +67,7 @@ Tabel status lama diganti nama menjadi `plc_status` otomatis saat service start,
 
 Berlaku untuk lokasi yang memakai `DRIVER=modbus` atau `DRIVER=modbus-server`. Versi ini menolak kedua nilai itu (PLC runtime tidak start dan log menyebut `DRIVER=s7`), jadi lakukan sebelum atau tepat setelah update:
 
-1. Program PLC diganti dengan versi S7 di `docs/plc/` (tanpa `MB_CLIENT`/`TCON`), PUT/GET diizinkan di CPU, `dbLoker` tidak optimized. Lihat [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) bagian 10.
+1. Program PLC diganti dengan versi S7 di `docs/plc/` (tanpa `MB_CLIENT`/`TCON`), PUT/GET diizinkan di CPU. Program memakai bit Merker, tanpa data block. Lihat [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) bagian 8.
 2. `apps\web\.env`: ganti `DRIVER` menjadi `s7`, isi `S7_HOST=<IP PLC>`, hapus semua baris `MODBUS_*` (tidak dibaca lagi).
 3. Pengaturan yang disimpan di halaman Sistem menimpa `.env`. Bila tabel `plc_settings` berisi `DRIVER=modbus` atau `modbus-server`, buka halaman Sistem, pilih Siemens S7, isi alamat PLC, lalu Save and restart. Baris lama `MODBUS_*` di tabel itu tidak dibaca lagi dan boleh dibiarkan.
 4. `.\deploy\windows\harden.ps1` menghapus aturan firewall masuk "Loker Web Modbus 502" yang tidak dibutuhkan lagi.
@@ -114,14 +114,14 @@ Berlaku untuk lokasi yang memakai `DRIVER=modbus` atau `DRIVER=modbus-server`. V
 ### Halaman Sistem dan commissioning peta register
 
 Menu **Sistem** (khusus admin, `/app/system`) berisi:
-- **Koneksi PLC**: badge PLC online atau offline, driver, alamat koneksi (`s7 host:port rack r slot s` atau `simulator`), data block (`DB10, Cmd DBW0, Fb DBW2`), pertukaran terakhir (diperbarui tiap beberapa detik), dan error terakhir. Parameter koneksi diubah di form kartu ini (Save and restart) atau di `apps\web\.env`.
-- **Peta register**: slot tiap loker (0 sampai 5), dengan tombol Change slot. Slot menentukan bit loker di word `Cmd` dan `Fb` (lihat Mode S7). PLC loop memuat peta baru dalam 5 detik.
-- **Alat uji I/O**: baca bit `DOOR_OPEN` per slot dari `Fb` terakhir dan kirim `OPEN_REQ` untuk satu slot (hanya slot yang punya loker). Di simulator alat yang sama bekerja pada pintu simulasi, untuk latihan. Ditolak selama PLC loop tidak berjalan.
+- **Koneksi PLC**: badge PLC online atau offline, driver, alamat koneksi (`s7 host:port rack r slot s` atau `simulator`), byte Merker (`Store MB10, Take MB11, Door MB20, Occupied MB21, pulse 500 ms`), pertukaran terakhir (diperbarui tiap beberapa detik), dan error terakhir. Parameter koneksi diubah di form kartu ini (Save and restart) atau di `apps\web\.env`.
+- **Peta register**: slot tiap loker (0 sampai 5), dengan tombol Change slot. Slot s adalah bit s di keempat byte Merker (lihat Mode S7). PLC loop memuat peta baru dalam 5 detik.
+- **Alat uji I/O**: baca bit pintu per slot dari `MB20` terakhir dan kirim satu pulse perintah (simpan bila kosong, ambil bila terisi) untuk satu slot (hanya slot yang punya loker). Di simulator alat yang sama bekerja pada pintu simulasi, untuk latihan. Ditolak selama PLC loop tidak berjalan.
 
 Langkah commissioning di lokasi (mode `s7`):
-1. Pastikan Koneksi PLC menampilkan PLC online dan Last exchange maju. Kalau offline, baca Error terakhir dan cocokkan dengan tabel di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) bagian 14 (misalnya `bad quality` memuat kode S7 dan petunjuknya; jalankan `pnpm s7:probe` seperti di bagian 14.1; `PLC not responding` berarti komunikasi jalan tetapi `PLC_HB` tidak berganti).
+1. Pastikan Koneksi PLC menampilkan PLC online dan Last exchange maju. Kalau offline, baca Error terakhir dan cocokkan dengan tabel di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) bagian 12 (misalnya `bad quality` memuat kode S7 dan petunjuknya; jalankan `pnpm s7:probe` seperti di bagian 12.1; `command bit ... could NOT be cleared` berarti bit perintah mungkin tertinggal 1 di PLC).
 2. Di Read door bits, nyalakan Watch every second. Buka pintu satu per satu dengan kunci manual dan catat slot yang jadi ON.
-3. Di Request open, kirim `OPEN_REQ` ke tiap slot dan lihat pintu mana yang terbuka.
+3. Di Request open, kirim perintah ke tiap slot dan lihat pintu mana yang terbuka.
 4. Bila ada loker yang tertukar, betulkan lewat Change slot di peta register. Untuk menukar slot dua loker, pindahkan salah satunya ke slot kosong dulu. Bila keenam slot terpakai, yang ditukar adalah kabel atau urutan loker di program PLC.
 5. Uji tiap loker: Buka dari tabel loker di Kelola, lalu satu putaran Simpan dan Ambil lewat scan di HMI.
 
@@ -164,7 +164,7 @@ Tab Audit menampilkan 100 kejadian terakhir: siapa, aksi, loker, hasil. Aksi pen
 | `unlock_done`, `unlock_failed` | Hasil dari PLC loop |
 | `unlock_expired` | PLC loop tidak mengambil perintah dalam 15 detik |
 | `locker_rewire` | Slot (coil) loker diubah |
-| `io_write_coil` | Admin mengirim `OPEN_REQ` untuk satu slot dari halaman Sistem (nama aksi tetap dari versi pertama) |
+| `io_write_coil` | Admin mengirim satu pulse perintah untuk satu slot dari halaman Sistem (nama aksi tetap dari versi pertama) |
 | `password_reset_request` ok / denied | Permintaan tautan lupa password (denied = email tidak terdaftar) |
 | `password_reset` | Password diganti lewat tautan, semua sesi pengguna itu keluar |
 | `password_change` ok / denied | Pengguna mengganti password sendiri (denied = password lama salah) |
@@ -174,11 +174,11 @@ Tab Audit menampilkan 100 kejadian terakhir: siapa, aksi, loker, hasil. Aksi pen
 
 Audit lengkap ada di tabel `audit_log` pada `data\loker.db`.
 
-## Mode S7 (Siemens PUT/GET)
+## Mode S7 (Siemens PUT/GET, bit Merker)
 
-loker-nx menjadi S7 client yang aktif: PLC runtime di service `loker-web` menyambung ke CPU Siemens S7-1200/1500 di TCP port 102 (rack 0, slot 1) dan tiap `POLL_MS` membaca serta menulis dua word di data block `dbLoker`. PLC tidak memakai `MB_CLIENT` atau `TCON` dan tidak perlu tahu alamat PC.
+loker-nx menjadi S7 client yang aktif: PLC runtime di service `loker-web` menyambung ke CPU Siemens S7-1200/1500 di TCP port 102 (rack 0, slot 1), tiap `POLL_MS` membaca byte Merker pintu dan terisi, dan menulis bit Merker perintah saat ada perintah buka. PLC tidak memakai `MB_CLIENT` atau `TCON`, tidak perlu tahu alamat PC, dan **tidak ada data block** (jadi "Optimized block access" tidak berpengaruh).
 
-Spesifikasi untuk programmer PLC (data block, bit, handshake, pengaturan TIA Portal wajib, keamanan, uji bangku dengan Wireshark) ada di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md); program SCL siap impor di `docs/plc/`. Isi bit, handshake `OPEN_REQ`/`OPEN_ACK`, `DOOR_OPEN` 1 = terbuka, dan heartbeat dua arah sama dengan peta register v2 Modbus sebelumnya ([spesifikasi-register-plc.md](spesifikasi-register-plc.md), kini riwayat).
+Spesifikasi untuk programmer PLC (peta alamat, pulse perintah, pengaturan TIA Portal wajib, keamanan, uji bangku dengan Wireshark) ada di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md); program SCL (belum pernah dikompilasi di TIA Portal) di `docs/plc/`.
 
 ### Pengaturan
 
@@ -190,33 +190,43 @@ Di halaman Sistem (kartu PLC connection, Save and restart) atau di `apps\web\.en
 | `S7_HOST` | kosong | IP PLC. Wajib untuk `s7` |
 | `S7_PORT` | `102` | Port S7 (ISO-on-TCP) |
 | `S7_RACK`, `S7_SLOT` | `0`, `1` | Rack dan slot CPU (S7-1200/1500) |
-| `S7_DB` | `10` | Nomor data block `dbLoker` |
-| `S7_CMD_OFFSET`, `S7_FB_OFFSET` | `0`, `2` | Byte offset word `Cmd` (loker-nx menulis) dan `Fb` (PLC menulis). Minimal 2 byte terpisah |
+| `S7_STORE_BYTE`, `S7_TAKE_BYTE` | `10`, `11` | Byte Merker perintah simpan dan ambil (loker-nx menulis) |
+| `S7_DOOR_BYTE`, `S7_OCCUPIED_BYTE` | `20`, `21` | Byte Merker pintu (1 = terbuka) dan terisi (PLC menulis) |
+| `S7_PULSE_MS` | `500` | Lama bit perintah ditahan 1 (50 sampai 10000) |
 | `S7_TIMEOUT_MS` | `2000` | Batas waktu tiap connect, baca, dan tulis |
-| `POLL_MS` | `200` | Interval satu pertukaran (baca `Cmd`+`Fb`, tulis `Cmd` bila perlu) |
+| `POLL_MS` | `200` | Interval satu pertukaran (baca `MB20` dan `MB21`) |
 
-### Data block dan perilaku
+Keempat nomor byte harus berbeda (0 sampai 65534). Pengaturan lama `S7_DB`, `S7_CMD_OFFSET`, `S7_FB_OFFSET` (protokol data block) tidak dibaca lagi: baris yang tersimpan di halaman Sistem diabaikan dan dihapus saat Save berikutnya, variabel di `.env` boleh dihapus.
 
-| Word | Alamat default | Ditulis oleh | Isi |
+### Merker dan perilaku
+
+| Byte | Alamat default | Ditulis oleh | Isi |
 |---|---|---|---|
-| `dbLoker.Cmd` | DB10.DBW0 | loker-nx | bit 2s = `OPEN_REQ`, bit 2s+1 = `IN_USE`, bit 15 = `SYS_HB` (berganti tiap 1 detik) |
-| `dbLoker.Fb` | DB10.DBW2 | PLC | bit 2s = `OPEN_ACK`, bit 2s+1 = `DOOR_OPEN` (1 = terbuka), bit 15 = `PLC_HB` |
+| perintah simpan | `MB10` | loker-nx | bit s = perintah simpan loker slot s |
+| perintah ambil | `MB11` | loker-nx | bit s = perintah ambil loker slot s |
+| pintu | `MB20` | PLC | bit s = 1 bila pintu slot s terbuka |
+| terisi | `MB21` | PLC | bit s = 1 bila loker slot s terisi |
 
 Slot s = kolom slot loker (0 sampai 5, loker n = s + 1).
 
-- Tiap pertukaran membaca `Cmd` dan `Fb` dalam satu request S7, lalu menulis `Cmd` bila nilainya berubah, setelah koneksi (ulang), dan paling jarang tiap 1 detik.
-- Saat ada perintah Buka, PLC runtime mengatur `OPEN_REQ` slot itu ke 1. PLC memberi pulse solenoid lalu mengatur `OPEN_ACK` = 1. Begitu PLC runtime melihat ack, `OPEN_REQ` kembali 0 dan perintah ditandai selesai.
-- Bila ack tidak datang sebelum perintah kedaluwarsa (15 detik sejak dibuat), `OPEN_REQ` dikembalikan ke 0 dan perintah gagal dengan `io_error`, kecuali PLC sudah melaporkan pintu terbuka.
-- Permintaan baru untuk loker yang `OPEN_ACK`-nya masih 1 (ack lama belum turun) baru dikirim setelah PLC menurunkan ack itu.
-- Saat PLC offline atau tidak merespons, Buka langsung gagal dengan kode `offline`.
-- `IN_USE` = 1 untuk loker yang sedang dipakai, dibaca ulang dari database tiap tick dan sekali sebelum koneksi pertama. PLC menyalakan LED dari bit ini.
-- Saat service start atau menyambung ulang, `Cmd` langsung ditulis dengan semua `OPEN_REQ` = 0. Saat berhenti dengan rapi, `Cmd` ditulis sekali lagi tanpa `OPEN_REQ`.
-- PLC offline begitu satu baca atau tulis S7 gagal (Error terakhir berisi alasannya), lalu PLC runtime menyambung ulang setelah 1, 2, 4, 8, lalu tiap 10 detik. Bila komunikasi berhasil tetapi `PLC_HB` diam 10 detik (CPU STOP atau program macet), PLC ditandai offline dengan Error terakhir `PLC not responding: PLC_HB (FB bit 15) has not changed for 10000 ms`, dan pulih sendiri. Event `plc_offline`, status pintu "?", dan alert email bekerja seperti biasa.
+- Tiap pertukaran membaca `MB20` dan `MB21` dalam satu request S7 dan memecahnya menjadi bit per loker.
+- Saat ada perintah Buka, PLC runtime memilih bit dari `MB21`: loker kosong mendapat perintah simpan (`MB10`), loker terisi perintah ambil (`MB11`). Bit ditulis 1, ditahan `S7_PULSE_MS`, lalu ditulis 0 (satu bit per tulis, bit lain di byte yang sama tidak disentuh). Perintah selesai bila bit kembali 0. Tidak ada ack dari PLC.
+- Pulse loker yang sama berjalan satu per satu; loker yang berbeda boleh bersamaan.
+- Bit perintah yang tertinggal 1 adalah masalah keselamatan: menulis 0 diulang 3 kali, lalu error keras (`command bit M10.3 could NOT be cleared ...`) tampil di Error terakhir dan log, perintah baru untuk loker itu ditolak, dan menulis 0 dicoba lagi di tiap pertukaran. Semua 12 bit perintah ditulis 0 saat menyambung (ulang) dan saat service berhenti dengan rapi.
+- Saat PLC offline, Buka langsung gagal dengan kode `offline`.
+- PLC offline begitu satu baca atau tulis S7 gagal (Error terakhir berisi alasannya), lalu PLC runtime menyambung ulang setelah 1, 2, 4, 8, lalu tiap 10 detik. Event `plc_offline`, status pintu "?", dan alert email bekerja seperti biasa.
+- Tidak ada heartbeat: CPU di mode STOP tetap menjawab PUT/GET, jadi PLC tidak ditandai offline karena itu.
 - Loker dengan slot di luar 0 sampai 5 (data lama) membuat peta loker tidak dimuat; halaman Sistem menampilkan peringatan sampai slotnya dipindah.
+
+### Memasang dan memeriksa di server Windows
+
+1. Di checkout branch `feat/s7-protocol`: `pnpm install`, lalu `pnpm nx run @loker/web:build`, lalu `Restart-Service loker-web`.
+2. Di halaman Sistem, kartu PLC connection: Connection mode Siemens S7, alamat PLC, rack 0, slot 1, byte Merker 10/11/20/21, pulse 500, Save and restart.
+3. Periksa dari PC yang satu jaringan dengan PLC (hanya membaca, tidak pernah menulis): `pnpm s7:probe -- --host <IP PLC>`. Harus ada empat baris `OK` (`MB10`, `MB11`, `MB20`, `MB21`) dan `result: OK`. Baris `FAIL` memuat petunjuk dari kode return S7 (bagian 12.1 spesifikasi).
 
 ### Keamanan S7
 
-- S7 PUT/GET tidak punya login dan tidak dienkripsi. Siapa pun yang bisa menjangkau port 102 PLC bisa membaca dan menulis data block, artinya bisa membuka loker.
+- S7 PUT/GET tidak punya login dan tidak dienkripsi. Siapa pun yang bisa menjangkau port 102 PLC bisa membaca dan menulis Merker, artinya bisa membuka loker.
 - PLC harus di switch atau VLAN sendiri bersama PC loker-nx saja, tidak terjangkau dari Wi-Fi pengguna atau jaringan kantor. Bila switch mendukung ACL, izinkan TCP 102 ke PLC hanya dari IP PC loker-nx.
 - Jangan pernah forward atau port-map port 102 PLC di router, dan jangan sambungkan jaringan PLC ke internet.
 - PC loker-nx tidak membuka port masuk untuk PLC; `harden.ps1` tidak punya aturan PLC dan menghapus aturan Modbus versi lama.

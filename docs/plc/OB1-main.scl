@@ -1,14 +1,26 @@
 // =============================================================================
 // Paste into OB1 "Main" (SCL network). Absolute addresses from the I/O list of
-// the PLC programmer. Adjust if your hardware configuration differs.
-// No communication blocks are needed: loker-nx reads and writes "dbLoker"
-// over S7 PUT/GET by itself (docs/spesifikasi-s7-plc.md).
+// the PLC programmer (bit n = locker n+1). Adjust if your hardware differs.
+//
+//   Limit switch inputs   %I0.0 .. %I0.5   (input 1 = door CLOSED)
+//   Solenoid outputs      %Q0.0 .. %Q0.5
+//   LED outputs           %Q1.0 .. %Q1.5   (the app does not write them)
+//   Store command         %M10.0 .. %M10.5 (loker-nx -> PLC, 500 ms pulse)
+//   Take command          %M11.0 .. %M11.5 (loker-nx -> PLC, 500 ms pulse)
+//   Door feedback         %M20.0 .. %M20.5 (PLC -> loker-nx, 1 = door OPEN)
+//   Occupied status       %M21.0 .. %M21.5 (PLC -> loker-nx, 1 = occupied)
+//
+// No communication blocks and no data block are needed: loker-nx reads and
+// writes the Merker bits over S7 PUT/GET by itself
+// (docs/spesifikasi-s7-plc.md).
+//
+// NEVER COMPILED in TIA Portal. Report compiler messages verbatim.
 // =============================================================================
 
 // Polarity of the door limit switches:
 //   FALSE = input is 1 while the door is OPEN
 //   TRUE  = input is 1 while the door is CLOSED   (contact closed by the door)
-"iDB_LokerLogic".InvertDoor := TRUE;   // confirmed 2026-12-20: limit switch input = 1 means door CLOSED (spec section 15)
+"iDB_LokerLogic".InvertDoor := TRUE;   // confirmed 2026-12-20: limit switch input = 1 means door CLOSED
 
 // Door limit switches
 "iDB_LokerLogic".DoorSwitch[1] := %I0.0;
@@ -18,7 +30,21 @@
 "iDB_LokerLogic".DoorSwitch[5] := %I0.4;
 "iDB_LokerLogic".DoorSwitch[6] := %I0.5;
 
-// Heartbeats and locker logic on dbLoker.Cmd / dbLoker.Fb (must be called EVERY cycle)
+// Commands from loker-nx
+"iDB_LokerLogic".CmdStore[1] := %M10.0;
+"iDB_LokerLogic".CmdStore[2] := %M10.1;
+"iDB_LokerLogic".CmdStore[3] := %M10.2;
+"iDB_LokerLogic".CmdStore[4] := %M10.3;
+"iDB_LokerLogic".CmdStore[5] := %M10.4;
+"iDB_LokerLogic".CmdStore[6] := %M10.5;
+"iDB_LokerLogic".CmdTake[1] := %M11.0;
+"iDB_LokerLogic".CmdTake[2] := %M11.1;
+"iDB_LokerLogic".CmdTake[3] := %M11.2;
+"iDB_LokerLogic".CmdTake[4] := %M11.3;
+"iDB_LokerLogic".CmdTake[5] := %M11.4;
+"iDB_LokerLogic".CmdTake[6] := %M11.5;
+
+// Locker logic (must be called EVERY cycle)
 "iDB_LokerLogic"();
 
 // Solenoids
@@ -29,10 +55,26 @@
 %Q0.4 := "iDB_LokerLogic".Solenoid[5];
 %Q0.5 := "iDB_LokerLogic".Solenoid[6];
 
-// In-use LEDs
-%Q0.6 := "iDB_LokerLogic".Led[1];
-%Q0.7 := "iDB_LokerLogic".Led[2];
-%Q1.0 := "iDB_LokerLogic".Led[3];
-%Q1.1 := "iDB_LokerLogic".Led[4];
-%Q8.0 := "iDB_LokerLogic".Led[5];
-%Q8.1 := "iDB_LokerLogic".Led[6];
+// LEDs (occupied)
+%Q1.0 := "iDB_LokerLogic".Led[1];
+%Q1.1 := "iDB_LokerLogic".Led[2];
+%Q1.2 := "iDB_LokerLogic".Led[3];
+%Q1.3 := "iDB_LokerLogic".Led[4];
+%Q1.4 := "iDB_LokerLogic".Led[5];
+%Q1.5 := "iDB_LokerLogic".Led[6];
+
+// Feedback to loker-nx: door open (1 = open)
+%M20.0 := "iDB_LokerLogic".DoorOpen[1];
+%M20.1 := "iDB_LokerLogic".DoorOpen[2];
+%M20.2 := "iDB_LokerLogic".DoorOpen[3];
+%M20.3 := "iDB_LokerLogic".DoorOpen[4];
+%M20.4 := "iDB_LokerLogic".DoorOpen[5];
+%M20.5 := "iDB_LokerLogic".DoorOpen[6];
+
+// Feedback to loker-nx: occupied (1 = occupied)
+%M21.0 := "iDB_LokerLogic".Occupied[1];
+%M21.1 := "iDB_LokerLogic".Occupied[2];
+%M21.2 := "iDB_LokerLogic".Occupied[3];
+%M21.3 := "iDB_LokerLogic".Occupied[4];
+%M21.4 := "iDB_LokerLogic".Occupied[5];
+%M21.5 := "iDB_LokerLogic".Occupied[6];

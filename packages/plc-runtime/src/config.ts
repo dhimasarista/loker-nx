@@ -1,11 +1,21 @@
 import { isIP } from "node:net";
 import path from "node:path";
+import {
+  DEFAULT_OCCUPIED_BYTE,
+  DEFAULT_DOOR_BYTE,
+  DEFAULT_PULSE_MS,
+  DEFAULT_STORE_BYTE,
+  DEFAULT_TAKE_BYTE,
+  MAX_MERKER_BYTE,
+  MAX_PULSE_MS,
+  MIN_PULSE_MS,
+} from "@loker/drivers";
 
 export type DriverKind = "simulated" | "s7";
 
 /**
  * DRIVER=s7: loker-nx is the S7 client (S7comm over ISO-on-TCP, PUT/GET)
- * and polls the PLC's data block `dbLoker`.
+ * and talks to the PLC through Merker (%M) bits, one bit per locker.
  */
 export type S7Config = {
   /** PLC IP address or host name; required for DRIVER=s7. */
@@ -13,12 +23,16 @@ export type S7Config = {
   readonly port: number;
   readonly rack: number;
   readonly slot: number;
-  /** Data block number of dbLoker. */
-  readonly db: number;
-  /** Byte offset of the Cmd word (loker-nx writes). */
-  readonly cmdOffset: number;
-  /** Byte offset of the Fb word (the PLC writes). */
-  readonly fbOffset: number;
+  /** Merker byte whose bits loker-nx pulses to store (MB10). */
+  readonly storeByte: number;
+  /** Merker byte whose bits loker-nx pulses to take (MB11). */
+  readonly takeByte: number;
+  /** Merker byte the PLC sets while a door is open (MB20). */
+  readonly doorByte: number;
+  /** Merker byte the PLC sets while a locker is occupied (MB21). */
+  readonly occupiedByte: number;
+  /** How long a command bit is held at 1. */
+  readonly pulseMs: number;
   /** Bound for connect, read and write, each. */
   readonly timeoutMs: number;
 };
@@ -114,17 +128,40 @@ function readS7(
     port: read.int("S7_PORT", 102, 1, 65_535),
     rack: read.int("S7_RACK", 0, 0, 7),
     slot: read.int("S7_SLOT", 1, 0, 31),
-    db: read.int("S7_DB", 10, 1, 65_535),
-    cmdOffset: read.int("S7_CMD_OFFSET", 0, 0, 65_534),
-    fbOffset: read.int("S7_FB_OFFSET", 2, 0, 65_534),
+    storeByte: read.int(
+      "S7_STORE_BYTE",
+      DEFAULT_STORE_BYTE,
+      0,
+      MAX_MERKER_BYTE,
+    ),
+    takeByte: read.int("S7_TAKE_BYTE", DEFAULT_TAKE_BYTE, 0, MAX_MERKER_BYTE),
+    doorByte: read.int("S7_DOOR_BYTE", DEFAULT_DOOR_BYTE, 0, MAX_MERKER_BYTE),
+    occupiedByte: read.int(
+      "S7_OCCUPIED_BYTE",
+      DEFAULT_OCCUPIED_BYTE,
+      0,
+      MAX_MERKER_BYTE,
+    ),
+    pulseMs: read.int(
+      "S7_PULSE_MS",
+      DEFAULT_PULSE_MS,
+      MIN_PULSE_MS,
+      MAX_PULSE_MS,
+    ),
     timeoutMs: read.int("S7_TIMEOUT_MS", 2000, 100, 60_000),
   };
   if (host !== null && isIP(host) === 0 && !HOST_PATTERN.test(host)) {
     issues.push(`S7_HOST must be an IP address or host name, got "${host}"`);
   }
-  if (Math.abs(s7.cmdOffset - s7.fbOffset) < 2) {
+  const bytes = [
+    ["S7_STORE_BYTE", s7.storeByte],
+    ["S7_TAKE_BYTE", s7.takeByte],
+    ["S7_DOOR_BYTE", s7.doorByte],
+    ["S7_OCCUPIED_BYTE", s7.occupiedByte],
+  ] as const;
+  if (new Set(bytes.map(([, value]) => value)).size !== bytes.length) {
     issues.push(
-      `S7_CMD_OFFSET (${s7.cmdOffset}) and S7_FB_OFFSET (${s7.fbOffset}) must be at least 2 bytes apart`,
+      `the four Merker bytes must be different from each other, got ${bytes.map(([name, value]) => `${name}=${value}`).join(", ")}`,
     );
   }
   if (driver === "s7" && host === null) {

@@ -31,9 +31,11 @@ const DRIVER_LABELS: Record<PlcLinkInfo["driver"], string> = {
   simulated: "Simulator (no PLC)",
 };
 
-/** "DB10, Cmd DBW0, Fb DBW2" */
-function dataBlock(s7: NonNullable<PlcLinkInfo["s7"]>): string {
-  return `DB${s7.db}, Cmd DBW${s7.cmdOffset}, Fb DBW${s7.fbOffset}`;
+/** "Store MB10, Take MB11, Door MB20, Occupied MB21, pulse 500 ms" */
+function merkerMap(s7: NonNullable<PlcLinkInfo["s7"]>): string | null {
+  // Info stored by an older version has the data block fields instead.
+  if (typeof s7.storeByte !== "number") return null;
+  return `Store MB${s7.storeByte}, Take MB${s7.takeByte}, Door MB${s7.doorByte}, Occupied MB${s7.occupiedByte}, pulse ${s7.pulseMs} ms`;
 }
 
 function LastError({ info }: { info: PlcLinkInfo }) {
@@ -79,8 +81,10 @@ export function ConnectionCard({
           {info.driver === "s7" && info.s7 ? (
             <>
               <Row
-                term="Data block"
-                value={<code>{dataBlock(info.s7)}</code>}
+                term="Merker bytes"
+                value={
+                  merkerMap(info.s7) ? <code>{merkerMap(info.s7)}</code> : "-"
+                }
               />
               <Row
                 term="Last exchange"

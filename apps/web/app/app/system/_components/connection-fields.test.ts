@@ -14,7 +14,7 @@ describe("visibleConnectionFields", () => {
     ]);
   });
 
-  it("shows the PLC address, rack, slot and data block for S7", () => {
+  it("shows the PLC address, rack, slot and Merker bytes for S7", () => {
     const shown = visibleConnectionFields("s7");
     for (const key of S7_FIELDS) expect(shown.has(key)).toBe(true);
     expect(shown.has("DRIVER")).toBe(true);

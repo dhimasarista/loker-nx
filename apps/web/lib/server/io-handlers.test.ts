@@ -151,7 +151,13 @@ describe("system data", () => {
     const warnings = mappingWarnings(lockers, {
       driver: "s7",
       endpoint: "s7 192.168.20.20:102 rack 0 slot 1",
-      s7: { db: 10, cmdOffset: 0, fbOffset: 2 },
+      s7: {
+        storeByte: 10,
+        takeByte: 11,
+        doorByte: 20,
+        occupiedByte: 21,
+        pulseMs: 500,
+      },
       lastExchangeAt: null,
       pollMs: 200,
       startedAt: new Date().toISOString(),

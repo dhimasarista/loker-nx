@@ -46,9 +46,9 @@ export default async function SystemPage() {
               Register map
             </h2>
             <p className="text-sm text-muted-foreground">
-              Register slot of each locker: slot s owns bits 2s and 2s+1 of the
-              Cmd and Fb words in the PLC data block. Add a locker, or move it
-              to another slot after rewiring.
+              Register slot of each locker: slot s is bit s of the store, take,
+              door and occupied Merker bytes in the PLC. Add a locker, or move
+              it to another slot after rewiring.
             </p>
           </div>
           <MappingWarnings warnings={data.warnings} />

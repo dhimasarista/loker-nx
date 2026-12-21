@@ -26,12 +26,6 @@ export type DriverManager = {
   getRawIo(): Promise<RawIo>;
   /** Lockers in the map the current driver was built from. */
   lockersLoaded(): number;
-  /**
-   * DRIVER=s7: re-reads which lockers have an active assignment and feeds
-   * their IN_USE bits in CMD. A no-op for the simulator. Cheap enough for
-   * every tick.
-   */
-  refreshIndicators(): void;
   /** Disposes the simulator; the S7 driver is stopped by the runtime. */
   close(): void;
 };
@@ -114,15 +108,6 @@ export function createDriverManager(
       return new SimulatedRawIo(await current(), lockersInMap);
     },
     lockersLoaded: () => lockersInMap.length,
-    refreshIndicators() {
-      const s7 = options.s7;
-      if (!s7) return;
-      s7.setInUse(
-        listLockers(db)
-          .filter((l) => l.status === "assigned")
-          .map((l) => l.id),
-      );
-    },
     close() {
       if (driver instanceof AutoCloseSimulator) driver.dispose();
     },

@@ -6,9 +6,11 @@ export const S7_FIELDS = [
   "S7_PORT",
   "S7_RACK",
   "S7_SLOT",
-  "S7_DB",
-  "S7_CMD_OFFSET",
-  "S7_FB_OFFSET",
+  "S7_STORE_BYTE",
+  "S7_TAKE_BYTE",
+  "S7_DOOR_BYTE",
+  "S7_OCCUPIED_BYTE",
+  "S7_PULSE_MS",
   "S7_TIMEOUT_MS",
 ] as const;
 
@@ -27,7 +29,7 @@ export function visibleConnectionFields(driver: Driver): ReadonlySet<string> {
 
 export const DRIVER_HINTS: Readonly<Record<Driver, string>> = {
   simulated: "No PLC. Doors and pulses are simulated, for testing.",
-  s7: "This system connects to the Siemens PLC over S7 (PUT/GET, TCP port 102) and polls the data block below: it writes Cmd and reads Fb. The PLC must permit PUT/GET and the data block must not use optimized access.",
+  s7: "This system connects to the Siemens PLC over S7 (PUT/GET, TCP port 102) and uses Merker (%M) bits: it pulses the command bits and reads the door and occupied bytes. The PLC must permit PUT/GET. No data block is needed.",
 };
 
 export function isDriver(value: string): value is Driver {

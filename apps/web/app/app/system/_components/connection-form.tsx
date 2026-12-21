@@ -150,28 +150,44 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           hint="1 for S7-1200 and S7-1500."
         />
         <Text
-          name="S7_DB"
-          label="Data block number"
+          name="S7_STORE_BYTE"
+          label="Store command byte (MB)"
           type="number"
           values={values}
           shown={shown}
-          hint="Number of dbLoker in the PLC program."
+          hint="Merker byte this system pulses to store. 10 = MB10, bit n is locker n+1."
         />
         <Text
-          name="S7_CMD_OFFSET"
-          label="Cmd offset (bytes)"
+          name="S7_TAKE_BYTE"
+          label="Take command byte (MB)"
           type="number"
           values={values}
           shown={shown}
-          hint="Word this system writes. 0 = DBW0."
+          hint="Merker byte this system pulses to take out. 11 = MB11."
         />
         <Text
-          name="S7_FB_OFFSET"
-          label="Fb offset (bytes)"
+          name="S7_DOOR_BYTE"
+          label="Door feedback byte (MB)"
           type="number"
           values={values}
           shown={shown}
-          hint="Word the PLC writes. 2 = DBW2."
+          hint="Merker byte the PLC sets while a door is open. 20 = MB20."
+        />
+        <Text
+          name="S7_OCCUPIED_BYTE"
+          label="Occupied byte (MB)"
+          type="number"
+          values={values}
+          shown={shown}
+          hint="Merker byte the PLC sets while a locker is occupied. 21 = MB21."
+        />
+        <Text
+          name="S7_PULSE_MS"
+          label="Command pulse (ms)"
+          type="number"
+          values={values}
+          shown={shown}
+          hint="How long a command bit stays 1 before it is set back to 0 (50 to 10000)."
         />
         <Text
           name="S7_TIMEOUT_MS"
