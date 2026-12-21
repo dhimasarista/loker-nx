@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "nx run @loker/web:dev",
     "demo": "node scripts/demo.mjs",
+    "s7:probe": "nx run @loker/plc-runtime:build && node packages/plc-runtime/dist/s7-probe-cli.js",
     "check": "nx run-many -t typecheck lint build",
     "test": "nx run-many -t test",
     "format": "prettier --write .",

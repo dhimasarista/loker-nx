@@ -13,6 +13,7 @@ export default defineConfig({
         "src/nodes7.d.ts",
         "src/index.ts",
         "src/backup-cli.ts",
+        "src/s7-probe-cli.ts",
       ],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
     },

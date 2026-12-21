@@ -1,5 +1,10 @@
 import { S7Error, type S7Link } from "@loker/drivers";
 import NodeS7 from "nodes7";
+import {
+  describeBadItem,
+  responseCodes,
+  type S7RequestItem,
+} from "./s7-quality.js";
 
 /** Where the PLC answers S7comm (ISO-on-TCP, PUT/GET). */
 export type S7Endpoint = {
@@ -35,6 +40,8 @@ export interface NodeS7Connection {
     callback: (anythingBad: boolean) => void,
   ): number;
   connectionCleanup(): void;
+  /** nodes7's request packets of the last read; their items keep errCode. */
+  readPacketArray?: { itemList?: readonly S7RequestItem[] }[];
   /** nodes7's link state; 4 = connected and the PDU size negotiated. */
   isoConnectionState: number;
 }
@@ -63,7 +70,7 @@ const CALLBACKS = [
   "writeDoneCallback",
 ] as const;
 
-function wordAddress(db: number, offset: number): string {
+export function wordAddress(db: number, offset: number): string {
   return `DB${db},WORD${offset}`;
 }
 
@@ -128,7 +135,7 @@ export class NodeS7Link implements S7Link {
             reject(
               new S7Error(
                 "read_failed",
-                `S7 read of ${addresses.join(", ")} failed: ${describeQuality(addresses, read)}`,
+                `S7 read of ${addresses.join(", ")} failed: ${describeQuality(addresses, read, conn)}`,
               ),
             );
           } else resolve(read);
@@ -255,9 +262,11 @@ function errorText(error: unknown): string {
 function describeQuality(
   addresses: readonly string[],
   values: Record<string, unknown> | undefined,
+  conn: NodeS7Connection,
 ): string {
+  const codes = responseCodes(addresses, conn.readPacketArray);
   const bad = addresses
     .filter((a) => typeof values?.[a] !== "number")
-    .map((a) => `${a} ${String(values?.[a] ?? "no value")}`);
-  return bad.length > 0 ? `bad quality (${bad.join(", ")})` : "bad quality";
+    .map((a) => describeBadItem(a, values?.[a] ?? "no value", codes.get(a)));
+  return bad.length > 0 ? `bad quality (${bad.join("; ")})` : "bad quality";
 }

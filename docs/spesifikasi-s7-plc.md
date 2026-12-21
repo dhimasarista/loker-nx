@@ -251,9 +251,29 @@ Langkah uji:
 | `S7 connect to ... failed: connect ECONNREFUSED` | IP benar tetapi port 102 menolak (bukan CPU Siemens, atau perangkat lain di IP itu) |
 | `S7 connect to ... timed out` / `EHOSTUNREACH` | IP salah, kabel, subnet berbeda, atau firewall |
 | `S7 connect ... failed: Error - TCP connected, ISO didn't` | Rack/slot salah, atau CPU menolak koneksi (protection level) |
-| `S7 read of DB10,WORD0, DB10,WORD2 failed: bad quality` | PUT/GET belum diizinkan, DB salah nomor, DB optimized, atau DB terlalu pendek |
+| `S7 read of ... failed: bad quality (DB10,WORD0: <hint> (0x..))` | Lihat bagian 14.1: kode return S7 menentukan penyebabnya |
 | `the PLC closed the S7 connection` | CPU memutus koneksi (download, restart, kabel) |
 | `PLC not responding: PLC_HB (FB bit 15) has not changed for 10000 ms` | Komunikasi jalan, program tidak: CPU STOP atau `FB_LokerLogic` tidak dipanggil di OB1 |
+
+### 14.1 Probe S7 dan arti kode `bad quality`
+
+Kalau halaman Sistem menampilkan `bad quality`, jalankan probe dari PC yang satu jaringan dengan PLC. Probe hanya membaca (tidak pernah menulis ke PLC), tidak butuh hak admin, dan tidak memakai database loker-nx:
+
+```
+pnpm s7:probe -- --host 192.168.0.1 --db 10 --rack 0 --slot 1 --cmd 0 --fb 2
+```
+
+Hanya `--host` yang wajib. Nilai bawaan: `--db 10`, `--rack 0`, `--slot 1`, `--cmd 0`, `--fb 2`, `--port 102`, `--timeout 3000`. Probe mencetak item yang dipakai (misalnya `DB10,WORD0, DB10,WORD2`), lalu satu baris `OK` (dengan nilainya) atau `FAIL` (dengan petunjuk) per item. Exit code 0 kalau kedua item terbaca, 1 kalau ada yang gagal.
+
+Kode di dalam kurung adalah S7 return code dari CPU. Tiga yang paling sering:
+
+| Hint | Artinya | Tindakan |
+|---|---|---|
+| `access denied (0x03)` | CPU menolak akses ke DB itu | Matikan **Optimized block access** di properti DB (lalu compile ulang dan download), dan pastikan PUT/GET diizinkan (bagian 10) |
+| `object does not exist (0x0A)` | Nomor DB tidak ada di CPU | Cocokkan `--db` dengan nomor `dbLoker` di TIA Portal, lalu download program |
+| `address out of range (0x05)` | DB lebih pendek dari offset + 2 byte | Periksa ukuran DB dan offset `Cmd` dan `Fb`; `dbLoker` harus minimal 4 byte |
+
+Kode lain (`0x06`, `0x07`) berarti tipe data tidak cocok dengan alamat. Teks yang sama muncul di Last error halaman Sistem. Perilaku CPU S7-1200 asli belum diuji dengan probe ini; pemetaan kode diuji terhadap CPU tiruan di test.
 
 ## 15. Yang perlu dikonfirmasi programmer PLC
 

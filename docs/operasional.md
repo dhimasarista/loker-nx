@@ -119,7 +119,7 @@ Menu **Sistem** (khusus admin, `/app/system`) berisi:
 - **Alat uji I/O**: baca bit `DOOR_OPEN` per slot dari `Fb` terakhir dan kirim `OPEN_REQ` untuk satu slot (hanya slot yang punya loker). Di simulator alat yang sama bekerja pada pintu simulasi, untuk latihan. Ditolak selama PLC loop tidak berjalan.
 
 Langkah commissioning di lokasi (mode `s7`):
-1. Pastikan Koneksi PLC menampilkan PLC online dan Last exchange maju. Kalau offline, baca Error terakhir dan cocokkan dengan tabel di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) bagian 14 (misalnya `bad quality` berarti PUT/GET belum diizinkan atau data block salah; `PLC not responding` berarti komunikasi jalan tetapi `PLC_HB` tidak berganti).
+1. Pastikan Koneksi PLC menampilkan PLC online dan Last exchange maju. Kalau offline, baca Error terakhir dan cocokkan dengan tabel di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) bagian 14 (misalnya `bad quality` memuat kode S7 dan petunjuknya; jalankan `pnpm s7:probe` seperti di bagian 14.1; `PLC not responding` berarti komunikasi jalan tetapi `PLC_HB` tidak berganti).
 2. Di Read door bits, nyalakan Watch every second. Buka pintu satu per satu dengan kunci manual dan catat slot yang jadi ON.
 3. Di Request open, kirim `OPEN_REQ` ke tiap slot dan lihat pintu mana yang terbuka.
 4. Bila ada loker yang tertukar, betulkan lewat Change slot di peta register. Untuk menukar slot dua loker, pindahkan salah satunya ke slot kosong dulu. Bila keenam slot terpakai, yang ditukar adalah kabel atau urutan loker di program PLC.

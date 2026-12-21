@@ -127,7 +127,7 @@ describe("NodeS7Link over a scripted connection", () => {
     const link = new NodeS7Link(endpoint(102), () => conn);
     await link.connect();
     await expect(link.readWords(10, [0, 2])).rejects.toThrow(
-      /DB10,WORD2 BAD 255/,
+      /DB10,WORD2: no data returned/,
     );
     expect(calls.at(-1)).toBe("cleanup");
     await expect(link.writeWord(10, 0, 1)).rejects.toMatchObject({

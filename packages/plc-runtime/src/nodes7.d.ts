@@ -31,6 +31,15 @@ declare module "nodes7" {
     ): number;
     connectionCleanup(): void;
     isoConnectionState: number;
+    /** Request packets of the last read; each item keeps `errCode`. */
+    readPacketArray?: {
+      itemList?: readonly {
+        dbNumber?: number;
+        offset?: number;
+        byteLength?: number;
+        errCode?: unknown;
+      }[];
+    }[];
     connectCallback: unknown;
     readDoneCallback: unknown;
     writeDoneCallback: unknown;
