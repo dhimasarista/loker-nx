@@ -40,25 +40,80 @@ describe("adminSavePlcSettings", () => {
     const state = adminSavePlcSettings(
       db,
       ADMIN,
-      { DRIVER: "s7", S7_HOST: "192.168.20.20", S7_DB: "12" },
+      { DRIVER: "s7", S7_HOST: "192.168.20.20", S7_STORE_BYTE: "12" },
       NOW,
     );
     expect(state.status).toBe("ok");
     const config = effectivePlcConfig(db);
     expect(config.driver).toBe("s7");
-    expect(config.s7.db).toBe(12);
+    expect(config.s7.storeByte).toBe(12);
     expect(connectionFormValues(config)).toEqual({
       DRIVER: "s7",
       S7_HOST: "192.168.20.20",
       S7_PORT: "102",
       S7_RACK: "0",
       S7_SLOT: "1",
-      S7_DB: "12",
-      S7_CMD_OFFSET: "0",
-      S7_FB_OFFSET: "2",
+      S7_STORE_BYTE: "12",
+      S7_TAKE_BYTE: "11",
+      S7_DOOR_BYTE: "20",
+      S7_OCCUPIED_BYTE: "21",
+      S7_PULSE_MS: "500",
       S7_TIMEOUT_MS: "2000",
       POLL_MS: "200",
     });
+  });
+
+  it("rejects Merker bytes that are not distinct, saving nothing", () => {
+    const db = useMemoryDb();
+    const state = adminSavePlcSettings(
+      db,
+      ADMIN,
+      { DRIVER: "s7", S7_HOST: "192.168.20.20", S7_TAKE_BYTE: "10" },
+      NOW,
+    );
+    expect(state.status).toBe("error");
+    expect(state.status === "error" ? state.message : "").toMatch(
+      /Merker bytes must be different/,
+    );
+    expect(getPlcSettings(db)).toEqual({});
+  });
+
+  it("rejects an out of range pulse", () => {
+    const db = useMemoryDb();
+    const state = adminSavePlcSettings(
+      db,
+      ADMIN,
+      { DRIVER: "s7", S7_HOST: "192.168.20.20", S7_PULSE_MS: "5" },
+      NOW,
+    );
+    expect(state.status).toBe("error");
+  });
+
+  it("starts with data block settings left in the database and drops them on save", () => {
+    const db = useMemoryDb();
+    const insert = db.prepare(
+      "INSERT INTO plc_settings (key, value, updated_at) VALUES (?, ?, ?)",
+    );
+    insert.run("DRIVER", "s7", NOW.toISOString());
+    insert.run("S7_HOST", "192.168.20.20", NOW.toISOString());
+    insert.run("S7_DB", "garbage", NOW.toISOString());
+    insert.run("S7_CMD_OFFSET", "-5", NOW.toISOString());
+    insert.run("S7_FB_OFFSET", "99999", NOW.toISOString());
+    const config = effectivePlcConfig(db);
+    expect(config.driver).toBe("s7");
+    expect(config.s7).toMatchObject({ storeByte: 10, pulseMs: 500 });
+    expect(
+      adminSavePlcSettings(
+        db,
+        ADMIN,
+        { DRIVER: "s7", S7_HOST: "192.168.20.20" },
+        NOW,
+      ).status,
+    ).toBe("ok");
+    const keys = db
+      .prepare("SELECT key FROM plc_settings ORDER BY key")
+      .all() as { key: string }[];
+    expect(keys.map((k) => k.key)).toEqual(["DRIVER", "S7_HOST"]);
   });
 
   it("names a retired Modbus driver value in the error", () => {

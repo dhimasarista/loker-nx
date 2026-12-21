@@ -36,7 +36,13 @@ function fakeIo(doors: boolean[] = []): RawIo & { opened: number[] } {
 const S7_IDENTITY = {
   driver: "s7" as const,
   endpoint: "s7 10.0.0.5:102 rack 0 slot 1",
-  s7: { db: 10, cmdOffset: 0, fbOffset: 2 },
+  s7: {
+    storeByte: 10,
+    takeByte: 11,
+    doorByte: 20,
+    occupiedByte: 21,
+    pulseMs: 500,
+  },
 };
 
 function setup(
@@ -226,17 +232,25 @@ describe("describeIdentity", () => {
     port: 102,
     rack: 0,
     slot: 1,
-    db: 10,
-    cmdOffset: 0,
-    fbOffset: 2,
+    storeByte: 10,
+    takeByte: 11,
+    doorByte: 20,
+    occupiedByte: 21,
+    pulseMs: 500,
     timeoutMs: 2000,
   };
 
-  it("summarises the S7 endpoint and data block, and the simulator", () => {
+  it("summarises the S7 endpoint and Merker bytes, and the simulator", () => {
     expect(describeIdentity({ driver: "s7", s7 })).toEqual({
       driver: "s7",
       endpoint: "s7 192.168.10.5:102 rack 0 slot 1",
-      s7: { db: 10, cmdOffset: 0, fbOffset: 2 },
+      s7: {
+        storeByte: 10,
+        takeByte: 11,
+        doorByte: 20,
+        occupiedByte: 21,
+        pulseMs: 500,
+      },
     });
     expect(
       describeIdentity({ driver: "s7", s7: { ...s7, host: null } }).endpoint,

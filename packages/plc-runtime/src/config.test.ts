@@ -18,9 +18,11 @@ describe("loadPlcConfig", () => {
         port: 102,
         rack: 0,
         slot: 1,
-        db: 10,
-        cmdOffset: 0,
-        fbOffset: 2,
+        storeByte: 10,
+        takeByte: 11,
+        doorByte: 20,
+        occupiedByte: 21,
+        pulseMs: 500,
         timeoutMs: 2000,
       },
       backupDir: path.join(path.dirname(dbPath), "backups"),
@@ -48,9 +50,11 @@ describe("loadPlcConfig", () => {
         S7_PORT: "1102",
         S7_RACK: "1",
         S7_SLOT: "2",
-        S7_DB: "20",
-        S7_CMD_OFFSET: "10",
-        S7_FB_OFFSET: "12",
+        S7_STORE_BYTE: "30",
+        S7_TAKE_BYTE: "31",
+        S7_DOOR_BYTE: "40",
+        S7_OCCUPIED_BYTE: "41",
+        S7_PULSE_MS: "750",
         S7_TIMEOUT_MS: "500",
         BACKUP_DIR: "bk",
         BACKUP_KEEP: "3",
@@ -67,9 +71,11 @@ describe("loadPlcConfig", () => {
         port: 1102,
         rack: 1,
         slot: 2,
-        db: 20,
-        cmdOffset: 10,
-        fbOffset: 12,
+        storeByte: 30,
+        takeByte: 31,
+        doorByte: 40,
+        occupiedByte: 41,
+        pulseMs: 750,
         timeoutMs: 500,
       },
       backupDir: path.resolve(cwd, "bk"),
@@ -117,13 +123,16 @@ describe("loadPlcConfig", () => {
     ).toThrow(/S7_HOST must be an IP address or host name/);
   });
 
-  it("bounds rack, slot, data block, offsets and timeout", () => {
+  it("bounds rack, slot, Merker bytes, pulse and timeout", () => {
     for (const [name, value] of [
       ["S7_RACK", "8"],
       ["S7_SLOT", "32"],
-      ["S7_DB", "0"],
-      ["S7_CMD_OFFSET", "-1"],
-      ["S7_FB_OFFSET", "70000"],
+      ["S7_STORE_BYTE", "-1"],
+      ["S7_TAKE_BYTE", "70000"],
+      ["S7_DOOR_BYTE", "x"],
+      ["S7_OCCUPIED_BYTE", "1.5"],
+      ["S7_PULSE_MS", "10"],
+      ["S7_PULSE_MS", "20000"],
       ["S7_TIMEOUT_MS", "50"],
     ] as const) {
       expect(() => loadPlcConfig({ [name]: value }, cwd)).toThrow(
@@ -132,13 +141,24 @@ describe("loadPlcConfig", () => {
     }
   });
 
-  it("refuses Cmd and Fb words that overlap", () => {
-    expect(() =>
-      loadPlcConfig({ S7_CMD_OFFSET: "4", S7_FB_OFFSET: "5" }, cwd),
-    ).toThrow(/at least 2 bytes apart/);
+  it("refuses Merker bytes that are not distinct", () => {
+    expect(() => loadPlcConfig({ S7_STORE_BYTE: "11" }, cwd)).toThrow(
+      /four Merker bytes must be different/,
+    );
+    expect(() => loadPlcConfig({ S7_DOOR_BYTE: "21" }, cwd)).toThrow(
+      /S7_DOOR_BYTE=21, S7_OCCUPIED_BYTE=21/,
+    );
     expect(
-      loadPlcConfig({ S7_CMD_OFFSET: "4", S7_FB_OFFSET: "0" }, cwd).s7,
-    ).toMatchObject({ cmdOffset: 4, fbOffset: 0 });
+      loadPlcConfig({ S7_STORE_BYTE: "11", S7_TAKE_BYTE: "10" }, cwd).s7,
+    ).toMatchObject({ storeByte: 11, takeByte: 10 });
+  });
+
+  it("ignores the retired data block variables instead of failing", () => {
+    const config = loadPlcConfig(
+      { S7_DB: "12", S7_CMD_OFFSET: "banana", S7_FB_OFFSET: "-4" },
+      cwd,
+    );
+    expect(config.s7).toMatchObject({ storeByte: 10, pulseMs: 500 });
   });
 
   it("names the retired Modbus drivers in the error", () => {

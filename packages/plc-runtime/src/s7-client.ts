@@ -1,4 +1,4 @@
-import { S7Error, type S7Link } from "@loker/drivers";
+import { S7Error, type MerkerBitWrite, type S7Link } from "@loker/drivers";
 import NodeS7 from "nodes7";
 import {
   describeBadItem,
@@ -46,7 +46,7 @@ export interface NodeS7Connection {
   isoConnectionState: number;
 }
 
-const WORD_MASK = 0xffff;
+const BYTE_MASK = 0xff;
 const CONNECTED = 4;
 /**
  * nodes7 gets a longer timeout than ours, so our own (clearer) timeout
@@ -70,8 +70,14 @@ const CALLBACKS = [
   "writeDoneCallback",
 ] as const;
 
-export function wordAddress(db: number, offset: number): string {
-  return `DB${db},WORD${offset}`;
+/** nodes7 address of a whole Merker byte: `MB20`. */
+export function merkerByteAddress(byte: number): string {
+  return `MB${byte}`;
+}
+
+/** nodes7 address of one Merker bit: `M10.3`. */
+export function merkerBitAddress(byte: number, bit: number): string {
+  return `M${byte}.${bit}`;
 }
 
 /**
@@ -118,9 +124,9 @@ export class NodeS7Link implements S7Link {
     );
   }
 
-  async readWords(db: number, offsets: readonly number[]): Promise<number[]> {
+  async readMerkerBytes(bytes: readonly number[]): Promise<number[]> {
     const conn = this.live();
-    const addresses = offsets.map((o) => wordAddress(db, o));
+    const addresses = bytes.map(merkerByteAddress);
     const key = addresses.join("|");
     if (key !== this.items) {
       conn.removeItems();
@@ -147,33 +153,39 @@ export class NodeS7Link implements S7Link {
       const value = values[address];
       if (typeof value !== "number") {
         this.dispose();
-        throw new S7Error("read_failed", `S7 read of ${address} gave no word`);
+        throw new S7Error("read_failed", `S7 read of ${address} gave no byte`);
       }
-      return value & WORD_MASK;
+      return value & BYTE_MASK;
     });
   }
 
-  async writeWord(db: number, offset: number, value: number): Promise<void> {
+  async writeMerkerBits(writes: readonly MerkerBitWrite[]): Promise<void> {
     const conn = this.live();
-    const address = wordAddress(db, offset);
+    const addresses = writes.map((w) => merkerBitAddress(w.byte, w.bit));
+    const label = addresses.join(", ");
     await this.guard(
       conn,
       new Promise<void>((resolve, reject) => {
-        const queued = conn.writeItems(address, value & WORD_MASK, (bad) => {
-          if (bad) {
-            reject(
-              new S7Error(
-                "write_failed",
-                `S7 write of ${address} was refused by the PLC`,
-              ),
-            );
-          } else resolve();
-        });
+        // nodes7 writes a bit only for the boolean true; a number 1 writes 0.
+        const queued = conn.writeItems(
+          addresses,
+          writes.map((w) => w.value === true),
+          (bad) => {
+            if (bad) {
+              reject(
+                new S7Error(
+                  "write_failed",
+                  `S7 write of ${label} was refused by the PLC`,
+                ),
+              );
+            } else resolve();
+          },
+        );
         if (queued !== 0) {
           reject(new S7Error("busy", "an S7 write is still running"));
         }
       }),
-      `S7 write of ${address} timed out after ${this.endpoint.timeoutMs} ms`,
+      `S7 write of ${label} timed out after ${this.endpoint.timeoutMs} ms`,
     );
   }
 

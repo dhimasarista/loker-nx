@@ -1,39 +1,68 @@
 import {
-  RegisterLink,
-  checkInt,
-  type RegisterLinkOptions,
-} from "./register-link.js";
+  plcAddressSchema,
+  type LockerId,
+  type PlcAddress,
+} from "@loker/contracts";
+import {
+  DEFAULT_MERKER_MAP,
+  REGISTER_SLOTS,
+  bitOf,
+  checkMerkerMap,
+  commandBits,
+  isSlot,
+  merkerLabel,
+  type MerkerBit,
+  type MerkerBitWrite,
+  type MerkerMap,
+} from "./merker-map.js";
 import type { S7Link } from "./s7-link.js";
-import { describeError } from "./types.js";
+import {
+  assertUnique,
+  describeError,
+  failure,
+  type DoorState,
+  type LockerDriver,
+  type ReadStateResult,
+  type UnlockResult,
+} from "./types.js";
 
-/** CMD is rewritten at least this often even when it did not change. */
-export const CMD_REFRESH_MS = 1000;
 /** First wait after a failed exchange; doubles up to MAX_BACKOFF_MS. */
 export const MIN_BACKOFF_MS = 1000;
 export const MAX_BACKOFF_MS = 10_000;
-/** A last CMD write on stop (OPEN_REQ cleared) may take at most this long. */
-const STOP_WRITE_MS = 1000;
-
-/** Where the two words live in the PLC: data block and byte offsets. */
-export type S7Words = {
-  readonly db: number;
-  readonly cmdOffset: number;
-  readonly fbOffset: number;
-};
+/** The PLC counts as online while an exchange succeeded within this window. */
+export const DEFAULT_ONLINE_MS = 10_000;
+/** A command bit that will not go back to 0 is written this many times. */
+export const CLEAR_ATTEMPTS = 3;
+/** Wait between two attempts to clear a command bit. */
+export const CLEAR_RETRY_MS = 200;
+/** Clearing the command bits on stop may take at most this long. */
+const STOP_CLEAR_MS = 1500;
 
 export type S7DriverLog = {
   info(message: string, context?: Readonly<Record<string, unknown>>): void;
   warn(message: string, context?: Readonly<Record<string, unknown>>): void;
+  error?(message: string, context?: Readonly<Record<string, unknown>>): void;
 };
 
-export type S7DriverOptions = RegisterLinkOptions &
-  S7Words & {
-    readonly link: S7Link;
-    readonly pollMs: number;
-    readonly log?: S7DriverLog;
-    readonly minBackoffMs?: number;
-    readonly maxBackoffMs?: number;
-  };
+/** A locker and where it sits on the PLC: `coil` is its slot 0..5 (bit). */
+export type MappedLocker = {
+  readonly id: LockerId;
+  readonly address: PlcAddress;
+};
+
+export type S7DriverOptions = Partial<MerkerMap> & {
+  readonly link: S7Link;
+  readonly pollMs: number;
+  readonly lockers?: readonly MappedLocker[];
+  readonly onlineMs?: number;
+  readonly log?: S7DriverLog;
+  readonly minBackoffMs?: number;
+  readonly maxBackoffMs?: number;
+  /** Injected for deterministic tests. Default Date.now. */
+  readonly clock?: () => number;
+  /** Runs fn once after ms, returns a cancel function. Default setTimeout. */
+  readonly schedule?: (fn: () => void, ms: number) => () => void;
+};
 
 export type S7LinkStatus = {
   readonly connected: boolean;
@@ -43,38 +72,81 @@ export type S7LinkStatus = {
   readonly lastErrorAt: number | null;
 };
 
+type LockerMap = {
+  readonly lockers: readonly MappedLocker[];
+  readonly byId: ReadonlyMap<LockerId, MappedLocker>;
+  readonly bySlot: ReadonlyMap<number, MappedLocker>;
+};
+
+type Sleep = { readonly wake: () => void };
+
 const silent: S7DriverLog = { info: () => undefined, warn: () => undefined };
 
+export const realSchedule = (fn: () => void, ms: number) => {
+  const timer = setTimeout(fn, ms);
+  return () => clearTimeout(timer);
+};
+
 /**
- * DRIVER=s7: loker-nx is the active S7 client and polls the PLC's data
- * block. Every `pollMs` one exchange reads CMD and FB in one request, feeds
- * FB to the register lifecycle and writes CMD when it changed, right after
- * (re)connecting, and at least every second (SYS_HB). A failed exchange
- * takes the link offline, closes it and retries after 1 s, doubling to
- * 10 s. Nothing ever throws out of the poll loop.
+ * DRIVER=s7: loker-nx is the active S7 client and talks to the PLC through
+ * Merker bits (docs/spesifikasi-s7-plc.md).
+ * - Every `pollMs` one exchange reads the door and occupied bytes (whole
+ *   bytes, split into one bit per locker). A failed exchange takes the link
+ *   offline, closes it and retries after 1 s, doubling to 10 s.
+ * - unlock() pulses one command bit: write 1, hold `pulseMs`, write 0. A
+ *   locker that is occupied gets the take bit, an empty one the store bit.
+ *   Pulses of one locker run one after the other; other bits of the byte are
+ *   never written. unlock() settles once the bit is back at 0.
+ * - A command bit stuck at 1 is a safety problem: clearing is retried, the
+ *   failure is logged loud and kept as the last error, and every reconnect
+ *   and every exchange clears what is still marked. All command bits are
+ *   cleared on connect and on stop.
+ * Nothing ever throws out of the poll loop.
  */
-export class S7Driver extends RegisterLink {
+export class S7Driver implements LockerDriver {
+  /** unlock() settles after the pulse, so the PLC loop must not await it in line. */
+  readonly waitsForAck = true;
   private readonly link: S7Link;
-  private readonly words: S7Words;
+  private readonly merker: MerkerMap;
   private readonly pollMs: number;
   private readonly log: S7DriverLog;
+  private readonly onlineMs: number;
   private readonly minBackoffMs: number;
   private readonly maxBackoffMs: number;
+  private readonly clock: () => number;
+  private readonly schedule: (fn: () => void, ms: number) => () => void;
+  private map: LockerMap;
   private running = false;
+  private stopping = false;
   private connected = false;
   private cancelNext: (() => void) | null = null;
   private inFlight: Promise<number> | null = null;
   private backoffMs = 0;
-  private lastWritten: number | null = null;
-  private lastWriteAt = Number.NEGATIVE_INFINITY;
+  private exchangedAt: number | null = null;
+  private down: string | null = null;
   private lastError: { message: string; at: number } | null = null;
+  private door: number | null = null;
+  private occupied: number | null = null;
+  private pulses: ReadonlyMap<LockerId, Promise<UnlockResult>> = new Map();
+  private sleeps: ReadonlySet<Sleep> = new Set();
+  /**
+   * Command bits that may still be 1 in the PLC (a failed write of the 1 or
+   * of the clearing 0), "M10.3". A pulse in progress is not listed: its own
+   * clear is what ends it.
+   */
+  private dirty: ReadonlyMap<string, MerkerBit> = new Map();
+  /** Serializes every call on the link (nodes7 runs one write at a time). */
+  private tail: Promise<unknown> = Promise.resolve();
 
   constructor(options: S7DriverOptions) {
-    super(options);
     this.link = options.link;
-    this.words = checkWords(options);
+    this.merker = checkMerkerMap({
+      ...DEFAULT_MERKER_MAP,
+      ...definedMerkerFields(options),
+    });
     this.pollMs = checkInt("pollMs", options.pollMs, options.pollMs);
     this.log = options.log ?? silent;
+    this.onlineMs = checkInt("onlineMs", options.onlineMs, DEFAULT_ONLINE_MS);
     this.minBackoffMs = checkInt(
       "minBackoffMs",
       options.minBackoffMs,
@@ -84,6 +156,14 @@ export class S7Driver extends RegisterLink {
       this.minBackoffMs,
       checkInt("maxBackoffMs", options.maxBackoffMs, MAX_BACKOFF_MS),
     );
+    this.clock = options.clock ?? Date.now;
+    this.schedule = options.schedule ?? realSchedule;
+    this.map = buildMap(options.lockers ?? []);
+  }
+
+  /** Swaps the locker map. A pulse already running finishes on its own bit. */
+  setLockers(lockers: readonly MappedLocker[]): void {
+    this.map = buildMap(lockers);
   }
 
   /**
@@ -99,72 +179,160 @@ export class S7Driver extends RegisterLink {
   }
 
   /**
-   * Stops polling, fails waiting unlocks, writes CMD once more without
-   * OPEN_REQ (best effort) and closes the connection.
+   * Stops polling, ends the pulses at once (their bits go back to 0), clears
+   * every command bit once more (best effort) and closes the connection.
    */
   async stop(): Promise<void> {
     this.running = false;
+    this.stopping = true;
     this.cancelNext?.();
     this.cancelNext = null;
+    for (const sleep of this.sleeps) sleep.wake();
     await this.inFlight;
-    this.close();
+    await Promise.allSettled([...this.pulses.values()]);
     if (this.connected) {
       await withTimeout(
-        this.link.writeWord(
-          this.words.db,
-          this.words.cmdOffset,
-          this.cmdWord(),
-        ),
-        STOP_WRITE_MS,
-      ).catch(() => undefined);
+        this.exclusive(() => this.link.writeMerkerBits(this.clearAll())),
+        STOP_CLEAR_MS,
+      ).catch((error: unknown) =>
+        this.logError("could not clear the command bits on stop", {
+          error: describeError(error),
+        }),
+      );
     }
     this.connected = false;
     await this.link.close().catch(() => undefined);
+    this.stopping = false;
   }
 
   status(): S7LinkStatus {
     return {
       connected: this.connected,
-      lastExchangeAt: this.lastExchangeAt(),
+      lastExchangeAt: this.exchangedAt,
       lastError: this.lastError?.message ?? null,
       lastErrorAt: this.lastError?.at ?? null,
     };
   }
 
-  /** One exchange; resolves with the delay before the next. Never rejects. */
-  async exchange(): Promise<number> {
-    const { db, cmdOffset, fbOffset } = this.words;
-    try {
-      if (!this.connected) {
-        await this.link.connect();
-        this.connected = true;
-        // A fresh connection rewrites CMD: OPEN_REQ as we hold them now.
-        this.lastWritten = null;
-        this.log.info("S7 link connected");
-      }
-      const [, fb] = await this.link.readWords(db, [cmdOffset, fbOffset]);
-      if (fb === undefined) throw new Error("FB missing from the S7 read");
-      this.feedback(fb);
-      await this.writeCmdIfDue();
-      this.exchanged();
-      if (this.backoffMs > 0) this.log.info("S7 link back online");
-      this.backoffMs = 0;
-      return this.pollMs;
-    } catch (error) {
-      return this.fail(describeError(error));
-    }
+  /** Epoch ms of the last complete exchange, null before the first one. */
+  lastExchangeAt(): number | null {
+    return this.exchangedAt;
   }
 
-  private async writeCmdIfDue(): Promise<void> {
-    const cmd = this.cmdWord();
-    const now = this.clock();
-    if (cmd === this.lastWritten && now - this.lastWriteAt < CMD_REFRESH_MS) {
-      return;
+  unlock(lockerId: LockerId, deadline?: Date): Promise<UnlockResult> {
+    const locker = this.map.byId.get(lockerId);
+    if (!locker) {
+      return Promise.resolve(
+        failure("unknown_locker", `unknown locker ${lockerId}`),
+      );
     }
-    const { db, cmdOffset } = this.words;
-    await this.link.writeWord(db, cmdOffset, cmd);
-    this.lastWritten = cmd;
-    this.lastWriteAt = now;
+    const running = this.pulses.get(lockerId);
+    if (running) return running;
+    const down = this.offlineReason();
+    if (down) return Promise.resolve(failure("offline", down));
+    if (deadline && deadline.getTime() <= this.clock()) {
+      return Promise.resolve(
+        failure("io_error", "unlock deadline already passed"),
+      );
+    }
+    const stuck = this.stuckBitOf(locker.address.coil);
+    if (stuck) {
+      return Promise.resolve(
+        failure(
+          "io_error",
+          `command bit ${stuck} is still 1 after a failed clear; it is retried on every exchange`,
+        ),
+      );
+    }
+    return this.startPulse(locker);
+  }
+
+  async readState(): Promise<ReadStateResult> {
+    const down = this.offlineReason();
+    if (down) return failure("offline", down);
+    const states = this.map.lockers.map((l) => ({
+      lockerId: l.id,
+      door: this.doorOf(l.address.coil),
+    }));
+    return { ok: true, states };
+  }
+
+  /**
+   * Sistem page: pulses the command bit of a slot like the Open button and
+   * waits for the bit to be back at 0. Throws when that did not work.
+   */
+  async requestOpen(slot: number): Promise<void> {
+    const locker = this.map.bySlot.get(slot);
+    if (!locker) throw new Error(`register slot ${slot} has no locker`);
+    const result = await this.unlock(locker.id);
+    if (!result.ok) throw new Error(`${result.code}: ${result.message}`);
+  }
+
+  /**
+   * Sistem page: entry i is the door bit (1 = open) of slot `slot + i` from
+   * the last read. Throws while the PLC is offline or nothing was read yet.
+   */
+  async readDoorBits(slot: number, count: number): Promise<boolean[]> {
+    const down = this.offlineReason();
+    if (down) throw new Error(`offline: ${down}`);
+    const door = this.door;
+    if (door === null) {
+      throw new Error("the door byte has not been read from the PLC yet");
+    }
+    return Array.from({ length: count }, (_, i) => {
+      const s = slot + i;
+      return isSlot(s) && bitOf(door, s);
+    });
+  }
+
+  /** One exchange; resolves with the delay before the next. Never rejects. */
+  exchange(): Promise<number> {
+    return this.exclusive(async () => {
+      try {
+        await this.connectLocked();
+        await this.clearDirtyLocked();
+        const [door, occupied] = await this.link.readMerkerBytes([
+          this.merker.doorByte,
+          this.merker.occupiedByte,
+        ]);
+        if (door === undefined || occupied === undefined) {
+          throw new Error("the Merker bytes are missing from the S7 read");
+        }
+        this.door = door;
+        this.occupied = occupied;
+        this.exchangedAt = this.clock();
+        this.down = null;
+        if (this.backoffMs > 0) this.log.info("S7 link back online");
+        this.backoffMs = 0;
+        return this.pollMs;
+      } catch (error) {
+        return this.fail(describeError(error));
+      }
+    });
+  }
+
+  /** Connects when needed; a fresh connection starts with every command bit at 0. */
+  private async connectLocked(): Promise<void> {
+    if (this.connected) return;
+    await this.link.connect();
+    this.connected = true;
+    this.log.info("S7 link connected");
+    await this.link.writeMerkerBits(this.clearAll());
+    this.dirty = new Map();
+  }
+
+  private async clearDirtyLocked(): Promise<void> {
+    if (this.dirty.size === 0) return;
+    const writes = [...this.dirty.values()].map((b) => ({
+      ...b,
+      value: false,
+    }));
+    await this.link.writeMerkerBits(writes);
+    this.dirty = new Map();
+  }
+
+  private clearAll(): MerkerBitWrite[] {
+    return commandBits(this.merker).map((b) => ({ ...b, value: false }));
   }
 
   private async fail(message: string): Promise<number> {
@@ -172,15 +340,155 @@ export class S7Driver extends RegisterLink {
     this.backoffMs = first
       ? this.minBackoffMs
       : Math.min(this.maxBackoffMs, this.backoffMs * 2);
-    this.lastError = { message, at: this.clock() };
-    this.linkDown(message);
-    this.connected = false;
+    await this.dropLink(message);
     const context = { error: message, retryInMs: this.backoffMs };
     // Once per failure streak at warn level; the retries are quieter.
     if (first) this.log.warn("S7 link failed", context);
     else this.log.info("S7 link retry failed", context);
-    await this.link.close().catch(() => undefined);
     return this.backoffMs;
+  }
+
+  /** Offline with this reason, door and occupied bytes forgotten. */
+  private async dropLink(message: string): Promise<void> {
+    this.lastError = { message, at: this.clock() };
+    this.down = message;
+    this.door = null;
+    this.occupied = null;
+    this.connected = false;
+    await this.link.close().catch(() => undefined);
+  }
+
+  private startPulse(locker: MappedLocker): Promise<UnlockResult> {
+    const slot = locker.address.coil;
+    const take = this.occupied !== null && bitOf(this.occupied, slot);
+    const bit: MerkerBit = {
+      byte: take ? this.merker.takeByte : this.merker.storeByte,
+      bit: slot,
+    };
+    const job = this.pulse(bit).finally(() => {
+      const next = new Map(this.pulses);
+      next.delete(locker.id);
+      this.pulses = next;
+    });
+    this.pulses = new Map(this.pulses).set(locker.id, job);
+    return job;
+  }
+
+  /** Write 1, hold, write 0. Never rejects. */
+  private async pulse(bit: MerkerBit): Promise<UnlockResult> {
+    const label = merkerLabel(bit);
+    try {
+      await this.exclusive(async () => {
+        if (!this.connected) throw new Error("S7 not connected");
+        await this.link.writeMerkerBits([{ ...bit, value: true }]);
+      });
+    } catch (error) {
+      const message = `S7 write of ${label} failed: ${describeError(error)}`;
+      // The PLC may or may not have taken the 1: the next connect clears it.
+      this.markDirty(label, bit);
+      await this.exclusive(() => this.dropLink(message));
+      this.log.warn("S7 command pulse failed", { error: message });
+      return failure("io_error", message);
+    }
+    const held = await this.hold(this.merker.pulseMs);
+    const cleared = await this.clearBit(bit);
+    if (!cleared.ok) return failure("io_error", cleared.message);
+    if (!held) return failure("offline", "PLC link stopped");
+    return { ok: true };
+  }
+
+  /** Writes 0 to a command bit, retrying; the loud failure is returned. */
+  private async clearBit(
+    bit: MerkerBit,
+  ): Promise<{ ok: true } | { ok: false; message: string }> {
+    const label = merkerLabel(bit);
+    let reason = "";
+    for (let attempt = 1; attempt <= CLEAR_ATTEMPTS; attempt++) {
+      try {
+        await this.exclusive(async () => {
+          await this.connectLocked();
+          await this.link.writeMerkerBits([{ ...bit, value: false }]);
+        });
+        const next = new Map(this.dirty);
+        next.delete(label);
+        this.dirty = next;
+        return { ok: true };
+      } catch (error) {
+        reason = describeError(error);
+        await this.exclusive(() => this.dropLink(reason));
+        this.log.warn("clearing a command bit failed", {
+          bit: label,
+          attempt,
+          error: reason,
+        });
+        if (attempt < CLEAR_ATTEMPTS) await this.hold(CLEAR_RETRY_MS);
+      }
+    }
+    const message = `command bit ${label} could NOT be cleared after ${CLEAR_ATTEMPTS} attempts (${reason}); it may be stuck at 1 in the PLC and is retried on every exchange`;
+    this.markDirty(label, bit);
+    this.lastError = { message, at: this.clock() };
+    this.logError(message, { bit: label });
+    return { ok: false, message };
+  }
+
+  private markDirty(label: string, bit: MerkerBit): void {
+    this.dirty = new Map(this.dirty).set(label, bit);
+  }
+
+  private logError(
+    message: string,
+    context?: Readonly<Record<string, unknown>>,
+  ): void {
+    if (this.log.error) this.log.error(message, context);
+    else this.log.warn(message, context);
+  }
+
+  private stuckBitOf(slot: number): string | null {
+    for (const [label, bit] of this.dirty) {
+      if (bit.bit === slot) return label;
+    }
+    return null;
+  }
+
+  /** Waits `ms`; false when stop() cut it short. */
+  private hold(ms: number): Promise<boolean> {
+    if (this.stopping) return Promise.resolve(false);
+    return new Promise<boolean>((resolve) => {
+      const sleep: Sleep = { wake: () => finish(false) };
+      const cancel = this.schedule(() => finish(true), ms);
+      const finish = (held: boolean): void => {
+        cancel();
+        const next = new Set(this.sleeps);
+        next.delete(sleep);
+        this.sleeps = next;
+        resolve(held);
+      };
+      this.sleeps = new Set(this.sleeps).add(sleep);
+    });
+  }
+
+  private exclusive<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.tail.then(job, job);
+    this.tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  private offlineReason(): string | null {
+    if (this.down) return this.down;
+    const last = this.exchangedAt;
+    if (last === null) return "no exchange with the PLC yet";
+    if (this.clock() - last >= this.onlineMs) {
+      return `no successful exchange with the PLC within ${this.onlineMs} ms`;
+    }
+    return null;
+  }
+
+  private doorOf(slot: number): DoorState {
+    if (this.door === null) return "unknown";
+    return bitOf(this.door, slot) ? "open" : "closed";
   }
 
   private async loop(): Promise<void> {
@@ -195,28 +503,54 @@ export class S7Driver extends RegisterLink {
   }
 }
 
-const MAX_OFFSET = 65_534;
-const MAX_DB = 65_535;
+function definedMerkerFields(options: Partial<MerkerMap>): Partial<MerkerMap> {
+  const { storeByte, takeByte, doorByte, occupiedByte, pulseMs } = options;
+  return {
+    ...(storeByte !== undefined ? { storeByte } : {}),
+    ...(takeByte !== undefined ? { takeByte } : {}),
+    ...(doorByte !== undefined ? { doorByte } : {}),
+    ...(occupiedByte !== undefined ? { occupiedByte } : {}),
+    ...(pulseMs !== undefined ? { pulseMs } : {}),
+  };
+}
 
-function checkWords(words: S7Words): S7Words {
-  const { db, cmdOffset, fbOffset } = words;
-  if (!Number.isSafeInteger(db) || db < 1 || db > MAX_DB) {
-    throw new RangeError(`db must be 1..${MAX_DB}, got ${db}`);
+function checkInt(
+  name: string,
+  value: number | undefined,
+  fallback: number,
+): number {
+  const v = value ?? fallback;
+  if (!Number.isSafeInteger(v) || v < 1) {
+    throw new RangeError(`${name} must be an integer >= 1, got ${v}`);
   }
-  for (const [name, value] of [
-    ["cmdOffset", cmdOffset],
-    ["fbOffset", fbOffset],
-  ] as const) {
-    if (!Number.isSafeInteger(value) || value < 0 || value > MAX_OFFSET) {
-      throw new RangeError(`${name} must be 0..${MAX_OFFSET}, got ${value}`);
+  return v;
+}
+
+/** The locker's coil column is its slot (bit) 0..5. */
+function buildMap(lockers: readonly MappedLocker[]): LockerMap {
+  for (const locker of lockers) {
+    if (!plcAddressSchema.safeParse(locker.address).success) {
+      throw new RangeError(`invalid PLC address for locker ${locker.id}`);
+    }
+    if (!isSlot(locker.address.coil)) {
+      throw new RangeError(
+        `coil ${locker.address.coil} of locker ${locker.id} is not a register slot 0..${REGISTER_SLOTS - 1}`,
+      );
     }
   }
-  if (Math.abs(cmdOffset - fbOffset) < 2) {
-    throw new RangeError(
-      `CMD (offset ${cmdOffset}) and FB (offset ${fbOffset}) overlap`,
-    );
-  }
-  return { db, cmdOffset, fbOffset };
+  assertUnique(
+    lockers.map((l) => l.id),
+    "locker id",
+  );
+  assertUnique(
+    lockers.map((l) => l.address.coil),
+    "register slot",
+  );
+  return {
+    lockers,
+    byId: new Map(lockers.map((l) => [l.id, l])),
+    bySlot: new Map(lockers.map((l) => [l.address.coil, l])),
+  };
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

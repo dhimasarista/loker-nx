@@ -35,7 +35,7 @@ describe("NodeS7Link with the real nodes7 (smoke)", () => {
     expect((error as S7Error).code).toBe("connect_failed");
     expect((error as S7Error).message).toMatch(/ECONNREFUSED/);
     expect(Date.now() - started).toBeLessThan(3000);
-    await expect(link.readWords(10, [0, 2])).rejects.toMatchObject({
+    await expect(link.readMerkerBytes([20, 21])).rejects.toMatchObject({
       code: "not_connected",
     });
     await link.close();
@@ -106,43 +106,41 @@ function fakeConnection(
 }
 
 describe("NodeS7Link over a scripted connection", () => {
-  it("reads words by DB address and adds the items once", async () => {
+  it("reads Merker bytes by MB address and adds the items once", async () => {
     const { conn, calls } = fakeConnection({
-      read: (cb) => cb(false, { "DB10,WORD0": 0x8001, "DB10,WORD2": 0x1000c }),
+      read: (cb) => cb(false, { MB20: 0x81, MB21: 0x108 }),
     });
     const link = new NodeS7Link(endpoint(102), () => conn);
     await link.connect();
-    expect(await link.readWords(10, [0, 2])).toEqual([0x8001, 0x000c]);
-    await link.readWords(10, [0, 2]);
-    expect(calls.filter((c) => c.startsWith("add"))).toEqual([
-      "add DB10,WORD0,DB10,WORD2",
-    ]);
+    expect(await link.readMerkerBytes([20, 21])).toEqual([0x81, 0x08]);
+    await link.readMerkerBytes([20, 21]);
+    expect(calls.filter((c) => c.startsWith("add"))).toEqual(["add MB20,MB21"]);
     expect(calls[0]).toBe("connect 127.0.0.1:102 r0s1");
   });
 
   it("rejects a bad quality read and disposes the connection", async () => {
     const { conn, calls } = fakeConnection({
-      read: (cb) => cb(true, { "DB10,WORD0": 5, "DB10,WORD2": "BAD 255" }),
+      read: (cb) => cb(true, { MB20: 5, MB21: "BAD 255" }),
     });
     const link = new NodeS7Link(endpoint(102), () => conn);
     await link.connect();
-    await expect(link.readWords(10, [0, 2])).rejects.toThrow(
-      /DB10,WORD2: no data returned/,
+    await expect(link.readMerkerBytes([20, 21])).rejects.toThrow(
+      /MB21: no data returned/,
     );
     expect(calls.at(-1)).toBe("cleanup");
-    await expect(link.writeWord(10, 0, 1)).rejects.toMatchObject({
-      code: "not_connected",
-    });
+    await expect(
+      link.writeMerkerBits([{ byte: 10, bit: 0, value: true }]),
+    ).rejects.toMatchObject({ code: "not_connected" });
   });
 
   it("rejects a read that gives no number", async () => {
     const { conn } = fakeConnection({ read: (cb) => cb(false, {}) });
     const link = new NodeS7Link(endpoint(102), () => conn);
     await link.connect();
-    await expect(link.readWords(10, [0])).rejects.toThrow(/gave no word/);
+    await expect(link.readMerkerBytes([20])).rejects.toThrow(/gave no byte/);
   });
 
-  it("writes a masked word and reports a refused write", async () => {
+  it("writes bits as booleans and reports a refused write", async () => {
     let bad = false;
     const { conn, calls } = fakeConnection({
       write: (cb) => {
@@ -152,28 +150,31 @@ describe("NodeS7Link over a scripted connection", () => {
     });
     const link = new NodeS7Link(endpoint(102), () => conn);
     await link.connect();
-    await link.writeWord(10, 0, 0x18001);
-    expect(calls).toContain("write DB10,WORD0=32769");
+    await link.writeMerkerBits([
+      { byte: 10, bit: 3, value: true },
+      { byte: 11, bit: 0, value: false },
+    ]);
+    expect(calls).toContain("write M10.3,M11.0=true,false");
     bad = true;
-    await expect(link.writeWord(10, 0, 1)).rejects.toMatchObject({
-      code: "write_failed",
-    });
+    await expect(
+      link.writeMerkerBits([{ byte: 10, bit: 3, value: false }]),
+    ).rejects.toMatchObject({ code: "write_failed" });
   });
 
   it("rejects a write nodes7 did not queue", async () => {
     const { conn } = fakeConnection({ write: () => 1 });
     const link = new NodeS7Link(endpoint(102), () => conn);
     await link.connect();
-    await expect(link.writeWord(10, 0, 1)).rejects.toMatchObject({
-      code: "busy",
-    });
+    await expect(
+      link.writeMerkerBits([{ byte: 10, bit: 0, value: true }]),
+    ).rejects.toMatchObject({ code: "busy" });
   });
 
   it("times out a read that never calls back", async () => {
     const { conn, calls } = fakeConnection({ read: () => undefined });
     const link = new NodeS7Link(endpoint(102, 50), () => conn);
     await link.connect();
-    await expect(link.readWords(10, [0])).rejects.toMatchObject({
+    await expect(link.readMerkerBytes([20])).rejects.toMatchObject({
       code: "timeout",
     });
     expect(calls.at(-1)).toBe("cleanup");

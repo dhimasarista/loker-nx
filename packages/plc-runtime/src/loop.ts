@@ -36,11 +36,17 @@ export function describeIdentity(
   if (config.driver === "simulated") {
     return { driver: "simulated", endpoint: "simulator", s7: null };
   }
-  const { host, port, rack, slot, db, cmdOffset, fbOffset } = config.s7;
+  const { host, port, rack, slot, ...merker } = config.s7;
   return {
     driver: "s7",
     endpoint: `s7 ${host ?? "?"}:${port} rack ${rack} slot ${slot}`,
-    s7: { db, cmdOffset, fbOffset },
+    s7: {
+      storeByte: merker.storeByte,
+      takeByte: merker.takeByte,
+      doorByte: merker.doorByte,
+      occupiedByte: merker.occupiedByte,
+      pulseMs: merker.pulseMs,
+    },
   };
 }
 
@@ -61,11 +67,6 @@ export type PlcLoopOptions = {
   readonly getRawIo?: () => Promise<RawIo>;
   readonly identity?: PlcIdentity;
   readonly lockersLoaded?: () => number;
-  /**
-   * Run at the start of every tick, e.g. to publish which lockers are in
-   * use (IN_USE bits for the PLC's LEDs). A throw is logged, the tick goes on.
-   */
-  readonly refreshIndicators?: () => void;
   /** DRIVER=s7: the last complete exchange (ISO time), stored with the info. */
   readonly lastExchange?: () => string | null;
   /**
@@ -110,7 +111,6 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
   let reportedExchange: string | null = null;
   /** Unlocks of a waitsForAck driver, running beside the loop. */
   let waiting: ReadonlySet<Promise<void>> = new Set();
-  let indicatorsFailing = false;
   const owner =
     options.owner ?? `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`;
   /** Whether this loop wrote the last heartbeat; false = standing by. */
@@ -142,22 +142,6 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
       now().getTime() - infoAt >= INFO_REFRESH_MS &&
       options.lastExchange() !== reportedExchange
     );
-  };
-
-  const refreshIndicators = (): void => {
-    if (!options.refreshIndicators) return;
-    try {
-      options.refreshIndicators();
-      indicatorsFailing = false;
-    } catch (error) {
-      // Once per failure streak: the tick runs every pollMs.
-      if (!indicatorsFailing) {
-        log.warn("cannot refresh locker indicators", {
-          error: describeError(error),
-        });
-      }
-      indicatorsFailing = true;
-    }
   };
 
   const syncDoors = async (driver: LockerDriver): Promise<void> => {
@@ -308,7 +292,6 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
         writeInfo();
       }
       const driver = await getDriver();
-      refreshIndicators();
       if (infoDue()) writeInfo();
       if (driver) {
         await syncDoors(driver);

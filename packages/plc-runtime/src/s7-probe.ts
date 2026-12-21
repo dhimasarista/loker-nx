@@ -1,23 +1,38 @@
-import { NodeS7Link, wordAddress, type S7Endpoint } from "./s7-client.js";
+import {
+  DEFAULT_DOOR_BYTE,
+  DEFAULT_OCCUPIED_BYTE,
+  DEFAULT_STORE_BYTE,
+  DEFAULT_TAKE_BYTE,
+} from "@loker/drivers";
+import { NodeS7Link, merkerByteAddress, type S7Endpoint } from "./s7-client.js";
 
 /** Read-only view of the PLC the probe needs; never writes. */
 export interface ProbeLink {
   connect(): Promise<void>;
-  readWords(db: number, offsets: readonly number[]): Promise<number[]>;
+  readMerkerBytes(bytes: readonly number[]): Promise<number[]>;
   close(): Promise<void>;
 }
 
 export type ProbeOptions = {
   readonly endpoint: S7Endpoint;
-  readonly db: number;
-  readonly cmd: number;
-  readonly fb: number;
+  readonly store: number;
+  readonly take: number;
+  readonly door: number;
+  readonly occupied: number;
 };
 
-const DEFAULTS = { port: 102, rack: 0, slot: 1, db: 10, cmd: 0, fb: 2 };
+const DEFAULTS = {
+  port: 102,
+  rack: 0,
+  slot: 1,
+  store: DEFAULT_STORE_BYTE,
+  take: DEFAULT_TAKE_BYTE,
+  door: DEFAULT_DOOR_BYTE,
+  occupied: DEFAULT_OCCUPIED_BYTE,
+};
 const DEFAULT_TIMEOUT_MS = 3000;
 const HELP =
-  "usage: pnpm s7:probe -- --host IP [--db 10] [--rack 0] [--slot 1] [--cmd 0] [--fb 2] [--port 102] [--timeout 3000]";
+  "usage: pnpm s7:probe -- --host IP [--rack 0] [--slot 1] [--port 102] [--store 10] [--take 11] [--door 20] [--occupied 21] [--timeout 3000]";
 
 function toInt(name: string, raw: string | undefined, min: number): number {
   const value = Number(raw);
@@ -50,43 +65,48 @@ export function parseProbeArgs(argv: readonly string[]): ProbeOptions {
         ? toInt("timeout", flags.get("timeout"), 1)
         : DEFAULT_TIMEOUT_MS,
     },
-    db: num("db", 1),
-    cmd: num("cmd", 0),
-    fb: num("fb", 0),
+    store: num("store", 0),
+    take: num("take", 0),
+    door: num("door", 0),
+    occupied: num("occupied", 0),
   };
 }
 
-function hex16(value: number): string {
-  return `0x${value.toString(16).toUpperCase().padStart(4, "0")}`;
+function describeByte(value: number): string {
+  const hex = value.toString(16).toUpperCase().padStart(2, "0");
+  return `${value} (0x${hex}, ${value.toString(2).padStart(8, "0")})`;
 }
 
 /**
- * Connects and reads Cmd and Fb once (each item on its own connection, so
- * one bad item cannot hide the other) and prints the result. Returns the
- * exit code: 0 when every item read, 1 otherwise.
+ * Connects and reads the four Merker bytes once (each item on its own
+ * connection, so one bad item cannot hide the others) and prints one OK or
+ * FAIL line per item. It never writes. Returns the exit code: 0 when every
+ * item read, 1 otherwise.
  */
 export async function runProbe(
   options: ProbeOptions,
   makeLink: (endpoint: S7Endpoint) => ProbeLink,
   print: (line: string) => void,
 ): Promise<number> {
-  const { endpoint, db } = options;
+  const { endpoint } = options;
   print(
     `S7 probe ${endpoint.host}:${endpoint.port} rack ${endpoint.rack} slot ${endpoint.slot} (read only)`,
   );
   const items = [
-    { name: "Cmd", offset: options.cmd },
-    { name: "Fb", offset: options.fb },
+    { name: "Store cmd", byte: options.store },
+    { name: "Take cmd ", byte: options.take },
+    { name: "Door     ", byte: options.door },
+    { name: "Occupied ", byte: options.occupied },
   ];
-  print(`items: ${items.map((i) => wordAddress(db, i.offset)).join(", ")}`);
+  print(`items: ${items.map((i) => merkerByteAddress(i.byte)).join(", ")}`);
   let failed = false;
-  for (const { name, offset } of items) {
-    const item = wordAddress(db, offset);
+  for (const { name, byte } of items) {
+    const item = merkerByteAddress(byte);
     const link = makeLink(endpoint);
     try {
       await link.connect();
-      const [value = 0] = await link.readWords(db, [offset]);
-      print(`OK   ${name} ${item} = ${value} (${hex16(value)})`);
+      const [value = 0] = await link.readMerkerBytes([byte]);
+      print(`OK   ${name} ${item} = ${describeByte(value)}`);
     } catch (error) {
       failed = true;
       const text = error instanceof Error ? error.message : String(error);

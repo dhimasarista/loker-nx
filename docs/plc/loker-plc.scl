@@ -1,19 +1,23 @@
 // =============================================================================
 // loker-nx : PLC program for 6 lockers (Siemens S7-1200 / S7-1500, TIA Portal)
-// Transport: Siemens S7 (S7comm, ISO-on-TCP port 102, PUT/GET).
+// Transport: Siemens S7 (S7comm, ISO-on-TCP port 102, PUT/GET), Merker bits.
 // Contract: docs/spesifikasi-s7-plc.md
 //
-//   "dbLoker".Cmd  DB10.DBW0  written by loker-nx (PUT), read by this program
-//   "dbLoker".Fb   DB10.DBW2  written by this program, read by loker-nx (GET)
+//   %M10.0 .. %M10.5   store command, written by loker-nx (500 ms pulse)
+//   %M11.0 .. %M11.5   take command,  written by loker-nx (500 ms pulse)
+//   %M20.0 .. %M20.5   door feedback, written by this program (1 = door OPEN)
+//   %M21.0 .. %M21.5   occupied,      written by this program (1 = occupied)
+//   bit n = locker n+1
 //
 // loker-nx is the active S7 client. This program has NO communication
-// instructions: no TCON, no MB_CLIENT, no PUT/GET blocks. The CPU must
-// permit PUT/GET (CPU properties > Protection & Security > Connection
-// mechanisms) and dbLoker must keep standard (non-optimized) access.
+// instructions: no TCON, no MB_CLIENT, no PUT/GET blocks, and NO data block
+// is shared with loker-nx, so "Optimized block access" does not matter. The
+// CPU must permit PUT/GET (CPU properties > Protection & Security >
+// Connection mechanisms).
 //
-// STATUS: written without access to TIA Portal. It has NOT been compiled.
-// Expect small adjustments (parameter types, names). Report every compiler
-// message verbatim so the source can be corrected.
+// STATUS: written without access to TIA Portal. It has NEVER been compiled.
+// Expect small adjustments (parameter types, names, Retain settings). Report
+// every compiler message verbatim so the source can be corrected.
 //
 // Import: Project tree > External source files > Add new external file >
 // select this file > right click > Generate blocks from source.
@@ -21,99 +25,79 @@
 // =============================================================================
 
 // -----------------------------------------------------------------------------
-// Global data block, number 10. Standard (non-optimized) access: loker-nx
-// reads and writes it by byte offset, so Cmd and Fb must stay the first two
-// variables (offsets 0.0 and 2.0). NON_RETAIN: Cmd starts at 0 after power-up.
-// If you give it another number, set S7_DB on the loker-nx Sistem page.
-// -----------------------------------------------------------------------------
-DATA_BLOCK "dbLoker"
-{ S7_Optimized_Access := 'FALSE' }
-VERSION : 0.1
-NON_RETAIN
-   STRUCT
-      Cmd : Word;                       // offset 0: written by loker-nx, read here only
-      Fb : Word;                        // offset 2: written here every scan, read by loker-nx
-      Diag : Struct                     // offset 4: for the PLC programmer, loker-nx ignores it
-         LinkOk : Bool;                 // loker-nx heartbeat (SYS_HB) is alive
-         Scans : UDInt;                 // FB_LokerLogic calls since power-up
-      END_STRUCT;
-   END_STRUCT;
-
-BEGIN
-END_DATA_BLOCK
-
-
-// -----------------------------------------------------------------------------
-// One locker: open handshake, solenoid pulse, LED, door polarity.
-// Unchanged from the Modbus version: only the transport changed.
+// One locker. A rising edge of CmdStore or CmdTake starts one solenoid pulse
+// of 2 s (owned by the PLC; loker-nx only sends the 500 ms command pulse).
+// CmdStore marks the locker occupied, CmdTake marks it free. Commands that
+// arrive while the solenoid pulse runs are ignored. The LED shows occupied
+// (assumption: confirm with the PLC programmer).
 // -----------------------------------------------------------------------------
 FUNCTION_BLOCK "FB_Locker"
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.1
+VERSION : 0.2
    VAR_INPUT
-      Req : Bool;           // OPEN_REQ_n from Cmd
-      InUse : Bool;         // IN_USE_n from Cmd
-      LinkOk : Bool;        // loker-nx heartbeat is alive
-      DoorSwitch : Bool;    // raw limit switch input
+      CmdStore : Bool;      // %M10.x from loker-nx
+      CmdTake : Bool;       // %M11.x from loker-nx
+      DoorSwitch : Bool;    // raw limit switch input %I0.x
       InvertDoor : Bool;    // TRUE if the switch input is 1 while the door is CLOSED
    END_VAR
 
    VAR_OUTPUT
-      Ack : Bool;           // OPEN_ACK_n to Fb
-      DoorOpen : Bool;      // DOOR_OPEN_n to Fb (1 = door open)
-      Solenoid : Bool;      // output: solenoid
-      Led : Bool;           // output: in-use LED
+      Solenoid : Bool;      // %Q0.x
+      Led : Bool;           // %Q1.x
+      DoorOpen : Bool;      // %M20.x (1 = door open)
+      Occupied : Bool;      // %M21.x (1 = locker occupied)
    END_VAR
 
    VAR
-      state : Int;          // 0 idle, 1 pulse running, 2 waiting for REQ = 0
+      storeEdge : R_TRIG;
+      takeEdge : R_TRIG;
       pulse : TON_TIME;
+      pulsing : Bool;
+      occupiedLatch : Bool; // must survive power loss: set Retain in iDB_LokerLogic
    END_VAR
 
 BEGIN
-   // Solenoid pulse of 2 s, owned by the PLC.
-   #pulse(IN := (#state = 1), PT := T#2s);
+   #storeEdge(CLK := #CmdStore);
+   #takeEdge(CLK := #CmdTake);
+   #pulse(IN := #pulsing, PT := T#2s);
 
-   CASE #state OF
-      0:  // idle
-         #Ack := FALSE;
-         IF #Req AND #LinkOk THEN
-            #state := 1;
-         END_IF;
-      1:  // pulse running; a link loss does not cut a pulse short
-         IF #pulse.Q THEN
-            #state := 2;
-         END_IF;
-      2:  // acknowledged; hold ACK until loker-nx drops REQ
-         #Ack := TRUE;
-         IF NOT #Req THEN
-            #state := 0;
-         END_IF;
-      ELSE
-         #state := 0;
-   END_CASE;
+   IF #pulsing THEN
+      IF #pulse.Q THEN
+         #pulsing := FALSE;
+      END_IF;
+   ELSIF #storeEdge.Q THEN
+      #pulsing := TRUE;
+      #occupiedLatch := TRUE;
+   ELSIF #takeEdge.Q THEN
+      #pulsing := TRUE;
+      #occupiedLatch := FALSE;
+   END_IF;
 
-   #Solenoid := (#state = 1);
-   #Led := #InUse AND #LinkOk;
+   #Solenoid := #pulsing;
+   #Occupied := #occupiedLatch;
+   #Led := #occupiedLatch;
    #DoorOpen := #DoorSwitch XOR #InvertDoor;
 END_FUNCTION_BLOCK
 
 
 // -----------------------------------------------------------------------------
-// Heartbeats + six lockers on dbLoker.Cmd / dbLoker.Fb. Call every OB1 cycle.
+// Six lockers. Call every OB1 cycle (see OB1-main.scl for the I/O wiring).
 // -----------------------------------------------------------------------------
 FUNCTION_BLOCK "FB_LokerLogic"
 { S7_Optimized_Access := 'TRUE' }
-VERSION : 0.1
+VERSION : 0.2
    VAR_INPUT
       DoorSwitch : Array[1..6] of Bool;   // raw limit switch inputs I0.0 .. I0.5
+      CmdStore : Array[1..6] of Bool;     // M10.0 .. M10.5
+      CmdTake : Array[1..6] of Bool;      // M11.0 .. M11.5
       InvertDoor : Bool;                  // see FB_Locker
    END_VAR
 
    VAR_OUTPUT
       Solenoid : Array[1..6] of Bool;     // Q0.0 .. Q0.5
-      Led : Array[1..6] of Bool;          // Q0.6, Q0.7, Q1.0, Q1.1, Q8.0, Q8.1
-      LinkOk : Bool;
+      Led : Array[1..6] of Bool;          // Q1.0 .. Q1.5
+      DoorOpen : Array[1..6] of Bool;     // M20.0 .. M20.5
+      Occupied : Array[1..6] of Bool;     // M21.0 .. M21.5
    END_VAR
 
    VAR
@@ -123,78 +107,33 @@ VERSION : 0.1
       L4 : "FB_Locker";
       L5 : "FB_Locker";
       L6 : "FB_Locker";
-      hbTimer : TON_TIME;       // PLC heartbeat generator
-      linkTimer : TON_TIME;     // loker-nx heartbeat watchdog
-      hb : Bool;                // PLC_HB (bit 15 of Fb)
-      prevSysHb : Bool;
-      hbSeen : Bool;            // SYS_HB changed at least once since power-up
-      cmd : Word;               // Cmd as read at the start of this scan
-   END_VAR
-
-   VAR_TEMP
-      fbWord : Word;
-      sysHb : Bool;
    END_VAR
 
 BEGIN
-   // --- 1. one snapshot of Cmd per scan --------------------------------------
-   // loker-nx may write Cmd between two scans; every bit used below comes
-   // from this one copy.
-   #cmd := "dbLoker".Cmd;
+   #L1(CmdStore := #CmdStore[1], CmdTake := #CmdTake[1], DoorSwitch := #DoorSwitch[1], InvertDoor := #InvertDoor);
+   #L2(CmdStore := #CmdStore[2], CmdTake := #CmdTake[2], DoorSwitch := #DoorSwitch[2], InvertDoor := #InvertDoor);
+   #L3(CmdStore := #CmdStore[3], CmdTake := #CmdTake[3], DoorSwitch := #DoorSwitch[3], InvertDoor := #InvertDoor);
+   #L4(CmdStore := #CmdStore[4], CmdTake := #CmdTake[4], DoorSwitch := #DoorSwitch[4], InvertDoor := #InvertDoor);
+   #L5(CmdStore := #CmdStore[5], CmdTake := #CmdTake[5], DoorSwitch := #DoorSwitch[5], InvertDoor := #InvertDoor);
+   #L6(CmdStore := #CmdStore[6], CmdTake := #CmdTake[6], DoorSwitch := #DoorSwitch[6], InvertDoor := #InvertDoor);
 
-   // --- 2. PLC heartbeat: toggles every 500 ms, so the period is 1 s ---------
-   #hbTimer(IN := NOT #hbTimer.Q, PT := T#500ms);
-   IF #hbTimer.Q THEN
-      #hb := NOT #hb;
-   END_IF;
-
-   // --- 3. loker-nx heartbeat (bit 15 of Cmd) must change within 10 s --------
-   #sysHb := #cmd.%X15;
-   IF #sysHb <> #prevSysHb THEN
-      #hbSeen := TRUE;
-   END_IF;
-   #linkTimer(IN := (#sysHb = #prevSysHb), PT := T#10s);
-   #prevSysHb := #sysHb;
-   #LinkOk := #hbSeen AND NOT #linkTimer.Q;
-   "dbLoker".Diag.LinkOk := #LinkOk;
-
-   // --- 4. the six lockers ---------------------------------------------------
-   #L1(Req := #cmd.%X0,  InUse := #cmd.%X1,  LinkOk := #LinkOk, DoorSwitch := #DoorSwitch[1], InvertDoor := #InvertDoor);
-   #L2(Req := #cmd.%X2,  InUse := #cmd.%X3,  LinkOk := #LinkOk, DoorSwitch := #DoorSwitch[2], InvertDoor := #InvertDoor);
-   #L3(Req := #cmd.%X4,  InUse := #cmd.%X5,  LinkOk := #LinkOk, DoorSwitch := #DoorSwitch[3], InvertDoor := #InvertDoor);
-   #L4(Req := #cmd.%X6,  InUse := #cmd.%X7,  LinkOk := #LinkOk, DoorSwitch := #DoorSwitch[4], InvertDoor := #InvertDoor);
-   #L5(Req := #cmd.%X8,  InUse := #cmd.%X9,  LinkOk := #LinkOk, DoorSwitch := #DoorSwitch[5], InvertDoor := #InvertDoor);
-   #L6(Req := #cmd.%X10, InUse := #cmd.%X11, LinkOk := #LinkOk, DoorSwitch := #DoorSwitch[6], InvertDoor := #InvertDoor);
-
-   #Solenoid[1] := #L1.Solenoid;  #Led[1] := #L1.Led;
-   #Solenoid[2] := #L2.Solenoid;  #Led[2] := #L2.Led;
-   #Solenoid[3] := #L3.Solenoid;  #Led[3] := #L3.Led;
-   #Solenoid[4] := #L4.Solenoid;  #Led[4] := #L4.Led;
-   #Solenoid[5] := #L5.Solenoid;  #Led[5] := #L5.Led;
-   #Solenoid[6] := #L6.Solenoid;  #Led[6] := #L6.Led;
-
-   // --- 5. build and publish Fb (bit 2(n-1) = OPEN_ACK_n, bit 2(n-1)+1 = DOOR_OPEN_n)
-   #fbWord := W#16#0;
-   #fbWord.%X0  := #L1.Ack;  #fbWord.%X1  := #L1.DoorOpen;
-   #fbWord.%X2  := #L2.Ack;  #fbWord.%X3  := #L2.DoorOpen;
-   #fbWord.%X4  := #L3.Ack;  #fbWord.%X5  := #L3.DoorOpen;
-   #fbWord.%X6  := #L4.Ack;  #fbWord.%X7  := #L4.DoorOpen;
-   #fbWord.%X8  := #L5.Ack;  #fbWord.%X9  := #L5.DoorOpen;
-   #fbWord.%X10 := #L6.Ack;  #fbWord.%X11 := #L6.DoorOpen;
-   #fbWord.%X15 := #hb;
-   // One whole-word assignment per scan: loker-nx never reads a half-built Fb.
-   "dbLoker".Fb := #fbWord;
-   "dbLoker".Diag.Scans := "dbLoker".Diag.Scans + 1;
+   #Solenoid[1] := #L1.Solenoid;  #Led[1] := #L1.Led;  #DoorOpen[1] := #L1.DoorOpen;  #Occupied[1] := #L1.Occupied;
+   #Solenoid[2] := #L2.Solenoid;  #Led[2] := #L2.Led;  #DoorOpen[2] := #L2.DoorOpen;  #Occupied[2] := #L2.Occupied;
+   #Solenoid[3] := #L3.Solenoid;  #Led[3] := #L3.Led;  #DoorOpen[3] := #L3.DoorOpen;  #Occupied[3] := #L3.Occupied;
+   #Solenoid[4] := #L4.Solenoid;  #Led[4] := #L4.Led;  #DoorOpen[4] := #L4.DoorOpen;  #Occupied[4] := #L4.Occupied;
+   #Solenoid[5] := #L5.Solenoid;  #Led[5] := #L5.Led;  #DoorOpen[5] := #L5.DoorOpen;  #Occupied[5] := #L5.Occupied;
+   #Solenoid[6] := #L6.Solenoid;  #Led[6] := #L6.Led;  #DoorOpen[6] := #L6.DoorOpen;  #Occupied[6] := #L6.Occupied;
 END_FUNCTION_BLOCK
 
 
 // -----------------------------------------------------------------------------
-// Instance data block for FB_LokerLogic.
+// Instance data block for FB_LokerLogic. Not NON_RETAIN: the occupied state of
+// the lockers must survive a power cycle (also tick Retain for the
+// occupiedLatch variables in the DB editor).
 // -----------------------------------------------------------------------------
 DATA_BLOCK "iDB_LokerLogic"
 { S7_Optimized_Access := 'TRUE' }
 VERSION : 0.1
-NON_RETAIN
 "FB_LokerLogic"
 
 BEGIN

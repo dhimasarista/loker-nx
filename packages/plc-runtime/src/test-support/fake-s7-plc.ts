@@ -4,7 +4,8 @@ import net from "node:net";
  * A minimal S7 CPU for tests: TPKT (RFC 1006) + COTP connection request and
  * confirm + S7comm "setup communication", "read var" and "write var" on one
  * data block backed by a Buffer. Only DB areas with byte, word and bit
- * transport sizes are served; everything else is refused like a CPU does.
+ * transport sizes are served, and the Merker area (%M) with byte and bit
+ * transport sizes; everything else is refused like a CPU does.
  *
  * It is not trusted on its own: the real nodes7 client connecting, reading
  * and writing against it is what shows that it speaks the protocol.
@@ -21,6 +22,7 @@ const FN_SETUP = 0xf0;
 const FN_READ = 0x04;
 const FN_WRITE = 0x05;
 const AREA_DB = 0x84;
+const AREA_MERKER = 0x83;
 /** Item return codes of a CPU. */
 const RC_OK = 0xff;
 const RC_ACCESS_DENIED = 0x03;
@@ -40,6 +42,8 @@ export type FakeS7Options = {
   readonly db: number;
   /** Bytes in the data block. Default 16. */
   readonly size?: number;
+  /** Bytes of Merker memory (%M). Default 256. */
+  readonly merkerSize?: number;
   /** Rack and slot the CPU sits at; a COTP request for another is refused. */
   readonly rack?: number;
   readonly slot?: number;
@@ -48,6 +52,7 @@ export type FakeS7Options = {
 /** One read or write item as seen on the wire, like a Wireshark row. */
 export type FakeS7Access = {
   readonly kind: "read" | "write";
+  readonly area: "db" | "merker";
   readonly db: number;
   readonly offset: number;
   readonly bytes: number;
@@ -56,6 +61,8 @@ export type FakeS7Access = {
 export class FakeS7Plc {
   readonly db: number;
   readonly block: Buffer;
+  /** Merker memory (%M), byte n is MB n. */
+  readonly merker: Buffer;
   readonly accesses: FakeS7Access[] = [];
   /** false = PUT/GET not permitted: every item answers access denied. */
   putGet = true;
@@ -71,6 +78,7 @@ export class FakeS7Plc {
   constructor(options: FakeS7Options) {
     this.db = options.db;
     this.block = Buffer.alloc(options.size ?? 16);
+    this.merker = Buffer.alloc(options.merkerSize ?? 256);
     this.rack = options.rack ?? 0;
     this.slot = options.slot ?? 1;
   }
@@ -89,6 +97,19 @@ export class FakeS7Plc {
 
   setWord(offset: number, value: number): void {
     this.block.writeUInt16BE(value & 0xffff, offset);
+  }
+
+  /** The byte MB<n>; bit m of it is M<n>.<m>. */
+  merkerByte(byte: number): number {
+    return this.merker[byte]!;
+  }
+
+  setMerkerByte(byte: number, value: number): void {
+    this.merker[byte] = value & 0xff;
+  }
+
+  merkerBit(byte: number, bit: number): boolean {
+    return ((this.merker[byte]! >> bit) & 1) === 1;
   }
 
   /** Listens on 127.0.0.1; port 0 picks a free one, the same port restarts. */
@@ -196,13 +217,15 @@ export class FakeS7Plc {
         items.push(Buffer.from([code, 0x00, 0x00, 0x00]));
         continue;
       }
+      const memory = this.memoryOf(item);
       this.accesses.push({
         kind: "read",
+        area: item.area === AREA_MERKER ? "merker" : "db",
         db: item.db,
         offset: item.byteOffset,
         bytes: item.bytes,
       });
-      const data = this.block.subarray(
+      const data = memory.subarray(
         item.byteOffset,
         item.byteOffset + item.bytes,
       );
@@ -237,18 +260,20 @@ export class FakeS7Plc {
         codes.push(code);
         continue;
       }
+      const memory = this.memoryOf(item);
       this.accesses.push({
         kind: "write",
+        area: item.area === AREA_MERKER ? "merker" : "db",
         db: item.db,
         offset: item.byteOffset,
         bytes: item.bytes,
       });
       if (item.transport === TS_BIT) {
         const mask = 1 << item.bit;
-        const old = this.block[item.byteOffset]!;
-        this.block[item.byteOffset] = data[0] ? old | mask : old & ~mask;
+        const old = memory[item.byteOffset]!;
+        memory[item.byteOffset] = data[0] ? old | mask : old & ~mask;
       } else {
-        data.copy(this.block, item.byteOffset);
+        data.copy(memory, item.byteOffset);
       }
       codes.push(RC_OK);
     }
@@ -257,14 +282,21 @@ export class FakeS7Plc {
 
   private check(item: Item): number {
     if (!this.putGet) return RC_ACCESS_DENIED;
-    if (item.area !== AREA_DB || item.db !== this.db) return RC_NO_OBJECT;
+    const isMerker = item.area === AREA_MERKER;
+    if (!isMerker && (item.area !== AREA_DB || item.db !== this.db)) {
+      return RC_NO_OBJECT;
+    }
     if (item.transport !== TS_BYTE && item.transport !== TS_BIT) {
       return RC_TYPE_NOT_SUPPORTED;
     }
-    if (item.byteOffset + item.bytes > this.block.length) {
+    if (item.byteOffset + item.bytes > this.memoryOf(item).length) {
       return RC_OUT_OF_RANGE;
     }
     return RC_OK;
+  }
+
+  private memoryOf(item: Item): Buffer {
+    return item.area === AREA_MERKER ? this.merker : this.block;
   }
 }
 

@@ -33,6 +33,22 @@ describe("plc settings", () => {
     expect(kept?.value).toBe("10.0.0.9");
   });
 
+  it("ignores the data block settings and deletes them on the next save", () => {
+    const db = freshDb(0);
+    const insert = db.prepare(
+      "INSERT INTO plc_settings (key, value, updated_at) VALUES (?, ?, ?)",
+    );
+    for (const key of ["S7_DB", "S7_CMD_OFFSET", "S7_FB_OFFSET"]) {
+      insert.run(key, "7", NOW.toISOString());
+    }
+    expect(getPlcSettings(db)).toEqual({});
+    savePlcSettings(db, { S7_STORE_BYTE: "12" }, "a", NOW);
+    const keys = db.prepare("SELECT key FROM plc_settings").all() as {
+      key: string;
+    }[];
+    expect(keys.map((k) => k.key)).toEqual(["S7_STORE_BYTE"]);
+  });
+
   it("writes an audit row", () => {
     const db = freshDb(0);
     savePlcSettings(db, { DRIVER: "simulated" }, "admin-1", NOW);

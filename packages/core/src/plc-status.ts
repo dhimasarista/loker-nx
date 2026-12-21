@@ -67,11 +67,13 @@ export type PlcLinkInfo = {
   readonly driver: "simulated" | "s7";
   /** "s7 192.168.0.10:102 rack 0 slot 1", or "simulator". */
   readonly endpoint: string;
-  /** DRIVER=s7: the data block and byte offsets of Cmd and Fb. */
+  /** DRIVER=s7: the Merker bytes of the four bit groups and the pulse length. */
   readonly s7?: {
-    readonly db: number;
-    readonly cmdOffset: number;
-    readonly fbOffset: number;
+    readonly storeByte: number;
+    readonly takeByte: number;
+    readonly doorByte: number;
+    readonly occupiedByte: number;
+    readonly pulseMs: number;
   } | null;
   readonly pollMs: number;
   readonly startedAt: string;

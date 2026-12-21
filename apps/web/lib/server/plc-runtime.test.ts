@@ -12,14 +12,14 @@ const { startPlcRuntimeOnce, stopPlcRuntime, stopPlcRuntimeOnSignal } =
 describe("getPlcConfig", () => {
   it("reads the PLC variables from the web environment", () => {
     const config = getPlcConfig(
-      { DRIVER: "s7", S7_HOST: "192.168.20.20", S7_DB: "12" },
+      { DRIVER: "s7", S7_HOST: "192.168.20.20", S7_STORE_BYTE: "12" },
       "/srv/loker/apps/web",
     );
     expect(config.driver).toBe("s7");
     expect(config.s7).toMatchObject({
       host: "192.168.20.20",
       port: 102,
-      db: 12,
+      storeByte: 12,
     });
   });
 

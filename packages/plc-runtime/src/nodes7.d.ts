@@ -34,7 +34,7 @@ declare module "nodes7" {
     /** Request packets of the last read; each item keeps `errCode`. */
     readPacketArray?: {
       itemList?: readonly {
-        dbNumber?: number;
+        areaS7Code?: number;
         offset?: number;
         byteLength?: number;
         errCode?: unknown;

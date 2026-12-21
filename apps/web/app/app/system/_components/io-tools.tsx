@@ -127,13 +127,11 @@ function ReadDoorsPanel({
   return (
     <div className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
       <div>
-        <h3 className="font-display text-lg font-semibold">
-          Read door bits (Fb)
-        </h3>
+        <h3 className="font-display text-lg font-semibold">Read door bits</h3>
         <p className="text-sm text-muted-foreground">
           {simulated
             ? "Simulator: shows which simulated doors are open, per slot."
-            : "Shows DOOR_OPEN per slot from the last Fb word read from the PLC. Turn on Watch, then open the doors one by one by hand. The slot that turns ON is that door."}
+            : "Shows the door bit per slot from the last door byte read from the PLC (1 = open). Turn on Watch, then open the doors one by one by hand. The slot that turns ON is that door."}
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-4">
@@ -228,7 +226,7 @@ function RequestOpenPanel({
             ok: true,
             text: simulated
               ? `Permintaan buka slot ${slot} dikirim ke simulator.`
-              : `OPEN_REQ slot ${slot} dikirim. PLC menjawab OPEN_ACK dalam 15 detik, lalu permintaan dihapus.`,
+              : `Perintah slot ${slot} dikirim sebagai pulse 1 lalu 0 ke PLC.`,
           }
         : { ok: false, text: result.message },
     );
@@ -237,13 +235,11 @@ function RequestOpenPanel({
   return (
     <div className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
       <div>
-        <h3 className="font-display text-lg font-semibold">
-          Request open (OPEN_REQ)
-        </h3>
+        <h3 className="font-display text-lg font-semibold">Request open</h3>
         <p className="text-sm text-muted-foreground">
           {simulated
             ? "Simulator: opens the simulated door of one slot, like the Open button."
-            : "Sets OPEN_REQ of one slot in the Cmd word, like the Open button. The PLC pulses the solenoid, answers OPEN_ACK, and the request is cleared. Without an ack it is cleared after 15 seconds."}
+            : "Pulses the command bit of one slot (store if the locker is empty, take if it is occupied), like the Open button: the bit goes to 1, stays there for the pulse time, then back to 0."}
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-4">

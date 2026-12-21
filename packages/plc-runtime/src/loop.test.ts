@@ -302,39 +302,6 @@ describe("loop start/stop", () => {
   });
 });
 
-describe("loop indicators", () => {
-  it("refreshes indicators every tick and logs one warning per failure streak", async () => {
-    const clock = fakeClock();
-    const f = fixture(clock.now());
-    const log = captureLog();
-    const driver = sim();
-    let calls = 0;
-    let failing = true;
-    const loop = createPlcLoop({
-      db: f.db,
-      getDriver: async () => driver,
-      now: clock.now,
-      log,
-      refreshIndicators: () => {
-        calls++;
-        if (failing) throw new Error("db busy");
-      },
-    });
-    const warnings = () =>
-      log.lines.filter((l) => l.message.includes("indicators")).length;
-    await loop.tick();
-    await loop.tick();
-    expect(calls).toBe(2);
-    expect(warnings()).toBe(1);
-    expect(getPlcStatus(f.db, clock.now()).online).toBe(true);
-    failing = false;
-    await loop.tick();
-    failing = true;
-    await loop.tick();
-    expect(warnings()).toBe(2);
-  });
-});
-
 describe("one loop per database", () => {
   it("stands by while another loop beats, then takes over after its stop", async () => {
     const t = setup();

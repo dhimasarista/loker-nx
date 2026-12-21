@@ -19,20 +19,34 @@ class Ton {
   }
 }
 
-/** FB_Locker: open handshake, solenoid pulse, LED, door polarity. */
+/** R_TRIG: Q is TRUE for the one scan in which CLK went from 0 to 1. */
+class RTrig {
+  private previous = false;
+  q = false;
+
+  run(clk: boolean): void {
+    this.q = clk && !this.previous;
+    this.previous = clk;
+  }
+}
+
+/** FB_Locker: edge-started solenoid pulse, occupied latch, LED, door polarity. */
 class FbLocker {
-  private state = 0;
+  private readonly storeEdge = new RTrig();
+  private readonly takeEdge = new RTrig();
   private readonly pulse = new Ton();
-  ack = false;
-  doorOpen = false;
+  private pulsing = false;
+  private occupiedLatch = false;
   solenoid = false;
   led = false;
+  occupied = false;
+  doorOpen = false;
 
+  /** Returns true in the scan a solenoid pulse starts. */
   run(
     input: {
-      req: boolean;
-      inUse: boolean;
-      linkOk: boolean;
+      store: boolean;
+      take: boolean;
       doorSwitch: boolean;
       invertDoor: boolean;
     },
@@ -40,85 +54,77 @@ class FbLocker {
     now: number,
   ): boolean {
     let started = false;
-    this.pulse.run(this.state === 1, pulseMs, now);
-    switch (this.state) {
-      case 0:
-        this.ack = false;
-        if (input.req && input.linkOk) {
-          this.state = 1;
-          started = true;
-        }
-        break;
-      case 1:
-        if (this.pulse.q) this.state = 2;
-        break;
-      case 2:
-        this.ack = true;
-        if (!input.req) this.state = 0;
-        break;
-      default:
-        this.state = 0;
+    this.storeEdge.run(input.store);
+    this.takeEdge.run(input.take);
+    this.pulse.run(this.pulsing, pulseMs, now);
+    if (this.pulsing) {
+      if (this.pulse.q) this.pulsing = false;
+    } else if (this.storeEdge.q) {
+      this.pulsing = true;
+      this.occupiedLatch = true;
+      started = true;
+    } else if (this.takeEdge.q) {
+      this.pulsing = true;
+      this.occupiedLatch = false;
+      started = true;
     }
-    this.solenoid = this.state === 1;
-    this.led = input.inUse && input.linkOk;
+    this.solenoid = this.pulsing;
+    this.occupied = this.occupiedLatch;
+    this.led = this.occupiedLatch;
     this.doorOpen = input.doorSwitch !== input.invertDoor;
     return started;
   }
 }
 
 export type LockerPlcOptions = {
-  readonly cmdOffset?: number;
-  readonly fbOffset?: number;
+  readonly storeByte?: number;
+  readonly takeByte?: number;
+  readonly doorByte?: number;
+  readonly occupiedByte?: number;
   /** Solenoid pulse (T#2s in the SCL). */
   readonly pulseMs?: number;
-  /** SYS_HB watchdog (T#10s in the SCL). */
-  readonly linkTimeoutMs?: number;
-  /** PLC_HB half period (T#500ms in the SCL). */
-  readonly hbHalfMs?: number;
   readonly invertDoor?: boolean;
   readonly clock?: () => number;
 };
 
 /**
- * A JS port of FB_LokerLogic in docs/plc/loker-plc.scl, scanning the fake
- * CPU's data block: each scan snapshots dbLoker.Cmd, runs the PLC_HB
- * generator, the SYS_HB watchdog and six FB_Locker instances, and writes
- * dbLoker.Fb. halt() stops scanning while the CPU keeps answering S7, as a
- * CPU in STOP does.
+ * A JS port of OB1 + FB_LokerLogic in docs/plc/loker-plc.scl, scanning the
+ * fake CPU's Merker memory: each scan reads %M10 and %M11, runs six
+ * FB_Locker instances and writes %M20 and %M21. halt() stops scanning while
+ * the CPU keeps answering S7, as a CPU in STOP does.
  */
 export class LockerPlcProgram {
   readonly doorSwitch: boolean[] = Array<boolean>(LOCKERS).fill(false);
+  /** Solenoid pulses started per locker slot. */
   readonly pulses: number[] = Array<number>(LOCKERS).fill(0);
+  /** Store and take pulses started per locker slot. */
+  readonly stores: number[] = Array<number>(LOCKERS).fill(0);
+  readonly takes: number[] = Array<number>(LOCKERS).fill(0);
   private readonly lockers = Array.from(
     { length: LOCKERS },
     () => new FbLocker(),
   );
-  private readonly hbTimer = new Ton();
-  private readonly linkTimer = new Ton();
-  private readonly cmdOffset: number;
-  private readonly fbOffset: number;
+  private readonly storeByte: number;
+  private readonly takeByte: number;
+  private readonly doorByte: number;
+  private readonly occupiedByte: number;
   private readonly pulseMs: number;
-  private readonly linkTimeoutMs: number;
-  private readonly hbHalfMs: number;
   private readonly invertDoor: boolean;
   private readonly clock: () => number;
   private timer: ReturnType<typeof setInterval> | null = null;
-  private hb = false;
-  private prevSysHb = false;
-  private hbSeen = false;
-  linkOk = false;
   scans = 0;
 
   constructor(
     private readonly cpu: FakeS7Plc,
     options: LockerPlcOptions = {},
   ) {
-    this.cmdOffset = options.cmdOffset ?? 0;
-    this.fbOffset = options.fbOffset ?? 2;
+    this.storeByte = options.storeByte ?? 10;
+    this.takeByte = options.takeByte ?? 11;
+    this.doorByte = options.doorByte ?? 20;
+    this.occupiedByte = options.occupiedByte ?? 21;
     this.pulseMs = options.pulseMs ?? 2000;
-    this.linkTimeoutMs = options.linkTimeoutMs ?? 10_000;
-    this.hbHalfMs = options.hbHalfMs ?? 500;
-    this.invertDoor = options.invertDoor ?? false;
+    // The confirmed polarity of the site: limit switch input 1 = door CLOSED.
+    this.invertDoor = options.invertDoor ?? true;
     this.clock = options.clock ?? Date.now;
   }
 
@@ -130,39 +136,41 @@ export class LockerPlcProgram {
     return this.lockers[slot]!.led;
   }
 
+  occupied(slot: number): boolean {
+    return this.lockers[slot]!.occupied;
+  }
+
   /** One OB1 cycle. */
   scan(): void {
     const now = this.clock();
-    const cmd = this.cpu.word(this.cmdOffset);
-    // PLC_HB: TON(IN := NOT Q, PT := 500 ms) flips hb every half period.
-    this.hbTimer.run(!this.hbTimer.q, this.hbHalfMs, now);
-    if (this.hbTimer.q) this.hb = !this.hb;
-    // SYS_HB watchdog: unchanged for 10 s = LinkOk FALSE.
-    const sysHb = bit(cmd, 15);
-    if (sysHb !== this.prevSysHb) this.hbSeen = true;
-    this.linkTimer.run(sysHb === this.prevSysHb, this.linkTimeoutMs, now);
-    this.prevSysHb = sysHb;
-    this.linkOk = this.hbSeen && !this.linkTimer.q;
-
-    let fb = 0;
+    const store = this.cpu.merkerByte(this.storeByte);
+    const take = this.cpu.merkerByte(this.takeByte);
+    let door = 0;
+    let occupied = 0;
     this.lockers.forEach((locker, s) => {
+      const storeBit = bit(store, s);
+      const takeBit = bit(take, s);
       const started = locker.run(
         {
-          req: bit(cmd, 2 * s),
-          inUse: bit(cmd, 2 * s + 1),
-          linkOk: this.linkOk,
+          store: storeBit,
+          take: takeBit,
           doorSwitch: this.doorSwitch[s]!,
           invertDoor: this.invertDoor,
         },
         this.pulseMs,
         now,
       );
-      if (started) this.pulses[s]! += 1;
-      if (locker.ack) fb |= 1 << (2 * s);
-      if (locker.doorOpen) fb |= 1 << (2 * s + 1);
+      if (started) {
+        this.pulses[s]! += 1;
+        if (storeBit) this.stores[s]! += 1;
+        else this.takes[s]! += 1;
+      }
+      if (locker.doorOpen) door |= 1 << s;
+      if (locker.occupied) occupied |= 1 << s;
     });
-    if (this.hb) fb |= 1 << 15;
-    this.cpu.setWord(this.fbOffset, fb);
+    // Whole bytes, like OB1's %M20.x := ... assignments in one scan.
+    this.cpu.setMerkerByte(this.doorByte, door);
+    this.cpu.setMerkerByte(this.occupiedByte, occupied);
     this.scans += 1;
   }
 
@@ -179,6 +187,6 @@ export class LockerPlcProgram {
   }
 }
 
-function bit(word: number, n: number): boolean {
-  return ((word >> n) & 1) === 1;
+function bit(byte: number, n: number): boolean {
+  return ((byte >> n) & 1) === 1;
 }

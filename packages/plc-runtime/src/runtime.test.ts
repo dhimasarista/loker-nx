@@ -72,24 +72,33 @@ describe("startPlcRuntime", () => {
     });
   });
 
-  it("connects to the S7 PLC, writes CMD with IN_USE and no OPEN_REQ, and closes on stop", async () => {
+  it("connects to the S7 PLC, clears stale command bits and reads the door byte, and closes on stop", async () => {
     const plc = await cpu();
-    plc.setWord(0, 0x0fff); // stale CMD left by an earlier run
+    // Command bits left at 1 by an earlier run (a crash mid-pulse).
+    plc.setMerkerByte(10, 0b0011_1111);
+    plc.setMerkerByte(11, 0b0010_0100);
+    plc.setMerkerByte(20, 0b0000_0010);
     const t = await start({
       DRIVER: "s7",
       S7_HOST: "127.0.0.1",
       S7_PORT: String(plc.port),
     });
     expect(t.runtime.plcAddress).toBe(`127.0.0.1:${plc.port}`);
-    // A01 is in use in the fixture: IN_USE_1 = bit 1, nothing requested.
-    await vi.waitFor(() => expect(plc.word(0) & 0x7fff).toBe(0b10));
+    await vi.waitFor(() => expect(plc.merkerByte(10)).toBe(0));
+    expect(plc.merkerByte(11)).toBe(0);
     await vi.waitFor(() =>
       expect(getPlcStatus(t.db, new Date()).online).toBe(true),
     );
     expect(getPlcLinkInfo(t.db)).toMatchObject({
       driver: "s7",
       endpoint: `s7 127.0.0.1:${plc.port} rack 0 slot 1`,
-      s7: { db: 10, cmdOffset: 0, fbOffset: 2 },
+      s7: {
+        storeByte: 10,
+        takeByte: 11,
+        doorByte: 20,
+        occupiedByte: 21,
+        pulseMs: 500,
+      },
     });
     expect(plc.connections).toBe(1);
     await t.runtime.stop();

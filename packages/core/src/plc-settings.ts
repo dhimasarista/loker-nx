@@ -13,11 +13,24 @@ export const PLC_SETTING_KEYS = [
   "S7_PORT",
   "S7_RACK",
   "S7_SLOT",
+  "S7_STORE_BYTE",
+  "S7_TAKE_BYTE",
+  "S7_DOOR_BYTE",
+  "S7_OCCUPIED_BYTE",
+  "S7_PULSE_MS",
+  "S7_TIMEOUT_MS",
+  "POLL_MS",
+] as const;
+
+/**
+ * Settings of the retired data block protocol (DB word Cmd/Fb). They are
+ * ignored when read and deleted on the next save, so a database that still
+ * holds them starts up and saves without trouble.
+ */
+export const LEGACY_PLC_SETTING_KEYS = [
   "S7_DB",
   "S7_CMD_OFFSET",
   "S7_FB_OFFSET",
-  "S7_TIMEOUT_MS",
-  "POLL_MS",
 ] as const;
 
 export type PlcSettingKey = (typeof PLC_SETTING_KEYS)[number];
@@ -54,6 +67,9 @@ export function savePlcSettings(
         `INSERT INTO plc_settings (key, value, updated_at) VALUES (?, ?, ?)
          ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
       ).run(key, value, iso(now));
+    }
+    for (const key of LEGACY_PLC_SETTING_KEYS) {
+      db.prepare("DELETE FROM plc_settings WHERE key = ?").run(key);
     }
     appendAudit(db, { actor, action: "plc_settings_save", result: "ok" }, now);
   });
