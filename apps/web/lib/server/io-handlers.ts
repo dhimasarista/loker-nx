@@ -19,7 +19,7 @@ export type IoRequestView = Pick<
   "id" | "kind" | "address" | "count" | "status" | "values" | "error"
 >;
 
-function adminFrom(
+export function adminFrom(
   request: NextRequest,
 ): Response | { id: string; role: "admin" } {
   const user = userFromCookies(request.cookies);

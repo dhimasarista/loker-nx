@@ -8,6 +8,7 @@ import { HelpCard } from "./_components/help-card";
 import { ConnectionCard } from "./_components/connection-card";
 import { CreateLockerForm } from "./_components/create-locker-form";
 import { IoTools } from "./_components/io-tools";
+import { FeedbackTable } from "./_components/feedback-table";
 import { MappingTable } from "./_components/mapping-table";
 import { MappingWarnings } from "./_components/mapping-warnings";
 
@@ -39,6 +40,30 @@ export default async function SystemPage() {
         settings={getHelpSettings(getDb())}
         maxLength={HELP_MAX_LENGTH}
       />
+      {data.info?.extraFeedback?.length ? (
+        <section aria-labelledby="system-feedback" className="space-y-3">
+          <div>
+            <h2
+              id="system-feedback"
+              className="font-display text-xl font-semibold"
+            >
+              Extra feedback signals
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Live, read-only values the PLC reports in addition to the doors.
+              Faults are also logged as events.
+            </p>
+          </div>
+          <div className="overflow-hidden rounded-xl border bg-card">
+            <FeedbackTable
+              initial={{
+                online: data.plc.online,
+                entries: data.info.extraFeedback,
+              }}
+            />
+          </div>
+        </section>
+      ) : null}
       <div className="grid items-start gap-6 2xl:grid-cols-2">
         <section aria-labelledby="system-map" className="min-w-0 space-y-3">
           <div>

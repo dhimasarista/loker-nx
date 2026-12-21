@@ -59,6 +59,23 @@ export function releasePlcRuntime(db: Database, owner: string): void {
   ).run(RELEASED, owner);
 }
 
+/** One bit of an optional extra feedback signal, as the PLC link last read it. */
+export type ExtraFeedbackInfo = {
+  readonly key: string;
+  readonly label: string;
+  readonly kind: "info" | "fault" | "heartbeat" | "done";
+  readonly scope: "global" | "locker";
+  /** "M22.3" */
+  readonly address: string;
+  /** 1..6 for a locker-scope signal. */
+  readonly locker: number | null;
+  /** After polarity; null = unknown (PLC offline or not read yet). */
+  readonly active: boolean | null;
+  /** Epoch ms of the last change seen, null = none yet. */
+  readonly changedAt: number | null;
+  readonly raw: boolean | null;
+};
+
 /**
  * What the PLC link is, for the admin Sistem page. Written on start and
  * whenever the link changes, never on every beat.
@@ -85,6 +102,8 @@ export type PlcLinkInfo = {
    * The loop refreshes it every few seconds, not on every poll.
    */
   readonly lastExchangeAt?: string | null;
+  /** Only present when extra feedback signals are configured. */
+  readonly extraFeedback?: readonly ExtraFeedbackInfo[];
 };
 
 /** Never touches the heartbeat, so it cannot claim or keep the loop slot. */

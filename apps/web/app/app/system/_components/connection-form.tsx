@@ -13,6 +13,7 @@ import {
   visibleConnectionFields,
   type Driver,
 } from "./connection-fields";
+import { SignalsEditor } from "./signals-editor";
 
 export type ConnectionValues = Readonly<Record<string, string>>;
 
@@ -205,6 +206,12 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           shown={shown}
         />
       </div>
+      <SignalsEditor
+        initial={values.S7_EXTRA_SIGNALS ?? ""}
+        heartbeatS={values.S7_HEARTBEAT_TIMEOUT_S ?? "5"}
+        doneMs={values.S7_DONE_TIMEOUT_MS ?? "3000"}
+        shown={driver === "s7"}
+      />
       <div className="flex flex-wrap items-center gap-3 border-t bg-inset px-4 py-3 sm:px-5">
         <Button type="submit" disabled={pending}>
           {pending ? "Saving..." : "Save and restart"}

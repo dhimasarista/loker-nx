@@ -85,7 +85,39 @@ Bila loker-nx mati mendadak (kabel putus, PC mati) saat pulse berjalan, bit bisa
 - `M20.x` = **1 bila pintu terbuka**. PLC menulis tiap siklus, walau tidak ada perubahan. Jangan memfilter lebih dari 100 ms. loker-nx membaca tiap 200 ms; pintu yang terbuka kurang dari itu bisa terlewat, jadi bila sensor memantul, perpanjang `M20.x` minimal 300 ms di PLC daripada memfilternya.
 - `M21.x` = **1 bila loker terisi**. Dipakai loker-nx untuk memilih perintah simpan atau ambil, jadi nilainya harus akurat dan **tahan mati listrik** (Retain). Di program contoh: perintah simpan menaikkan, perintah ambil menurunkan.
 - Melepas loker dari pengguna di sisi loker-nx diputuskan dari **perubahan `M20.x` dari 1 ke 0** (pintu dibuka lalu ditutup lagi).
-- Tidak ada heartbeat. Konsekuensinya: CPU yang berada di mode STOP tetap menjawab PUT/GET, jadi loker-nx **tidak bisa membedakan** CPU STOP dari CPU RUN. Pintu terakhir yang dibaca tetap dilaporkan sampai komunikasi gagal. Perintah yang dikirim ke CPU STOP tidak membuat solenoid bergerak.
+- Tidak ada heartbeat. Konsekuensinya: CPU yang berada di mode STOP tetap menjawab PUT/GET, jadi loker-nx **tidak bisa membedakan** CPU STOP dari CPU RUN. Pintu terakhir yang dibaca tetap dilaporkan sampai komunikasi gagal. Perintah yang dikirim ke CPU STOP tidak membuat solenoid bergerak. Heartbeat opsional tersedia lewat sinyal tambahan (bagian 5.1); selama belum dipasang, perilaku di atas yang berlaku.
+
+### 5.1 Sinyal umpan balik tambahan (opsional, nonaktif secara bawaan)
+
+Programmer PLC boleh menambah sinyal umpan balik lain **tanpa perubahan kode di loker-nx**: admin cukup mendaftarkannya di halaman Sistem (kartu PLC connection, bagian Extra feedback signals). Selama daftar kosong, tidak ada yang berubah: loker-nx tetap hanya membaca `MB20` dan `MB21`.
+
+**Aturan umum**
+
+- Hanya **baca**. loker-nx tidak pernah menulis ke alamat sinyal ini.
+- Alamat berupa bit Merker `M<byte>.<bit>` (bit 0 sampai 7). Maksimal 16 sinyal.
+- Jangan memakai byte perintah (`MB10`, `MB11`) dan jangan memakai bit 0 sampai 5 dari `MB20` dan `MB21`. Bit 6 dan 7 kedua byte itu boleh dipakai. Alamat tiap sinyal harus unik dan tidak tumpang tindih.
+- Semua byte tambahan dibaca dalam **request baca yang sama** dengan `MB20` dan `MB21` (byte yang sama hanya dibaca sekali), tiap `POLL_MS`.
+- **Scope**: `global` = 1 bit. `locker` = 6 bit berurutan mulai dari bit yang diberikan, bit pertama = loker 1 sampai bit keenam = loker 6 (seperti `M20.x`). Mulai bit harus 0, 1, atau 2 supaya enam bit muat dalam satu byte.
+- **Polaritas** (`activeHigh`): `true` = 1 berarti aktif, `false` = 0 berarti aktif.
+- Pengaturan tersimpan di database dan menimpa variabel lingkungan: `S7_EXTRA_SIGNALS` (daftar JSON: `key`, `label`, `address`, `scope`, `kind`, `activeHigh`), `S7_HEARTBEAT_TIMEOUT_S` (bawaan 5, rentang 2 sampai 60), `S7_DONE_TIMEOUT_MS` (bawaan 3000, rentang 200 sampai 30000).
+
+**Jenis (kind)**
+
+| Kind | Scope | Perilaku di loker-nx |
+|---|---|---|
+| `info` | global atau locker | Hanya ditampilkan (nilai dan waktu perubahan terakhir) di halaman Sistem |
+| `fault` | global atau locker | Ditampilkan sebagai status alarm. Setiap perubahan (naik dan turun) dicatat **sekali** sebagai event `fault` (dengan loker bila scope locker). Belum ada email khusus untuk fault: email peringatan yang ada hanya untuk PLC offline |
+| `heartbeat` | global, maksimal satu | PLC membalik bit ini terus-menerus (mis. tiap 500 ms). Bila tidak berubah selama `S7_HEARTBEAT_TIMEOUT_S`, loker-nx menandai PLC **"CPU not running / no heartbeat"** (offline, perintah ditolak, email peringatan offline yang ada ikut berjalan) dan pulih sendiri begitu bit berubah lagi. Polaritas tidak berpengaruh. Ini yang membuat CPU STOP terdeteksi |
+| `done` | locker, maksimal satu | Konfirmasi perintah per loker. Bila dipasang, perintah buka menunggu sampai `done` loker itu **menjadi aktif setelah perintah dikirim** (tepi naik), paling lama `S7_DONE_TIMEOUT_MS`, lalu mengembalikan error jelas bila tidak datang. Bit yang sudah aktif sebelum perintah tidak dihitung, jadi PLC harus menurunkannya sebelum perintah berikutnya. Tanpa sinyal `done`, perilaku sama persis seperti sekarang |
+
+**Yang harus diberikan programmer PLC untuk tiap sinyal**
+
+1. **Alamat** Merker (`M<byte>.<bit>`; untuk scope locker bit awal loker 1).
+2. **Polaritas**: 1 = aktif atau 0 = aktif.
+3. **Kind**: info, fault, heartbeat, atau done, dan arti singkatnya untuk label di layar.
+4. Untuk `heartbeat`: periode pembalikan (harus jauh di bawah `S7_HEARTBEAT_TIMEOUT_S`, misalnya 500 ms untuk timeout 5 detik). Untuk `done`: bit tetap aktif minimal 1 detik setelah perintah dan diturunkan sebelum perintah berikutnya. Untuk `fault`: bit bertahan selama kondisi alarm ada.
+
+Probe: `pnpm s7:probe -- --host IP --extra-byte 22 --extra-byte 23` ikut membaca byte tambahan (hanya baca, bisa diulang).
 
 ## 6. LED
 
@@ -227,6 +259,7 @@ Kode lain (`0x06`, `0x07`) berarti tipe data tidak cocok dengan alamat. Teks yan
 - Perilaku nodes7 pada CPU asli (penggabungan `MB20`+`MB21`, penulisan bit tanpa merusak bit lain di byte yang sama) diasumsikan dari kode sumber nodes7 dan CPU tiruan.
 - Program SCL belum pernah dikompilasi di TIA Portal.
 - Arti `M21.x` dan LED (bagian 13) adalah asumsi.
+- Sinyal tambahan (bagian 5.1) hanya diuji terhadap server S7 tiruan; alamat dan arti sinyal nyata belum ada sampai programmer PLC menentukannya.
 
 ## 15. Riwayat revisi
 
@@ -234,3 +267,4 @@ Kode lain (`0x06`, `0x07`) berarti tipe data tidak cocok dengan alamat. Teks yan
 |---|---|---|
 | S7 v1 | 2026-12-20 | Transport S7 (PUT/GET) menggantikan Modbus TCP. Isi `Cmd`/`Fb` di `dbLoker`, handshake, dan heartbeat sama dengan peta register v2 |
 | S7 v2 | 2026-12-21 | Bit Merker menggantikan data block: perintah simpan dan ambil (`M10.x`, `M11.x`, pulse 500 ms dari loker-nx), umpan balik pintu dan terisi (`M20.x`, `M21.x`). Handshake `OPEN_REQ`/`OPEN_ACK`, heartbeat `SYS_HB`/`PLC_HB`, dan `IN_USE` dihapus. Alasan: DB1 optimized membuat baca `bad quality`; Merker tidak butuh DB |
+| S7 v2 + sinyal tambahan | 2026-12-21 | Bagian 5.1: sinyal umpan balik tambahan opsional (info, fault, heartbeat, done), nonaktif secara bawaan, tanpa mengubah alamat yang ada |

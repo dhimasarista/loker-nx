@@ -1,5 +1,4 @@
 import {
-  PLC_SETTING_KEYS,
   getPlcSettings,
   savePlcSettings,
   type Database,
@@ -28,7 +27,8 @@ export function effectivePlcConfig(db: Database): PlcConfig {
 /** Form field values for the connection form, after env and defaults. */
 export function connectionFormValues(
   config: PlcConfig,
-): Record<(typeof PLC_SETTING_KEYS)[number], string> {
+): Record<string, string> {
+  const { extra } = config.s7;
   return {
     DRIVER: config.driver,
     S7_HOST: config.s7.host ?? "",
@@ -42,6 +42,25 @@ export function connectionFormValues(
     S7_PULSE_MS: String(config.s7.pulseMs),
     S7_TIMEOUT_MS: String(config.s7.timeoutMs),
     POLL_MS: String(config.pollMs),
+    // Only when extra signals are configured; the form shows defaults otherwise.
+    ...(extra
+      ? {
+          S7_EXTRA_SIGNALS: JSON.stringify(
+            extra.signals.map(
+              ({ key, label, byte, bit, scope, kind, activeHigh }) => ({
+                key,
+                label,
+                address: `M${byte}.${bit}`,
+                scope,
+                kind,
+                activeHigh,
+              }),
+            ),
+          ),
+          S7_HEARTBEAT_TIMEOUT_S: String(extra.heartbeatTimeoutS),
+          S7_DONE_TIMEOUT_MS: String(extra.doneTimeoutMs),
+        }
+      : {}),
   };
 }
 

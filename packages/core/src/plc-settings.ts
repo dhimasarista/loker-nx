@@ -19,6 +19,9 @@ export const PLC_SETTING_KEYS = [
   "S7_OCCUPIED_BYTE",
   "S7_PULSE_MS",
   "S7_TIMEOUT_MS",
+  "S7_EXTRA_SIGNALS",
+  "S7_HEARTBEAT_TIMEOUT_S",
+  "S7_DONE_TIMEOUT_MS",
   "POLL_MS",
 ] as const;
 

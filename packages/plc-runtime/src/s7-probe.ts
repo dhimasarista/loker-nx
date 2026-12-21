@@ -19,6 +19,8 @@ export type ProbeOptions = {
   readonly take: number;
   readonly door: number;
   readonly occupied: number;
+  /** Extra feedback bytes (read only), from repeated --extra-byte. */
+  readonly extraBytes?: readonly number[];
 };
 
 const DEFAULTS = {
@@ -32,7 +34,7 @@ const DEFAULTS = {
 };
 const DEFAULT_TIMEOUT_MS = 3000;
 const HELP =
-  "usage: pnpm s7:probe -- --host IP [--rack 0] [--slot 1] [--port 102] [--store 10] [--take 11] [--door 20] [--occupied 21] [--timeout 3000]";
+  "usage: pnpm s7:probe -- --host IP [--rack 0] [--slot 1] [--port 102] [--store 10] [--take 11] [--door 20] [--occupied 21] [--extra-byte N]... [--timeout 3000]";
 
 function toInt(name: string, raw: string | undefined, min: number): number {
   const value = Number(raw);
@@ -45,11 +47,13 @@ function toInt(name: string, raw: string | undefined, min: number): number {
 /** Parses argv (after the script name). Throws an Error with the usage text. */
 export function parseProbeArgs(argv: readonly string[]): ProbeOptions {
   const flags = new Map<string, string>();
+  const extra: string[] = [];
   const args = argv.filter((a) => a !== "--");
   for (let i = 0; i < args.length; i += 2) {
     const key = args[i];
     if (!key?.startsWith("--")) throw new Error(`unexpected "${key}"\n${HELP}`);
-    flags.set(key.slice(2), args[i + 1] ?? "");
+    if (key === "--extra-byte") extra.push(args[i + 1] ?? "");
+    else flags.set(key.slice(2), args[i + 1] ?? "");
   }
   const host = flags.get("host");
   if (!host) throw new Error(`--host is required\n${HELP}`);
@@ -69,6 +73,7 @@ export function parseProbeArgs(argv: readonly string[]): ProbeOptions {
     take: num("take", 0),
     door: num("door", 0),
     occupied: num("occupied", 0),
+    extraBytes: [...new Set(extra.map((raw) => toInt("extra-byte", raw, 0)))],
   };
 }
 
@@ -97,6 +102,7 @@ export async function runProbe(
     { name: "Take cmd ", byte: options.take },
     { name: "Door     ", byte: options.door },
     { name: "Occupied ", byte: options.occupied },
+    ...(options.extraBytes ?? []).map((byte) => ({ name: "Extra    ", byte })),
   ];
   print(`items: ${items.map((i) => merkerByteAddress(i.byte)).join(", ")}`);
   let failed = false;

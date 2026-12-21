@@ -60,6 +60,7 @@ function createS7Driver(
     doorByte,
     occupiedByte,
     pulseMs,
+    extra,
   } = config.s7;
   const link =
     options.createLink?.(config) ??
@@ -71,6 +72,13 @@ function createS7Driver(
     doorByte,
     occupiedByte,
     pulseMs,
+    ...(extra
+      ? {
+          extraSignals: extra.signals,
+          heartbeatTimeoutMs: extra.heartbeatTimeoutS * 1000,
+          doneTimeoutMs: extra.doneTimeoutMs,
+        }
+      : {}),
     pollMs: config.pollMs,
     log,
     ...options.s7Tuning,
@@ -137,6 +145,9 @@ export async function startPlcRuntime(
     lockersLoaded: drivers.lockersLoaded,
     identity,
     ...(s7 ? { lastExchange: () => isoOrNull(s7.lastExchangeAt()) } : {}),
+    ...(s7 && config.s7.extra
+      ? { extraFeedback: () => s7.extraFeedback() }
+      : {}),
     ...(alerter ? { onPlcState: alerter.observe } : {}),
     now,
     log,

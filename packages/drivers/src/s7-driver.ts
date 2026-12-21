@@ -15,6 +15,16 @@ import {
   type MerkerBitWrite,
   type MerkerMap,
 } from "./merker-map.js";
+import {
+  DEFAULT_DONE_TIMEOUT_MS,
+  DEFAULT_HEARTBEAT_TIMEOUT_S,
+  applyReading,
+  emptyEntries,
+  signalBytes,
+  signalProblems,
+  type ExtraFeedbackEntry,
+  type ExtraSignal,
+} from "./extra-feedback.js";
 import type { S7Link } from "./s7-link.js";
 import {
   assertUnique,
@@ -55,6 +65,15 @@ export type S7DriverOptions = Partial<MerkerMap> & {
   readonly pollMs: number;
   readonly lockers?: readonly MappedLocker[];
   readonly onlineMs?: number;
+  /**
+   * Optional read-only feedback signals (see extra-feedback.ts). Empty or
+   * absent = off: the read, the status and the unlock behave as before.
+   */
+  readonly extraSignals?: readonly ExtraSignal[];
+  /** A heartbeat signal that does not change this long = PLC not running. */
+  readonly heartbeatTimeoutMs?: number;
+  /** An unlock waits this long for a configured done signal. */
+  readonly doneTimeoutMs?: number;
   readonly log?: S7DriverLog;
   readonly minBackoffMs?: number;
   readonly maxBackoffMs?: number;
@@ -79,6 +98,14 @@ type LockerMap = {
 };
 
 type Sleep = { readonly wake: () => void };
+
+/** An unlock waiting for its done signal; woken by every exchange. */
+type DoneWaiter = {
+  readonly check: () => boolean;
+  readonly finish: (outcome: DoneOutcome) => void;
+};
+
+type DoneOutcome = "done" | "timeout" | "stopped";
 
 const silent: S7DriverLog = { info: () => undefined, warn: () => undefined };
 
@@ -127,6 +154,14 @@ export class S7Driver implements LockerDriver {
   private lastError: { message: string; at: number } | null = null;
   private door: number | null = null;
   private occupied: number | null = null;
+  private readonly extraSignals: readonly ExtraSignal[];
+  private readonly extraBytes: readonly number[];
+  private readonly heartbeatTimeoutMs: number;
+  private readonly doneTimeoutMs: number;
+  private extra: readonly ExtraFeedbackEntry[];
+  /** When the first reading after (re)connect arrived: the heartbeat grace. */
+  private extraSince: number | null = null;
+  private doneWaiters: ReadonlySet<DoneWaiter> = new Set();
   private pulses: ReadonlyMap<LockerId, Promise<UnlockResult>> = new Map();
   private sleeps: ReadonlySet<Sleep> = new Set();
   /**
@@ -159,6 +194,30 @@ export class S7Driver implements LockerDriver {
     this.clock = options.clock ?? Date.now;
     this.schedule = options.schedule ?? realSchedule;
     this.map = buildMap(options.lockers ?? []);
+    this.extraSignals = options.extraSignals ?? [];
+    const problems = signalProblems(this.extraSignals, this.merker);
+    if (problems.length > 0) throw new RangeError(problems.join("; "));
+    this.extraBytes = signalBytes(this.extraSignals);
+    this.heartbeatTimeoutMs = checkInt(
+      "heartbeatTimeoutMs",
+      options.heartbeatTimeoutMs,
+      DEFAULT_HEARTBEAT_TIMEOUT_S * 1000,
+    );
+    this.doneTimeoutMs = checkInt(
+      "doneTimeoutMs",
+      options.doneTimeoutMs,
+      DEFAULT_DONE_TIMEOUT_MS,
+    );
+    this.extra = emptyEntries(this.extraSignals);
+  }
+
+  /**
+   * Read-only snapshot of the extra feedback signals, one entry per bit
+   * (a locker-scope signal has 6). Empty when none are configured; values
+   * are null while the PLC is offline.
+   */
+  extraFeedback(): readonly ExtraFeedbackEntry[] {
+    return this.extra;
   }
 
   /** Swaps the locker map. A pulse already running finishes on its own bit. */
@@ -188,6 +247,7 @@ export class S7Driver implements LockerDriver {
     this.cancelNext?.();
     this.cancelNext = null;
     for (const sleep of this.sleeps) sleep.wake();
+    for (const waiter of this.doneWaiters) waiter.finish("stopped");
     await this.inFlight;
     await Promise.allSettled([...this.pulses.values()]);
     if (this.connected) {
@@ -291,16 +351,25 @@ export class S7Driver implements LockerDriver {
       try {
         await this.connectLocked();
         await this.clearDirtyLocked();
-        const [door, occupied] = await this.link.readMerkerBytes([
-          this.merker.doorByte,
-          this.merker.occupiedByte,
-        ]);
+        // One request: the door and occupied bytes plus each extra byte once.
+        const wanted = [
+          ...new Set([
+            this.merker.doorByte,
+            this.merker.occupiedByte,
+            ...this.extraBytes,
+          ]),
+        ];
+        const read = await this.link.readMerkerBytes(wanted);
+        const byByte = new Map(wanted.map((byte, i) => [byte, read[i]]));
+        const door = byByte.get(this.merker.doorByte);
+        const occupied = byByte.get(this.merker.occupiedByte);
         if (door === undefined || occupied === undefined) {
           throw new Error("the Merker bytes are missing from the S7 read");
         }
         this.door = door;
         this.occupied = occupied;
         this.exchangedAt = this.clock();
+        this.takeExtraReading(byByte);
         this.down = null;
         if (this.backoffMs > 0) this.log.info("S7 link back online");
         this.backoffMs = 0;
@@ -354,6 +423,8 @@ export class S7Driver implements LockerDriver {
     this.down = message;
     this.door = null;
     this.occupied = null;
+    this.extra = emptyEntries(this.extraSignals);
+    this.extraSince = null;
     this.connected = false;
     await this.link.close().catch(() => undefined);
   }
@@ -390,11 +461,92 @@ export class S7Driver implements LockerDriver {
       this.log.warn("S7 command pulse failed", { error: message });
       return failure("io_error", message);
     }
+    // The command bit keeps its own pulse length; the done wait runs beside it.
+    const done = this.waitForDone(bit.bit, this.clock());
     const held = await this.hold(this.merker.pulseMs);
     const cleared = await this.clearBit(bit);
     if (!cleared.ok) return failure("io_error", cleared.message);
     if (!held) return failure("offline", "PLC link stopped");
-    return { ok: true };
+    const outcome = await done;
+    if (outcome === "timeout") {
+      const message = this.doneTimeoutMessage(bit.bit);
+      this.log.warn("PLC did not acknowledge the command", { error: message });
+      return failure("io_error", message);
+    }
+    return outcome === "stopped"
+      ? failure("offline", "PLC link stopped")
+      : { ok: true };
+  }
+
+  /** The done signal of a locker slot, when one is configured. */
+  private doneEntry(slot: number): ExtraFeedbackEntry | null {
+    return (
+      this.extra.find((e) => e.kind === "done" && e.locker === slot + 1) ?? null
+    );
+  }
+
+  private doneTimeoutMessage(slot: number): string {
+    const entry = this.doneEntry(slot);
+    const where = entry ? `${entry.key} ${entry.address}` : "done signal";
+    return `PLC did not acknowledge the command: ${where} did not go active within ${this.doneTimeoutMs} ms`;
+  }
+
+  /**
+   * Resolves "done" when the done signal of the slot goes active after the
+   * command was sent (a change seen at or after `sentAt`), "timeout" after
+   * doneTimeoutMs, "stopped" on stop(). With no done signal configured it
+   * resolves "done" at once: today's behavior.
+   */
+  private waitForDone(slot: number, sentAt: number): Promise<DoneOutcome> {
+    if (!this.extraSignals.some((s) => s.kind === "done")) {
+      return Promise.resolve("done");
+    }
+    const check = (): boolean => {
+      const entry = this.doneEntry(slot);
+      return (
+        entry?.active === true &&
+        entry.changedAt !== null &&
+        entry.changedAt >= sentAt
+      );
+    };
+    return new Promise((resolve) => {
+      const finish = (outcome: DoneOutcome): void => {
+        cancel();
+        const next = new Set(this.doneWaiters);
+        next.delete(waiter);
+        this.doneWaiters = next;
+        resolve(outcome);
+      };
+      const waiter: DoneWaiter = { check, finish };
+      const cancel = this.schedule(() => finish("timeout"), this.doneTimeoutMs);
+      this.doneWaiters = new Set(this.doneWaiters).add(waiter);
+    });
+  }
+
+  /** Splits the extra bytes of this exchange and wakes unlocks waiting for done. */
+  private takeExtraReading(
+    bytes: ReadonlyMap<number, number | undefined>,
+  ): void {
+    if (this.extraSignals.length === 0) return;
+    const now = this.clock();
+    this.extraSince ??= now;
+    const known = new Map<number, number>();
+    for (const [byte, value] of bytes) {
+      if (value !== undefined) known.set(byte, value);
+    }
+    this.extra = applyReading(this.extraSignals, this.extra, known, now);
+    for (const waiter of this.doneWaiters) {
+      if (waiter.check()) waiter.finish("done");
+    }
+  }
+
+  /** Why the heartbeat says the CPU is not running, or null. */
+  private heartbeatProblem(): string | null {
+    const beat = this.extra.find((e) => e.kind === "heartbeat");
+    if (!beat || this.extraSince === null) return null;
+    const quiet = this.clock() - (beat.changedAt ?? this.extraSince);
+    if (quiet < this.heartbeatTimeoutMs) return null;
+    return `CPU not running / no heartbeat: ${beat.key} ${beat.address} has not changed for ${Math.round(quiet / 1000)} s (limit ${Math.round(this.heartbeatTimeoutMs / 1000)} s)`;
   }
 
   /** Writes 0 to a command bit, retrying; the loud failure is returned. */
@@ -483,7 +635,7 @@ export class S7Driver implements LockerDriver {
     if (this.clock() - last >= this.onlineMs) {
       return `no successful exchange with the PLC within ${this.onlineMs} ms`;
     }
-    return null;
+    return this.heartbeatProblem();
   }
 
   private doorOf(slot: number): DoorState {

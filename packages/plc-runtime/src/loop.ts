@@ -13,6 +13,7 @@ import {
   takePendingIoRequests,
   type CommandOutcome,
   type Database,
+  type ExtraFeedbackInfo,
   type PlcLinkInfo,
   type IoOutcome,
   type IoRequest,
@@ -23,6 +24,7 @@ import { hostname } from "node:os";
 import type { LockerDriver } from "@loker/drivers";
 import { describeError, type Logger } from "./logger.js";
 import type { PlcConfig } from "./config.js";
+import { createFaultRecorder } from "./fault-events.js";
 import type { RawIo } from "./raw-io.js";
 import { realScheduler, type Scheduler } from "./scheduler.js";
 
@@ -70,6 +72,11 @@ export type PlcLoopOptions = {
   /** DRIVER=s7: the last complete exchange (ISO time), stored with the info. */
   readonly lastExchange?: () => string | null;
   /**
+   * DRIVER=s7 with extra feedback signals configured: their current bits.
+   * Stored with the info for the Sistem page; fault changes are logged as events.
+   */
+  readonly extraFeedback?: () => readonly ExtraFeedbackInfo[];
+  /**
    * Who holds the one-loop-per-database slot. Default: host, pid and a
    * random suffix, unique per loop.
    */
@@ -109,6 +116,10 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
   let reportedLockers: number | null = null;
   let infoAt = Number.NEGATIVE_INFINITY;
   let reportedExchange: string | null = null;
+  let reportedExtra: string | null = null;
+  const faults = createFaultRecorder({ db, now, log });
+  const extraJson = (): string | null =>
+    options.extraFeedback ? JSON.stringify(options.extraFeedback()) : null;
   /** Unlocks of a waitsForAck driver, running beside the loop. */
   let waiting: ReadonlySet<Promise<void>> = new Set();
   const owner =
@@ -123,6 +134,7 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
     reportedLockers = options.lockersLoaded?.() ?? 0;
     infoAt = now().getTime();
     reportedExchange = options.lastExchange?.() ?? null;
+    reportedExtra = extraJson();
     recordPlcLinkInfo(db, {
       ...options.identity,
       pollMs,
@@ -131,12 +143,16 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
       lastError: lastError?.message ?? null,
       lastErrorAt: lastError?.at ?? null,
       ...(options.lastExchange ? { lastExchangeAt: reportedExchange } : {}),
+      ...(options.extraFeedback
+        ? { extraFeedback: options.extraFeedback() }
+        : {}),
     });
   };
 
   /** Locker count changed, or the last exchange moved on a while ago. */
   const infoDue = (): boolean => {
     if ((options.lockersLoaded?.() ?? 0) !== reportedLockers) return true;
+    if (options.extraFeedback && extraJson() !== reportedExtra) return true;
     if (!options.lastExchange) return false;
     return (
       now().getTime() - infoAt >= INFO_REFRESH_MS &&
@@ -295,6 +311,7 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
       if (infoDue()) writeInfo();
       if (driver) {
         await syncDoors(driver);
+        if (options.extraFeedback) faults.observe(options.extraFeedback());
         await options.onPlcState?.(
           plcOnline === true,
           lastError?.message ?? null,

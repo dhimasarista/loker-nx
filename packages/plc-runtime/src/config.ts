@@ -1,6 +1,14 @@
 import { isIP } from "node:net";
 import path from "node:path";
 import {
+  DEFAULT_DONE_TIMEOUT_MS,
+  DEFAULT_HEARTBEAT_TIMEOUT_S,
+  MAX_DONE_TIMEOUT_MS,
+  MAX_HEARTBEAT_TIMEOUT_S,
+  MIN_DONE_TIMEOUT_MS,
+  MIN_HEARTBEAT_TIMEOUT_S,
+  parseExtraSignals,
+  type ExtraSignal,
   DEFAULT_OCCUPIED_BYTE,
   DEFAULT_DOOR_BYTE,
   DEFAULT_PULSE_MS,
@@ -35,6 +43,16 @@ export type S7Config = {
   readonly pulseMs: number;
   /** Bound for connect, read and write, each. */
   readonly timeoutMs: number;
+  /** Optional extra feedback signals. Absent = the feature is off. */
+  readonly extra?: ExtraFeedbackConfig;
+};
+
+export type ExtraFeedbackConfig = {
+  readonly signals: readonly ExtraSignal[];
+  /** A heartbeat signal quiet this many seconds = CPU not running. */
+  readonly heartbeatTimeoutS: number;
+  /** An unlock waits this long for a configured done signal. */
+  readonly doneTimeoutMs: number;
 };
 
 export type PlcConfig = {
@@ -150,6 +168,18 @@ function readS7(
     ),
     timeoutMs: read.int("S7_TIMEOUT_MS", 2000, 100, 60_000),
   };
+  const heartbeatTimeoutS = read.int(
+    "S7_HEARTBEAT_TIMEOUT_S",
+    DEFAULT_HEARTBEAT_TIMEOUT_S,
+    MIN_HEARTBEAT_TIMEOUT_S,
+    MAX_HEARTBEAT_TIMEOUT_S,
+  );
+  const doneTimeoutMs = read.int(
+    "S7_DONE_TIMEOUT_MS",
+    DEFAULT_DONE_TIMEOUT_MS,
+    MIN_DONE_TIMEOUT_MS,
+    MAX_DONE_TIMEOUT_MS,
+  );
   if (host !== null && isIP(host) === 0 && !HOST_PATTERN.test(host)) {
     issues.push(`S7_HOST must be an IP address or host name, got "${host}"`);
   }
@@ -167,7 +197,18 @@ function readS7(
   if (driver === "s7" && host === null) {
     issues.push("S7_HOST is required when DRIVER=s7");
   }
-  return s7;
+  const signals = parseExtraSignals(read.text("S7_EXTRA_SIGNALS"), s7);
+  if (!signals.ok) {
+    for (const issue of signals.issues) {
+      issues.push(`S7_EXTRA_SIGNALS: ${issue}`);
+    }
+    return s7;
+  }
+  if (signals.signals.length === 0) return s7;
+  return {
+    ...s7,
+    extra: { signals: signals.signals, heartbeatTimeoutS, doneTimeoutMs },
+  };
 }
 
 class EnvReader {

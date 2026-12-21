@@ -108,6 +108,14 @@ export class FakeS7Plc {
     this.merker[byte] = value & 0xff;
   }
 
+  /** Sets one bit of a Merker byte, like a PLC program writing M<byte>.<bit>. */
+  setMerkerBit(byte: number, bit: number, value: boolean): void {
+    const mask = 1 << bit;
+    this.merker[byte] = value
+      ? this.merker[byte]! | mask
+      : this.merker[byte]! & ~mask;
+  }
+
   merkerBit(byte: number, bit: number): boolean {
     return ((this.merker[byte]! >> bit) & 1) === 1;
   }
