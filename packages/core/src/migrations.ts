@@ -219,4 +219,14 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE commands ADD COLUMN intent TEXT NOT NULL DEFAULT 'open'
     CHECK (intent IN ('store', 'take', 'open'));
   `,
+  // Last known door (2026-12-22): the door column goes 'unknown' while the
+  // PLC is offline, so the last open/closed reading is kept apart. After an
+  // outage the first stable state is compared with it: no false events, and
+  // a close counts only for a real open -> closed change of the last known
+  // state.
+  `
+  ALTER TABLE lockers ADD COLUMN last_door TEXT
+    CHECK (last_door IN ('open', 'closed'));
+  UPDATE lockers SET last_door = door WHERE door IN ('open', 'closed');
+  `,
 ];

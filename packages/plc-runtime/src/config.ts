@@ -11,11 +11,14 @@ import {
   type ExtraSignal,
   DEFAULT_OCCUPIED_BYTE,
   DEFAULT_DOOR_BYTE,
+  DEFAULT_DOOR_DEBOUNCE_MS,
   DEFAULT_PULSE_MS,
   DEFAULT_STORE_BYTE,
   DEFAULT_TAKE_BYTE,
   MAX_MERKER_BYTE,
+  MAX_DOOR_DEBOUNCE_MS,
   MAX_PULSE_MS,
+  MIN_DOOR_DEBOUNCE_MS,
   MIN_PULSE_MS,
 } from "@loker/drivers";
 
@@ -41,6 +44,8 @@ export type S7Config = {
   readonly occupiedByte: number;
   /** How long a command bit is held at 1. */
   readonly pulseMs: number;
+  /** A door change counts after it was read the same this long (0 = off). */
+  readonly doorDebounceMs: number;
   /** Bound for connect, read and write, each. */
   readonly timeoutMs: number;
   /** Optional extra feedback signals. Absent = the feature is off. */
@@ -165,6 +170,12 @@ function readS7(
       DEFAULT_PULSE_MS,
       MIN_PULSE_MS,
       MAX_PULSE_MS,
+    ),
+    doorDebounceMs: read.int(
+      "S7_DOOR_DEBOUNCE_MS",
+      DEFAULT_DOOR_DEBOUNCE_MS,
+      MIN_DOOR_DEBOUNCE_MS,
+      MAX_DOOR_DEBOUNCE_MS,
     ),
     timeoutMs: read.int("S7_TIMEOUT_MS", 2000, 100, 60_000),
   };

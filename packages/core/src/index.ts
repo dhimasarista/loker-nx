@@ -27,3 +27,4 @@ export * from "./scan.js";
 export * from "./door-close.js";
 export * from "./help-settings.js";
 export * from "./trim-lockers.js";
+export * from "./change-bus.js";

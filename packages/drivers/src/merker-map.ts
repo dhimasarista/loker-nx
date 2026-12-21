@@ -9,6 +9,12 @@
  * Merker needs no data block, so optimized block access does not matter.
  */
 
+import {
+  DEFAULT_DOOR_DEBOUNCE_MS,
+  MAX_DOOR_DEBOUNCE_MS,
+  MIN_DOOR_DEBOUNCE_MS,
+} from "./door-debounce.js";
+
 export const DEFAULT_STORE_BYTE = 10;
 export const DEFAULT_TAKE_BYTE = 11;
 export const DEFAULT_DOOR_BYTE = 20;
@@ -17,6 +23,11 @@ export const DEFAULT_OCCUPIED_BYTE = 21;
 export const DEFAULT_PULSE_MS = 500;
 export const MIN_PULSE_MS = 50;
 export const MAX_PULSE_MS = 10_000;
+export {
+  DEFAULT_DOOR_DEBOUNCE_MS,
+  MAX_DOOR_DEBOUNCE_MS,
+  MIN_DOOR_DEBOUNCE_MS,
+} from "./door-debounce.js";
 /** Lockers the bytes carry: slots 0..5. */
 export const REGISTER_SLOTS = 6;
 /** Highest Merker byte number loker-nx accepts. */
@@ -29,6 +40,8 @@ export type MerkerMap = {
   readonly doorByte: number;
   readonly occupiedByte: number;
   readonly pulseMs: number;
+  /** A door change counts after it was read the same this long (0 = off). */
+  readonly doorDebounceMs: number;
 };
 
 export const DEFAULT_MERKER_MAP: MerkerMap = {
@@ -37,6 +50,7 @@ export const DEFAULT_MERKER_MAP: MerkerMap = {
   doorByte: DEFAULT_DOOR_BYTE,
   occupiedByte: DEFAULT_OCCUPIED_BYTE,
   pulseMs: DEFAULT_PULSE_MS,
+  doorDebounceMs: DEFAULT_DOOR_DEBOUNCE_MS,
 };
 
 /** One Merker bit: `M<byte>.<bit>`. */
@@ -71,14 +85,36 @@ export function merkerMapProblem(map: MerkerMap): string | null {
   ) {
     return `pulseMs must be ${MIN_PULSE_MS}..${MAX_PULSE_MS}, got ${pulseMs}`;
   }
+  const { doorDebounceMs } = map;
+  if (
+    !Number.isSafeInteger(doorDebounceMs) ||
+    doorDebounceMs < MIN_DOOR_DEBOUNCE_MS ||
+    doorDebounceMs > MAX_DOOR_DEBOUNCE_MS
+  ) {
+    return `doorDebounceMs must be ${MIN_DOOR_DEBOUNCE_MS}..${MAX_DOOR_DEBOUNCE_MS}, got ${doorDebounceMs}`;
+  }
   return null;
 }
 
 export function checkMerkerMap(map: MerkerMap): MerkerMap {
   const problem = merkerMapProblem(map);
   if (problem) throw new RangeError(problem);
-  const { storeByte, takeByte, doorByte, occupiedByte, pulseMs } = map;
-  return { storeByte, takeByte, doorByte, occupiedByte, pulseMs };
+  const {
+    storeByte,
+    takeByte,
+    doorByte,
+    occupiedByte,
+    pulseMs,
+    doorDebounceMs,
+  } = map;
+  return {
+    storeByte,
+    takeByte,
+    doorByte,
+    occupiedByte,
+    pulseMs,
+    doorDebounceMs,
+  };
 }
 
 export function isSlot(value: number): boolean {

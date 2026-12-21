@@ -31,11 +31,17 @@ const DRIVER_LABELS: Record<PlcLinkInfo["driver"], string> = {
   simulated: "Simulator (no PLC)",
 };
 
-/** "Store MB10, Take MB11, Door MB20, Occupied MB21, pulse 500 ms" */
+function debounce(s7: NonNullable<PlcLinkInfo["s7"]>): string {
+  return typeof s7.doorDebounceMs === "number"
+    ? `, door debounce ${s7.doorDebounceMs} ms`
+    : "";
+}
+
+/** "Store MB10, ..., pulse 500 ms, door debounce 500 ms" */
 function merkerMap(s7: NonNullable<PlcLinkInfo["s7"]>): string | null {
   // Info stored by an older version has the data block fields instead.
   if (typeof s7.storeByte !== "number") return null;
-  return `Store MB${s7.storeByte}, Take MB${s7.takeByte}, Door MB${s7.doorByte}, Occupied MB${s7.occupiedByte}, pulse ${s7.pulseMs} ms`;
+  return `Store MB${s7.storeByte}, Take MB${s7.takeByte}, Door MB${s7.doorByte}, Occupied MB${s7.occupiedByte}, pulse ${s7.pulseMs} ms${debounce(s7)}`;
 }
 
 function LastError({ info }: { info: PlcLinkInfo }) {

@@ -58,6 +58,7 @@ describe("adminSavePlcSettings", () => {
       S7_DOOR_BYTE: "20",
       S7_OCCUPIED_BYTE: "21",
       S7_PULSE_MS: "500",
+      S7_DOOR_DEBOUNCE_MS: "500",
       S7_TIMEOUT_MS: "2000",
       POLL_MS: "200",
     });
@@ -87,6 +88,37 @@ describe("adminSavePlcSettings", () => {
       NOW,
     );
     expect(state.status).toBe("error");
+  });
+
+  it("rejects a door debounce out of range", () => {
+    const db = useMemoryDb();
+    for (const value of ["-1", "5001", "x"]) {
+      const state = adminSavePlcSettings(
+        db,
+        ADMIN,
+        {
+          DRIVER: "s7",
+          S7_HOST: "192.168.20.20",
+          S7_DOOR_DEBOUNCE_MS: value,
+        },
+        NOW,
+      );
+      expect(state.status).toBe("error");
+    }
+    expect(getPlcSettings(db)).toEqual({});
+  });
+
+  it("saves a door debounce of 0 (off) and reads it back, DB over env", () => {
+    const db = useMemoryDb();
+    expect(
+      adminSavePlcSettings(
+        db,
+        ADMIN,
+        { DRIVER: "s7", S7_HOST: "192.168.20.20", S7_DOOR_DEBOUNCE_MS: "0" },
+        NOW,
+      ).status,
+    ).toBe("ok");
+    expect(effectivePlcConfig(db).s7.doorDebounceMs).toBe(0);
   });
 
   it("starts with data block settings left in the database and drops them on save", () => {

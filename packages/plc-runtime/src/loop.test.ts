@@ -1,5 +1,6 @@
 import {
   COMMAND_TTL_MS,
+  onChange,
   getPlcStatus,
   listEventsAfter,
   listLockers,
@@ -172,7 +173,7 @@ describe("loop tick", () => {
     });
   });
 
-  it("marks the PLC offline once and re-emits door states on recovery", async () => {
+  it("marks the PLC offline once and writes no door events on recovery when nothing changed", async () => {
     const driver = sim();
     const t = setup(driver);
     await t.loop.tick();
@@ -190,9 +191,41 @@ describe("loop tick", () => {
 
     driver.setOffline(false);
     await t.loop.tick();
-    const recovered = eventKinds(t.db).slice(before + 1);
-    expect(recovered).toEqual(["door_closed", "door_closed", "door_closed"]);
+    expect(eventKinds(t.db).slice(before + 1)).toEqual([]);
+    expect(door(t.db, "A01")).toBe("closed");
     expect(t.log.lines.map((l) => l.message)).toContain("PLC offline");
+  });
+
+  it("signals a change when a door, the PLC state or a command result changed, not on a repeat", async () => {
+    const driver = sim();
+    const t = setup(driver);
+    let signals = 0;
+    const off = onChange(() => signals++);
+    await t.loop.tick();
+    const afterFirst = signals;
+    expect(afterFirst).toBeGreaterThan(0);
+    await t.loop.tick();
+    await t.loop.tick();
+    expect(signals).toBe(afterFirst);
+
+    const id = requestA01(t, t.clock.now());
+    await t.loop.tick();
+    expect(command(t.db, id).status).toBe("done");
+    expect(signals).toBeGreaterThan(afterFirst);
+    const afterCommand = signals;
+    await t.loop.tick();
+    expect(signals).toBeGreaterThanOrEqual(afterCommand);
+
+    const before = signals;
+    driver.setOffline(true);
+    await t.loop.tick();
+    expect(signals).toBe(before + 1);
+    await t.loop.tick();
+    expect(signals).toBe(before + 1);
+    driver.setOffline(false);
+    await t.loop.tick();
+    expect(signals).toBe(before + 2);
+    off();
   });
 
   it("only heartbeats when there is no driver (no lockers)", async () => {

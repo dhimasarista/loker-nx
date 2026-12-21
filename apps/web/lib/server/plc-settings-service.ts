@@ -40,6 +40,7 @@ export function connectionFormValues(
     S7_DOOR_BYTE: String(config.s7.doorByte),
     S7_OCCUPIED_BYTE: String(config.s7.occupiedByte),
     S7_PULSE_MS: String(config.s7.pulseMs),
+    S7_DOOR_DEBOUNCE_MS: String(config.s7.doorDebounceMs),
     S7_TIMEOUT_MS: String(config.s7.timeoutMs),
     POLL_MS: String(config.pollMs),
     // Only when extra signals are configured; the form shows defaults otherwise.

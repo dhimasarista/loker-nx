@@ -91,6 +91,8 @@ export type PlcLinkInfo = {
     readonly doorByte: number;
     readonly occupiedByte: number;
     readonly pulseMs: number;
+    /** Absent in info stored by an older version. */
+    readonly doorDebounceMs?: number;
   } | null;
   readonly pollMs: number;
   readonly startedAt: string;
@@ -147,10 +149,14 @@ export type DoorReading = {
 
 /**
  * Stores what the PLC reports and emits door_open / door_closed for every
- * change. The PLC is the source of truth, including right after a reboot.
- * A real open -> closed change also moves the locker's assignment on
- * (onDoorClosed); a door coming back from 'unknown' does not, since nobody
- * saw it open. Returns the number of events written.
+ * real change. The PLC is the source of truth, including right after a
+ * reboot. A reading is compared with the LAST KNOWN state (`last_door`), not
+ * with the row's door, which is 'unknown' during an outage: coming back with
+ * the same state writes no event, a door that changed meanwhile writes one.
+ * An open -> closed change of the last known state moves the locker's
+ * assignment on (onDoorClosed), also across an outage; a locker never read
+ * before has no last known state, so nothing closes from 'unknown'.
+ * Returns the number of events written.
  */
 export function applyDoorStates(
   db: Database,
@@ -161,15 +167,26 @@ export function applyDoorStates(
     let events = 0;
     for (const reading of readings) {
       const row = db
-        .prepare("SELECT door FROM lockers WHERE id = ?")
-        .get(reading.lockerId) as { door: DoorState } | undefined;
-      if (!row || row.door === reading.door) continue;
-      db.prepare("UPDATE lockers SET door = ? WHERE id = ?").run(
-        reading.door,
-        reading.lockerId,
-      );
-      if (reading.door === "unknown") continue;
-      if (row.door === "open" && reading.door === "closed") {
+        .prepare("SELECT door, last_door FROM lockers WHERE id = ?")
+        .get(reading.lockerId) as
+        { door: DoorState; last_door: "open" | "closed" | null } | undefined;
+      if (!row) continue;
+      if (reading.door === "unknown") {
+        if (row.door !== "unknown") {
+          db.prepare("UPDATE lockers SET door = 'unknown' WHERE id = ?").run(
+            reading.lockerId,
+          );
+        }
+        continue;
+      }
+      if (row.door !== reading.door || row.last_door !== reading.door) {
+        db.prepare(
+          "UPDATE lockers SET door = ?, last_door = ? WHERE id = ?",
+        ).run(reading.door, reading.door, reading.lockerId);
+      }
+      const known = row.last_door;
+      if (known === reading.door) continue;
+      if (known === "open" && reading.door === "closed") {
         onDoorClosed(db, reading.lockerId, now);
       }
       appendEvent(

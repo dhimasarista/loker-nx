@@ -1,6 +1,7 @@
 import {
   latestEventId,
   listEventsAfter,
+  onChange,
   type Database,
   type StoredEvent,
 } from "@loker/core";
@@ -33,6 +34,11 @@ export type EventStreamOptions = {
   readonly now?: () => Date;
   /** Drop event payloads (they carry PLC error text) for non-admins. */
   readonly redact?: boolean;
+  /**
+   * In-process "the database changed" signal (default: the PLC loop's change
+   * bus). A signal runs a tick at once; the poll stays as the fallback.
+   */
+  readonly subscribe?: (listener: () => void) => () => void;
   /** Called once when the stream ends, however it ends. */
   readonly onClose?: () => void;
 };
@@ -93,9 +99,21 @@ export function createEventStream(
           console.error("[loker] SSE tick gagal", error);
         }
       };
+      let queued = false;
+      // Signals of one burst (a door change and its command result) share one tick.
+      const wake = () => {
+        if (closed || queued) return;
+        queued = true;
+        setImmediate(() => {
+          queued = false;
+          if (!closed) tick();
+        });
+      };
+      const unsubscribe = (options.subscribe ?? onChange)(wake);
       stop = () => {
         if (closed) return;
         closed = true;
+        unsubscribe();
         clearInterval(poll);
         clearInterval(ping);
         signal.removeEventListener("abort", onAbort);

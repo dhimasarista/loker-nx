@@ -42,6 +42,7 @@ const S7_IDENTITY = {
     doorByte: 20,
     occupiedByte: 21,
     pulseMs: 500,
+    doorDebounceMs: 500,
   },
 };
 
@@ -237,6 +238,7 @@ describe("describeIdentity", () => {
     doorByte: 20,
     occupiedByte: 21,
     pulseMs: 500,
+    doorDebounceMs: 500,
     timeoutMs: 2000,
   };
 
@@ -250,6 +252,7 @@ describe("describeIdentity", () => {
         doorByte: 20,
         occupiedByte: 21,
         pulseMs: 500,
+        doorDebounceMs: 500,
       },
     });
     expect(

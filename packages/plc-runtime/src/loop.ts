@@ -5,6 +5,7 @@ import {
   finishIoRequest,
   markCommandSent,
   markPlcOffline,
+  notifyChange,
   pruneIoRequests,
   recordHeartbeat,
   recordPlcLinkInfo,
@@ -48,6 +49,7 @@ export function describeIdentity(
       doorByte: merker.doorByte,
       occupiedByte: merker.occupiedByte,
       pulseMs: merker.pulseMs,
+      doorDebounceMs: merker.doorDebounceMs,
     },
   };
 }
@@ -123,6 +125,8 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
   let infoAt = Number.NEGATIVE_INFINITY;
   let reportedExchange: string | null = null;
   let reportedExtra: string | null = null;
+  /** The door readings of the last tick; a different one is a change to signal. */
+  let doorKey: string | null = null;
   const faults = createFaultRecorder({ db, now, log });
   const extraJson = (): string | null =>
     options.extraFeedback ? JSON.stringify(options.extraFeedback()) : null;
@@ -177,11 +181,18 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
         writeInfo();
       }
       applyDoorStates(db, result.states, now());
+      const key = result.states.map((s) => `${s.lockerId}=${s.door}`).join(",");
+      if (key !== doorKey) {
+        doorKey = key;
+        notifyChange();
+      }
       return;
     }
     const reason = `${result.code}: ${result.message}`;
     if (plcOnline !== false) {
       markPlcOffline(db, reason, now());
+      doorKey = null;
+      notifyChange();
       log.warn("PLC offline", { code: result.code, reason: result.message });
       plcOnline = false;
       lastError = { message: reason, at: now().toISOString() };
@@ -232,6 +243,7 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
       outcome = { ok: false, error: "runtime_error" };
     }
     finishCommand(db, command.id, outcome, now());
+    notifyChange();
     log.info("command finished", {
       command: command.id,
       locker: command.lockerId,

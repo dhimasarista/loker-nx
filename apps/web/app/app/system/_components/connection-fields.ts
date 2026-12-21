@@ -11,6 +11,7 @@ export const S7_FIELDS = [
   "S7_DOOR_BYTE",
   "S7_OCCUPIED_BYTE",
   "S7_PULSE_MS",
+  "S7_DOOR_DEBOUNCE_MS",
   "S7_TIMEOUT_MS",
 ] as const;
 

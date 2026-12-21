@@ -98,6 +98,7 @@ describe("startPlcRuntime", () => {
         doorByte: 20,
         occupiedByte: 21,
         pulseMs: 500,
+        doorDebounceMs: 500,
       },
     });
     expect(plc.connections).toBe(1);

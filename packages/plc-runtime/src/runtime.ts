@@ -46,6 +46,7 @@ export function plcAddressOf(
 function createS7Driver(
   options: PlcRuntimeOptions,
   log: Logger,
+  onDoorChange: () => void,
 ): S7Driver | null {
   const { config } = options;
   if (config.driver !== "s7") return null;
@@ -60,6 +61,7 @@ function createS7Driver(
     doorByte,
     occupiedByte,
     pulseMs,
+    doorDebounceMs,
     extra,
   } = config.s7;
   const link =
@@ -72,6 +74,8 @@ function createS7Driver(
     doorByte,
     occupiedByte,
     pulseMs,
+    doorDebounceMs,
+    onDoorChange,
     ...(extra
       ? {
           extraSignals: extra.signals,
@@ -104,7 +108,11 @@ export async function startPlcRuntime(
     pollMs: config.pollMs,
   });
 
-  const s7 = createS7Driver(options, log);
+  let stopped: Promise<void> | null = null;
+  // An accepted door change runs a loop tick at once instead of waiting for
+  // the loop's own timer: that is up to one poll less on the way to the UI.
+  let wake: (() => void) | null = null;
+  const s7 = createS7Driver(options, log, () => wake?.());
   const drivers = createDriverManager({
     db,
     config,
@@ -153,6 +161,15 @@ export async function startPlcRuntime(
     log,
     pollMs: config.pollMs,
   });
+  wake = () => {
+    if (!stopped) {
+      loop.tick().catch((error: unknown) =>
+        log.error("tick after a door change failed", {
+          error: describeError(error),
+        }),
+      );
+    }
+  };
   const backups = startBackupScheduler({
     db,
     dir: config.backupDir,
@@ -161,7 +178,6 @@ export async function startPlcRuntime(
     log,
   });
 
-  let stopped: Promise<void> | null = null;
   const stop = (): Promise<void> => {
     stopped ??= (async () => {
       backups.stop();

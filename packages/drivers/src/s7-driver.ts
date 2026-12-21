@@ -26,6 +26,7 @@ import {
   type ExtraFeedbackEntry,
   type ExtraSignal,
 } from "./extra-feedback.js";
+import { DoorDebounce } from "./door-debounce.js";
 import type { S7Link } from "./s7-link.js";
 import {
   assertUnique,
@@ -75,6 +76,11 @@ export type S7DriverOptions = Partial<MerkerMap> & {
   readonly heartbeatTimeoutMs?: number;
   /** An unlock waits this long for a configured done signal. */
   readonly doneTimeoutMs?: number;
+  /**
+   * Told after an exchange when an accepted (debounced) door state changed,
+   * so a listener need not wait for its own poll. Must not throw.
+   */
+  readonly onDoorChange?: () => void;
   readonly log?: S7DriverLog;
   readonly minBackoffMs?: number;
   readonly maxBackoffMs?: number;
@@ -133,6 +139,9 @@ export const realSchedule = (fn: () => void, ms: number) => {
  *   failure is logged loud and kept as the last error, and every reconnect
  *   and every exchange clears what is still marked. All command bits are
  *   cleared on connect and on stop.
+ * - A door change is accepted only after it was read the same for
+ *   `doorDebounceMs` (switch bounce); the first reading after a connect is
+ *   accepted at once. readDoorBits() stays raw for the Sistem page.
  * Nothing ever throws out of the poll loop.
  */
 export class S7Driver implements LockerDriver {
@@ -159,6 +168,8 @@ export class S7Driver implements LockerDriver {
   private down: string | null = null;
   private lastError: { message: string; at: number } | null = null;
   private door: number | null = null;
+  private readonly doorDebounce: DoorDebounce;
+  private readonly onDoorChange: (() => void) | undefined;
   private occupied: number | null = null;
   private readonly extraSignals: readonly ExtraSignal[];
   private readonly extraBytes: readonly number[];
@@ -197,6 +208,11 @@ export class S7Driver implements LockerDriver {
       this.minBackoffMs,
       checkInt("maxBackoffMs", options.maxBackoffMs, MAX_BACKOFF_MS),
     );
+    this.doorDebounce = new DoorDebounce(
+      this.merker.doorDebounceMs,
+      REGISTER_SLOTS,
+    );
+    this.onDoorChange = options.onDoorChange;
     this.clock = options.clock ?? Date.now;
     this.schedule = options.schedule ?? realSchedule;
     this.map = buildMap(options.lockers ?? []);
@@ -379,10 +395,12 @@ export class S7Driver implements LockerDriver {
         this.door = door;
         this.occupied = occupied;
         this.exchangedAt = this.clock();
+        const doorChanged = this.doorDebounce.update(door, this.exchangedAt);
         this.takeExtraReading(byByte);
         this.down = null;
         if (this.backoffMs > 0) this.log.info("S7 link back online");
         this.backoffMs = 0;
+        if (doorChanged) this.onDoorChange?.();
         return this.pollMs;
       } catch (error) {
         return this.fail(describeError(error));
@@ -436,6 +454,7 @@ export class S7Driver implements LockerDriver {
     this.lastError = { message, at: this.clock() };
     this.down = message;
     this.door = null;
+    this.doorDebounce.reset();
     this.occupied = null;
     this.extra = emptyEntries(this.extraSignals);
     this.extraSince = null;
@@ -654,8 +673,11 @@ export class S7Driver implements LockerDriver {
   }
 
   private doorOf(slot: number): DoorState {
-    if (this.door === null) return "unknown";
-    return bitOf(this.door, slot) ? "open" : "closed";
+    const stable = this.doorDebounce.stable()[slot];
+    if (this.door === null || stable === null || stable === undefined) {
+      return "unknown";
+    }
+    return stable ? "open" : "closed";
   }
 
   private async loop(): Promise<void> {
@@ -671,13 +693,21 @@ export class S7Driver implements LockerDriver {
 }
 
 function definedMerkerFields(options: Partial<MerkerMap>): Partial<MerkerMap> {
-  const { storeByte, takeByte, doorByte, occupiedByte, pulseMs } = options;
+  const {
+    storeByte,
+    takeByte,
+    doorByte,
+    occupiedByte,
+    pulseMs,
+    doorDebounceMs,
+  } = options;
   return {
     ...(storeByte !== undefined ? { storeByte } : {}),
     ...(takeByte !== undefined ? { takeByte } : {}),
     ...(doorByte !== undefined ? { doorByte } : {}),
     ...(occupiedByte !== undefined ? { occupiedByte } : {}),
     ...(pulseMs !== undefined ? { pulseMs } : {}),
+    ...(doorDebounceMs !== undefined ? { doorDebounceMs } : {}),
   };
 }
 

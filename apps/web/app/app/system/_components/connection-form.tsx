@@ -191,6 +191,14 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           hint="How long a command bit stays 1 before it is set back to 0 (50 to 10000)."
         />
         <Text
+          name="S7_DOOR_DEBOUNCE_MS"
+          label="Door debounce (ms)"
+          type="number"
+          values={values}
+          shown={shown}
+          hint="A door change counts only after it was read the same this long, so a switch bounce is ignored. 0 = off (0 to 5000)."
+        />
+        <Text
           name="S7_TIMEOUT_MS"
           label="Timeout (ms)"
           type="number"

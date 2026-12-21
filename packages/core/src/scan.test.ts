@@ -505,9 +505,19 @@ describe("door closing after a scan", () => {
     expect(getActiveAssignment(db, user.id)?.phase).toBe("depositing");
   });
 
-  it("an unknown reading changes nothing, and unknown -> closed is no close", () => {
+  it("an unknown reading changes nothing; the first known state is compared with the last known one", () => {
     const { db, user } = assigned();
     door(db, "A01", "open");
+    door(db, "A01", "unknown", at(1));
+    door(db, "A01", "open", at(2));
+    expect(getActiveAssignment(db, user.id)?.phase).toBe("depositing");
+    door(db, "A01", "unknown", at(3));
+    door(db, "A01", "closed", at(4));
+    expect(getActiveAssignment(db, user.id)?.phase).toBe("stored");
+  });
+
+  it("a locker never read before: unknown -> closed is no close", () => {
+    const { db, user } = assigned();
     door(db, "A01", "unknown", at(1));
     door(db, "A01", "closed", at(2));
     expect(getActiveAssignment(db, user.id)?.phase).toBe("depositing");

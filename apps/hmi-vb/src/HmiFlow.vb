@@ -23,7 +23,7 @@ Public Enum ScanIntent
 End Enum
 
 Public Module FlowTimings
-    Public Const PollMs As Integer = 3000
+    Public Const PollMs As Integer = 1000
     Public Const HelpPollMs As Integer = 30000
     Public Const ScanIdleMs As Integer = 15000
     Public Const ResultMs As Integer = 8000

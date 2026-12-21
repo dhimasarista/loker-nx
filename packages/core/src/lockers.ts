@@ -181,7 +181,7 @@ export function updateLockerAddress(
     }
     const doorInput = freeDoorInput(db, address.doorInput, id);
     db.prepare(
-      "UPDATE lockers SET coil = ?, door_input = ?, door = 'unknown' WHERE id = ?",
+      "UPDATE lockers SET coil = ?, door_input = ?, door = 'unknown', last_door = NULL WHERE id = ?",
     ).run(address.coil, doorInput, id);
     appendAudit(
       db,
@@ -277,7 +277,11 @@ export function seedLockers(
     const id = `A${String(i + 1).padStart(2, "0")}`;
     createLocker(
       db,
-      { id, label: `LOKER-${id.slice(1)}`, plcAddress: { coil: i, doorInput: i } },
+      {
+        id,
+        label: `LOKER-${id.slice(1)}`,
+        plcAddress: { coil: i, doorInput: i },
+      },
       "system",
       now,
     );

@@ -9,7 +9,7 @@ import type { HmiScanOutcome, HmiScanReply } from "@/lib/server/hmi-scan";
  * available one when the barcode is scanned.
  */
 
-export const POLL_MS = 3_000;
+export const POLL_MS = 1_000;
 export const SCAN_IDLE_MS = 15_000;
 export const RESULT_MS = 8_000;
 export const HELP_MS = 60_000;
