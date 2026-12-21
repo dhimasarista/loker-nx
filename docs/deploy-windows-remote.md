@@ -65,9 +65,23 @@ lalu restart sshd. Biarkan sesi lama terbuka dan uji login kunci dari jendela ba
 Datang ke server dan pakai Jalur B (`deploy-here.cmd`). Aplikasi tidak bergantung pada SSH.
 Bila SSH-nya sendiri rusak: `Restart-Service sshd` (administrator), atau `harden-ssh.ps1 -Rollback` bila baru dikeraskan.
 
+## Yang sudah diuji (21-22 Des 2026)
+
+Jalur A dan B di server asli: deploy commit baru, "sudah terbaru", `-Force`, rollback, health check gagal yang disengaja
+(release sebelumnya kembali, kode keluar 1), SSH diputus saat build (deploy tetap selesai, pm2 dan aplikasi tetap hidup).
+Waktu: tanpa perubahan 13 detik, build penuh sekitar 8 sampai 10 menit (git fetch pertama bisa 4 menit), rollback 22 detik.
+
+## Perilaku yang perlu diketahui
+
+- Hasil `-Force` dengan `HEALTH_PATH` palsu akan menulis "previous release is not healthy either", karena path palsu itu
+  dipakai juga untuk memeriksa release lama. Release lama tetap dipulihkan; cek dengan `-Status`.
+- Hapus release lama gagal "Access is denied" pada `next-swc.win32-x64-msvc.node` (file itu dipakai aplikasi yang berjalan).
+  Folder release lama tersisa hampir kosong (7 file) sampai file itu bebas; tidak memakan disk berarti.
+  Folder `*.failed` dan sisa itu ikut terhitung dalam batas 3 release.
+
 ## Yang belum diuji
 
-- `harden-ssh.ps1` hanya diuji sintaksnya, belum dijalankan di server.
+- `harden-ssh.ps1` hanya diuji sintaksnya dan logika edit teksnya (pada salinan `sshd_config`); belum dijalankan di server.
 - Deploy setelah server reboot (pm2 tidak start sendiri sampai `install-kiosk.ps1` dipasang).
 - Menambah kunci kedua dan login dari mesin cadangan.
 - Deploy lewat jaringan di luar LAN (VPN, Tailscale).

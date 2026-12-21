@@ -81,11 +81,16 @@ $r = 'C:\loker-app'
 $cur = (Get-Item "$r\current" -Force -EA SilentlyContinue).Target
 Write-Output ("RELEASE " + $(if ($cur) { Split-Path ([string]($cur | Select-Object -First 1)) -Leaf } else { '(none)' }))
 try {
+  # ConvertFrom-Json fails on 5.1 here (env has keys that differ only in case), so use the .NET serializer.
+  Add-Type -AssemblyName System.Web.Extensions
+  $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+  $ser.MaxJsonLength = 50000000
   $j = (& pm2 jlist 2>$null | Out-String); $j = $j.Substring($j.IndexOf('['))
-  foreach ($p in @($j | ConvertFrom-Json)) {
+  foreach ($p in @($ser.DeserializeObject($j))) {
+    $e = $p['pm2_env']
     $up = 0
-    if ($p.pm2_env.pm_uptime) { $up = [int](((Get-Date).ToUniversalTime() - [DateTime]'1970-01-01').TotalSeconds - $p.pm2_env.pm_uptime/1000) }
-    Write-Output ("PM2 {0} {1} restarts={2} uptime={3}s" -f $p.name, $p.pm2_env.status, $p.pm2_env.restart_time, $up)
+    if ($e['pm_uptime']) { $up = [int](((Get-Date).ToUniversalTime() - [DateTime]'1970-01-01').TotalSeconds - $e['pm_uptime']/1000) }
+    Write-Output ("PM2 {0} {1} restarts={2} uptime={3}s" -f $p['name'], $e['status'], $e['restart_time'], $up)
   }
 } catch { Write-Output 'PM2 unavailable' }
 $port = 3000
@@ -98,14 +103,17 @@ foreach ($path in '/login','/api/hmi/lockers') {
 $t = Get-ScheduledTask -TaskName 'Loker Deploy' -EA SilentlyContinue
 Write-Output ("TASK " + $(if ($t) { $t.State } else { 'none' }))
 $l = Get-ChildItem "$r\logs\deploy-*.log" -EA SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
-if ($l) { Write-Output ("LOG " + $l.Name); Get-Content $l.FullName -Tail 20 | ForEach-Object { Write-Output ("  " + $_) } }
+if ($l) { Write-Output ("LOG " + $l.Name); Get-Content $l.FullName | Where-Object { $_ -match '^(\[loker\]|20\d\d-|LOKER-EXIT)' } | Select-Object -Last 20 | ForEach-Object { Write-Output ("  " + $_) } }
 '@
+
+# Box-drawing and colour bytes from pm2/nx show up as garbage in this console.
+function Remove-Decoration([string]$s) { return ($s -replace '[^\x09\x20-\x7E]', '') }
 
 # Prints the server state; true when pm2 has an online app and both health URLs answer 200.
 function Show-Status {
     $o = Invoke-Remote $StatusCode
     if ($script:SshExit -ne 0) { Stop-With 3 "cannot reach $target over ssh" }
-    $o | ForEach-Object { Write-Host $_ }
+    $o | ForEach-Object { Write-Host (Remove-Decoration $_) }
     $healthy = @($o | Where-Object { $_ -match '^HEALTH .* 200$' }).Count -eq 2
     $online = @($o | Where-Object { $_ -match '^PM2 \S+ online' }).Count -ge 1
     return ($healthy -and $online)
@@ -208,7 +216,7 @@ while ($null -eq $exitCode) {
             foreach ($l in ($text -split "`r?`n")) {
                 if ($l -eq '') { continue }
                 if ($l -match '^LOKER-EXIT (\d+)$') { $exitCode = [int]$Matches[1]; continue }
-                Write-Host $l
+                Write-Host (Remove-Decoration $l)
             }
         }
     }
