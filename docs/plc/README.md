@@ -31,7 +31,7 @@ Bit n-1 = loker n (loker 1 sampai 6).
 1. Buat proyek untuk CPU S7-1200 atau S7-1500. Aktifkan PROFINET dan beri CPU IP statis di jaringan yang sama dengan PC loker-nx (atau PC uji).
 2. Di project tree: **External source files**, **Add new external file**, pilih `loker-plc.scl`.
 3. Klik kanan berkas itu, **Generate blocks from source**. Blok yang dibuat: `FB_Locker`, `FB_LokerLogic`, `iDB_LokerLogic`.
-4. Buka `iDB_LokerLogic` dan tandai variabel `occupiedLatch` tiap loker sebagai **Retain**, supaya status terisi bertahan setelah mati listrik (loker-nx memilih simpan atau ambil dari bit ini).
+4. Buka `iDB_LokerLogic` dan tandai variabel `occupiedLatch` tiap loker sebagai **Retain**, supaya status terisi bertahan setelah mati listrik (umpan balik untuk loker-nx; loker-nx tidak memilih simpan atau ambil dari bit ini, melainkan dari niat aplikasi).
 5. Buka OB1 (Main), tambahkan network SCL, tempel isi `OB1-main.scl`. `InvertDoor := TRUE` sudah sesuai konfirmasi: limit switch bernilai 1 saat pintu tertutup.
 6. CPU > Properties > Protection & Security > Connection mechanisms: centang **"Permit access with PUT/GET communication from remote partner"**. Untuk uji bangku, Access level = Full access (spesifikasi bagian 8).
 7. Kompilasi, lalu download **hardware dan software** ke CPU. "Optimized block access" tidak relevan: tidak ada data block yang dibaca loker-nx.
@@ -63,4 +63,4 @@ Belum:
 
 - Program SCL ini belum pernah dikompilasi atau dijalankan di CPU atau PLCSIM.
 - Perilaku CPU sungguhan untuk PUT/GET pada Merker (izin, tingkat proteksi, firmware), rack/slot, dan penulisan bit tanpa menyentuh bit lain di byte yang sama belum diuji. CPU tiruan hanya meniru jawaban yang dibutuhkan nodes7.
-- Arti `M21.x` (terisi) dan LED di program ini adalah asumsi (spesifikasi bagian 13).
+- Arti `M21.x` (terisi) dan LED di program ini adalah asumsi (spesifikasi bagian 13). PLC asli mengunci `M21.x` dan LED tiap pintu dibuka sampai loker dilepas; penerimaan PLC: `M21.x`/LED boleh berubah pada buka-tutup pintu manual, aplikasi menganggap database sebagai kebenaran.

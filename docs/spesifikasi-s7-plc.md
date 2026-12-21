@@ -63,7 +63,16 @@ Nomor loker n berjalan 1 sampai 6; bit n-1 di setiap byte.
 
 ## 4. Perintah simpan dan ambil
 
-- loker-nx memilih bit dari status terisi yang terakhir dibaca: loker **kosong** (`M21.x` = 0) dapat perintah **simpan** (`M10.x`), loker **terisi** (`M21.x` = 1) dapat perintah **ambil** (`M11.x`).
+- loker-nx memilih bit dari **niat (intent) aplikasi**, tidak pernah dari `M21.x`. Niat dibawa dari pemanggil lewat baris perintah (kolom `commands.intent`) sampai ke driver:
+
+| Niat | Pemanggil | Bit |
+|---|---|---|
+| `store` | scan Simpan (loker baru, atau buka lagi saat tahap menaruh) | `M10.x` |
+| `take` | scan Ambil; Lepas dari admin (melepas loker, memicu bit ambil) | `M11.x` |
+| `open` | Buka dari admin, Request open dan alat uji I/O di halaman Sistem (membuka pintu tanpa mengubah siapa yang memegang loker) | `M10.x` |
+
+- Baris perintah lama atau tanpa niat dibaca sebagai `open`. **Asumsi** untuk `open`: bit simpan tidak menghapus latch terisi dan LED; hanya `M11.x` yang diharapkan menghapusnya.
+- **Temuan pada PLC asli (2026-12-22, probe hanya baca)**: program PLC dari programmer mengunci (latch) `M21.x` dan LED `Q1.x` setiap kali pintu loker dibuka, termasuk dibuka dengan tangan tanpa perintah, dan menahannya sampai loker dilepas. `M21.x` terlihat berubah pada buka-tutup pintu manual. Lampu menyala berarti ada yang memakai. Program PLC tidak akan diubah, jadi loker-nx memperlakukan database sebagai sumber kebenaran dan `M21.x` hanya sebagai umpan balik. **Bahwa `M11.x` menghapus latch itu masih BELUM TERVERIFIKASI** sampai ada pulse uji yang dikirim.
 - Pulse: `M1x.n := 1`, tunggu 500 ms, `M1x.n := 0`. loker-nx tidak menunggu jawaban (ack). Perintah dianggap terkirim bila bit sudah kembali 0.
 - **Pemicu di PLC adalah tepi naik** (`R_TRIG`) dari bit perintah, bukan levelnya. Satu pulse memicu satu pulse solenoid. Pulse solenoid (default 2 detik) dimiliki PLC; loker-nx tidak mengirim lama pulse.
 - Perintah yang datang saat pulse solenoid loker itu masih berjalan sebaiknya diabaikan PLC.
@@ -83,7 +92,7 @@ Bila loker-nx mati mendadak (kabel putus, PC mati) saat pulse berjalan, bit bisa
 ## 5. Umpan balik dari PLC
 
 - `M20.x` = **1 bila pintu terbuka**. PLC menulis tiap siklus, walau tidak ada perubahan. Jangan memfilter lebih dari 100 ms. loker-nx membaca tiap 200 ms; pintu yang terbuka kurang dari itu bisa terlewat, jadi bila sensor memantul, perpanjang `M20.x` minimal 300 ms di PLC daripada memfilternya.
-- `M21.x` = **1 bila loker terisi**. Dipakai loker-nx untuk memilih perintah simpan atau ambil, jadi nilainya harus akurat dan **tahan mati listrik** (Retain). Di program contoh: perintah simpan menaikkan, perintah ambil menurunkan.
+- `M21.x` = **1 bila loker terisi** menurut PLC. Hanya umpan balik: loker-nx **tidak** memakainya untuk memilih perintah simpan atau ambil (bagian 4). Di program contoh: perintah simpan menaikkan, perintah ambil menurunkan. Di PLC asli bit ini juga terkunci saat pintu dibuka tanpa perintah (bagian 4).
 - Melepas loker dari pengguna di sisi loker-nx diputuskan dari **perubahan `M20.x` dari 1 ke 0** (pintu dibuka lalu ditutup lagi).
 - Tidak ada heartbeat. Konsekuensinya: CPU yang berada di mode STOP tetap menjawab PUT/GET, jadi loker-nx **tidak bisa membedakan** CPU STOP dari CPU RUN. Pintu terakhir yang dibaca tetap dilaporkan sampai komunikasi gagal. Perintah yang dikirim ke CPU STOP tidak membuat solenoid bergerak. Heartbeat opsional tersedia lewat sinyal tambahan (bagian 5.1); selama belum dipasang, perilaku di atas yang berlaku.
 
@@ -121,7 +130,7 @@ Probe: `pnpm s7:probe -- --host IP --extra-byte 22 --extra-byte 23` ikut membaca
 
 ## 6. LED
 
-LED (`%Q1.x`) sepenuhnya diurus PLC. loker-nx tidak menulisnya. Di program contoh LED menyala selama loker terisi (`M21.x` = 1); **ini asumsi** yang perlu dikonfirmasi programmer PLC.
+LED (`%Q1.x`) sepenuhnya diurus PLC. loker-nx tidak menulisnya. Di program contoh LED menyala selama loker terisi (`M21.x` = 1). Di PLC asli (2026-12-22) LED menyala begitu pintu dibuka dan tetap menyala sampai loker dilepas; lampu menyala berarti ada yang memakai.
 
 ## 7. Start-up dan pemulihan
 
@@ -138,7 +147,7 @@ Tanpa butir 1 loker-nx tidak bisa membaca atau menulis Merker.
 | 1 | CPU > Properties > General > **Protection & Security > Connection mechanisms** | Centang **"Permit access with PUT/GET communication from remote partner"** | Koneksi berhasil tetapi setiap baca/tulis ditolak ("access denied", kode 0x03); halaman Sistem menampilkan error `S7 read of MB20, MB21 failed: bad quality (MB20: access denied (0x03) ...)` |
 | 2 | CPU > Properties > **Protection & Security > Access level** | Untuk uji bangku pakai **"Full access (no protection)"** supaya penyebab lain tersingkir. Untuk lokasi, pilih tingkat yang lebih ketat hanya setelah terbukti di CPU itu bahwa PUT/GET tetap berjalan (perilaku tiap tingkat proteksi belum diuji di proyek ini). Di TIA Portal V17 ke atas dengan firmware baru ada juga pengaturan komunikasi PG/PC dan HMI yang aman (TLS); bila koneksi ditolak, periksa itu juga, karena S7comm klasik tidak memakai TLS | Koneksi atau akses ditolak (kode 0x03 yang sama) |
 | 3 | Program | Alamat Merker `%M10` sampai `%M11` dan `%M20` sampai `%M21` tidak dipakai untuk hal lain, dan tidak ditimpa oleh logika lain | Perintah atau umpan balik rusak |
-| 4 | Program | `M21.x` bersifat **Retain** (Properties CPU > Retentive memory: cukup byte Merker itu, atau Retain di instance DB program contoh) | Setelah mati listrik loker-nx mengira loker kosong dan mengirim perintah simpan, bukan ambil |
+| 4 | Program | `M21.x` bersifat **Retain** (Properties CPU > Retentive memory: cukup byte Merker itu, atau Retain di instance DB program contoh) | Setelah mati listrik umpan balik terisi hilang dan lampu tidak sesuai database (loker-nx tetap memilih bit dari niat, bukan dari bit ini) |
 | 5 | Jaringan | IP PLC satu subnet dengan NIC PC loker-nx yang menghadap PLC (misalnya 192.168.20.0/24), tanpa router di antaranya | Timeout connect |
 | 6 | Firewall PC loker-nx | Koneksi keluar TCP 102 ke IP PLC diizinkan (bawaan Windows mengizinkan koneksi keluar). Tidak ada aturan masuk yang dibutuhkan | Timeout connect |
 | 7 | Download | Setelah mengubah butir 1, **download hardware configuration** (bukan hanya software) ke CPU | Pengaturan belum berlaku di CPU |
@@ -201,8 +210,8 @@ Langkah uji:
 
 | Uji | Hasil yang diharapkan |
 |---|---|
-| Request open slot 0 pada loker kosong | `M10.0` = 1 sekitar 500 ms lalu 0; Q0.0 menyala 2 detik; `M21.0` menjadi 1 |
-| Request open slot 0 lagi (sekarang terisi) | `M11.0` = 1 sekitar 500 ms lalu 0; Q0.0 menyala 2 detik; `M21.0` menjadi 0 |
+| Request open slot 0 | `M10.0` = 1 sekitar 500 ms lalu 0 (niat `open` selalu bit simpan, berapa pun `M21.0`); Q0.0 menyala 2 detik |
+| Lepas dari admin (niat `take`) | `M11.0` = 1 sekitar 500 ms lalu 0; yang diharapkan: latch `M21.0` dan LED terhapus (belum terverifikasi) |
 | Ulangi untuk slot 1 sampai 5 | Q0.1 sampai Q0.5 menyala, masing-masing 2 detik |
 | Dua permintaan bersamaan (slot berbeda) | Bit perintah masing-masing naik dan turun tanpa menimpa bit lain di byte yang sama |
 | Tekan dan lepas limit switch I0.0 | Read door bits slot 0: ON saat pintu terbuka (input 0), OFF saat tertutup (input 1). Ulangi I0.1 sampai I0.5 |
@@ -244,7 +253,7 @@ Kode lain (`0x06`, `0x07`) berarti tipe data tidak cocok dengan alamat. Teks yan
 
 ## 13. Yang perlu dikonfirmasi programmer PLC
 
-1. **Arti `M21.x` (terisi)**: di program contoh perintah simpan menaikkan dan perintah ambil menurunkannya. Benarkah demikian, atau ada sensor isi? loker-nx memilih simpan atau ambil dari bit ini.
+1. **Arti `M21.x` (terisi)**: di PLC asli bit ini terkunci tiap pintu dibuka (juga dengan tangan) sampai loker dilepas. Apakah `M11.x` yang menghapusnya? loker-nx tidak lagi memilih simpan atau ambil dari bit ini.
 2. **LED**: menyala selama loker terisi (asumsi di program contoh). Benarkah?
 3. **Lama pulse solenoid** (program contoh: 2 detik) dan apakah catu daya sanggup menyalakan beberapa solenoid sekaligus.
 4. **Waktu scan OB1**: harus jauh di bawah 500 ms (bagian 4).
@@ -252,6 +261,7 @@ Kode lain (`0x06`, `0x07`) berarti tipe data tidak cocok dengan alamat. Teks yan
 6. **Model CPU dan versi firmware**, dan versi TIA Portal. Menentukan letak pengaturan di bagian 8.
 7. **IP PLC** dan subnet jaringan PLC, supaya PC loker-nx diberi IP di subnet yang sama.
 8. Apakah PUT/GET boleh dinyalakan menurut kebijakan keamanan lokasi (bagian 10). Bila tidak boleh, transport ini tidak bisa dipakai.
+9. **Penerimaan PLC**: `M21.x`/LED boleh berubah pada buka-tutup pintu manual; aplikasi menganggap database sebagai kebenaran dan `M21.x` hanya sebagai umpan balik.
 
 ## 14. Yang belum diverifikasi
 
@@ -259,6 +269,7 @@ Kode lain (`0x06`, `0x07`) berarti tipe data tidak cocok dengan alamat. Teks yan
 - Perilaku nodes7 pada CPU asli (penggabungan `MB20`+`MB21`, penulisan bit tanpa merusak bit lain di byte yang sama) diasumsikan dari kode sumber nodes7 dan CPU tiruan.
 - Program SCL belum pernah dikompilasi di TIA Portal.
 - Arti `M21.x` dan LED (bagian 13) adalah asumsi.
+- Reaksi PLC asli terhadap pulse `M10.x` dan `M11.x` dari loker-nx belum diuji. Terutama: apakah `M11.x` menghapus latch `M21.x` dan LED, dan apakah `M10.x` (niat `open`) tidak menghapusnya.
 - Sinyal tambahan (bagian 5.1) hanya diuji terhadap server S7 tiruan; alamat dan arti sinyal nyata belum ada sampai programmer PLC menentukannya.
 
 ## 15. Riwayat revisi

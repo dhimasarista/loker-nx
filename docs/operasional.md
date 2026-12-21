@@ -116,7 +116,7 @@ Berlaku untuk lokasi yang memakai `DRIVER=modbus` atau `DRIVER=modbus-server`. V
 Menu **Sistem** (khusus admin, `/app/system`) berisi:
 - **Koneksi PLC**: badge PLC online atau offline, driver, alamat koneksi (`s7 host:port rack r slot s` atau `simulator`), byte Merker (`Store MB10, Take MB11, Door MB20, Occupied MB21, pulse 500 ms`), pertukaran terakhir (diperbarui tiap beberapa detik), dan error terakhir. Parameter koneksi diubah di form kartu ini (Save and restart) atau di `apps\web\.env`.
 - **Peta register**: slot tiap loker (0 sampai 5), dengan tombol Change slot. Slot s adalah bit s di keempat byte Merker (lihat Mode S7). PLC loop memuat peta baru dalam 5 detik.
-- **Alat uji I/O**: baca bit pintu per slot dari `MB20` terakhir dan kirim satu pulse perintah (simpan bila kosong, ambil bila terisi) untuk satu slot (hanya slot yang punya loker). Di simulator alat yang sama bekerja pada pintu simulasi, untuk latihan. Ditolak selama PLC loop tidak berjalan.
+- **Alat uji I/O**: baca bit pintu per slot dari `MB20` terakhir dan kirim satu pulse perintah buka (bit simpan, niat `open`; tidak bergantung pada `MB21`) untuk satu slot (hanya slot yang punya loker). Di simulator alat yang sama bekerja pada pintu simulasi, untuk latihan. Ditolak selama PLC loop tidak berjalan.
 
 Langkah commissioning di lokasi (mode `s7`):
 1. Pastikan Koneksi PLC menampilkan PLC online dan Last exchange maju. Kalau offline, baca Error terakhir dan cocokkan dengan tabel di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) bagian 12 (misalnya `bad quality` memuat kode S7 dan petunjuknya; jalankan `pnpm s7:probe` seperti di bagian 12.1; `command bit ... could NOT be cleared` berarti bit perintah mungkin tertinggal 1 di PLC).

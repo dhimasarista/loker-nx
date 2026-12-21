@@ -29,7 +29,9 @@
 // of 2 s (owned by the PLC; loker-nx only sends the 500 ms command pulse).
 // CmdStore marks the locker occupied, CmdTake marks it free. Commands that
 // arrive while the solenoid pulse runs are ignored. The LED shows occupied
-// (assumption: confirm with the PLC programmer).
+// (assumption: confirm with the PLC programmer). loker-nx picks the command
+// bit from its own intent, never from the occupied bit; the real PLC latches
+// occupied and the LED on any door opening until the take command clears it.
 // -----------------------------------------------------------------------------
 FUNCTION_BLOCK "FB_Locker"
 { S7_Optimized_Access := 'TRUE' }
