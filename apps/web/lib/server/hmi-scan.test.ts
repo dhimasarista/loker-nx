@@ -1,5 +1,6 @@
 import {
   RATE_LIMITS,
+  applyDoorStates,
   SCAN_MESSAGES,
   createUser,
   openDatabase,
@@ -242,5 +243,26 @@ describe("hmiScan", () => {
     expect(
       scan(db, { code: "LKZZZZZZZZZZ", intent: "retrieve" }, "5.6.7.8"),
     ).toMatchObject({ message: SCAN_MESSAGES.unknown });
+  });
+});
+
+describe("hmiScan with a door left open", () => {
+  it("is refused with door_open, no rate limit hit, until the door is shut", () => {
+    const { db, user } = setup();
+    applyDoorStates(db, [{ lockerId: "A01", door: "open" }], NOW);
+    const later = new Date(NOW.getTime() + 61_000);
+    const body = { code: user.barcode, intent: "store" };
+    for (let i = 0; i < RATE_LIMITS.scan.limit + 2; i++) {
+      const r = hmiScan(db, { body, ip: "10.0.0.5" }, later);
+      expect(r).toMatchObject({
+        ok: false,
+        code: "door_open",
+        message: "Ada pintu yang belum tertutup, mohon tutup dulu",
+      });
+    }
+    applyDoorStates(db, [{ lockerId: "A01", door: "closed" }], later);
+    const after = new Date(later.getTime() + 4_000);
+    recordHeartbeat(db, true, after);
+    expect(hmiScan(db, { body, ip: "10.0.0.5" }, after).ok).toBe(true);
   });
 });

@@ -221,3 +221,24 @@ export function ErrorScreen({
     </div>
   );
 }
+
+/** A door has stayed open: nothing else works until every door is shut. */
+export function DoorWarningScreen({ labels }: { labels: readonly string[] }) {
+  return (
+    <div
+      role="alert"
+      className={cn(SCREEN, "items-center justify-center text-center")}
+    >
+      <TriangleAlert
+        aria-hidden
+        className="size-[max(56px,16dvh)] shrink-0 text-alert-cell"
+      />
+      <h1 className={cn(TEXT.headline, "font-display font-bold")}>
+        Ada pintu yang belum tertutup, mohon ditutup
+      </h1>
+      <p className={cn(TEXT.hero, "font-display font-extrabold")}>
+        {labels.join(", ")}
+      </p>
+    </div>
+  );
+}

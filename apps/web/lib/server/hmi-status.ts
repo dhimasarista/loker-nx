@@ -3,6 +3,7 @@ import {
   helpLines,
   hitRateLimit,
   isLocalClientIp,
+  listDoorWarnings,
   listHmiLockers,
   type Database,
   type HmiLockerCell,
@@ -30,6 +31,8 @@ export type HmiHelp = {
 
 export type HmiLockers = {
   readonly lockers: readonly HmiLockerCell[];
+  /** Labels of lockers whose door stays open; empty = no warning. */
+  readonly doorWarning: readonly string[];
 };
 
 /**
@@ -38,8 +41,14 @@ export type HmiLockers = {
  */
 export const HMI_READ_RATE: RateLimitRule = { limit: 120, windowMs: 60_000 };
 
-export function loadHmiLockers(db: Database): HmiLockers {
-  return { lockers: listHmiLockers(db) };
+export function loadHmiLockers(
+  db: Database,
+  now: Date = new Date(),
+): HmiLockers {
+  return {
+    lockers: listHmiLockers(db),
+    doorWarning: listDoorWarnings(db, now),
+  };
 }
 
 export function loadHmiHelp(db: Database): HmiHelp {

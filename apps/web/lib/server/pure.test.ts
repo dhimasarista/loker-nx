@@ -40,6 +40,7 @@ describe("http helpers", () => {
       conflict: 409,
       rate_limited: 429,
       device_offline: 503,
+      door_open: 423,
       internal: 500,
     });
     const response = apiError("conflict", "Bentrok");

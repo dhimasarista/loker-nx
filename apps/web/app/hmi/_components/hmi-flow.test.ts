@@ -355,3 +355,45 @@ describe("copy helpers", () => {
     expect(shortLabel("Loker")).toBe("Loker");
   });
 });
+
+describe("door open warning", () => {
+  const warned = (s: HmiState, labels = ["LOKER-03"]) =>
+    hmiReducer(s, { type: "lockers", lockers: LOCKERS, doorWarning: labels });
+
+  it("a poll with a warning locks the HMI and goes home", () => {
+    const s = run([{ type: "store" }]);
+    const w = warned(s);
+    expect(w.doorWarning).toEqual(["LOKER-03"]);
+    expect(w.screen.name).toBe("home");
+    expect(canSubmit(w)).toBe(false);
+  });
+
+  it("starting Simpan, Ambil or Bantuan does nothing while it lasts", () => {
+    const w = warned(initialHmiState(LOCKERS));
+    for (const type of ["store", "retrieve", "help_open"] as const) {
+      expect(hmiReducer(w, { type })).toBe(w);
+    }
+  });
+
+  it("a scan in flight is dropped when the warning starts", () => {
+    const scanning = run([{ type: "store" }, { type: "submit" }]);
+    const w = warned(scanning);
+    expect(w.screen.name).toBe("home");
+    expect(hmiReducer(w, { type: "reply", reply: ok })).toBe(w);
+  });
+
+  it("clears when a poll has no warning, back to the normal home", () => {
+    const cleared = hmiReducer(warned(initialHmiState(LOCKERS)), {
+      type: "lockers",
+      lockers: LOCKERS,
+    });
+    expect(cleared.doorWarning).toEqual([]);
+    expect(cleared.screen.name).toBe("home");
+    expect(hmiReducer(cleared, { type: "store" }).screen.name).toBe("scan");
+  });
+
+  it("closes an open Bantuan", () => {
+    const helped = run([{ type: "help_open" }]);
+    expect(warned(helped).help).toBe(false);
+  });
+});

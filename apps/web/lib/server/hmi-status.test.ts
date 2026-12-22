@@ -1,5 +1,6 @@
 import {
   DEFAULT_HELP_NOTE,
+  applyDoorStates,
   createUser,
   listAudit,
   openDatabase,
@@ -132,5 +133,19 @@ describe("adminSaveHelp", () => {
       "Jam layanan",
     ]);
     expect(listAudit(db, 5).some((e) => e.action === "help_save")).toBe(true);
+  });
+});
+
+describe("loadHmiLockers door warning", () => {
+  it("is an empty list with no open door", () => {
+    expect(loadHmiLockers(freshDb(), NOW).doorWarning).toEqual([]);
+  });
+
+  it("names the lockers whose door stayed open past the limit", () => {
+    const db = freshDb();
+    applyDoorStates(db, [{ lockerId: "A03", door: "open" }], NOW);
+    const later = new Date(NOW.getTime() + 61_000);
+    expect(loadHmiLockers(db, later).doorWarning).toEqual(["LOKER-03"]);
+    expect(loadHmiLockers(db, later).lockers).toHaveLength(6);
   });
 });

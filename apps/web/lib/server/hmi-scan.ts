@@ -1,9 +1,11 @@
 import type { ApiErrorCode } from "@loker/contracts";
 import {
+  DOOR_OPEN_MESSAGE,
   RATE_LIMITS,
   SCAN_MESSAGES,
   hitRateLimit,
   isLocalClientIp,
+  listDoorWarnings,
   scanBarcode,
   type Database,
   type ScanAction,
@@ -111,6 +113,10 @@ export function hmiScan(
   input: HmiScanInput,
   now: Date,
 ): HmiScanReply {
+  // First, before the rate limit: a refused scan here costs no attempt.
+  if (listDoorWarnings(db, now).length > 0) {
+    return failure("door_open", DOOR_OPEN_MESSAGE);
+  }
   const exempt = isLocalClientIp(input.ip);
   if (!exempt) {
     const limit = hitRateLimit(db, `scan:${input.ip}`, RATE_LIMITS.scan, now);

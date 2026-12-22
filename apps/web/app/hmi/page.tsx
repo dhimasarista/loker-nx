@@ -7,9 +7,11 @@ export const dynamic = "force-dynamic";
 /** Public: anyone at the site screen may use it; the scan is the gate. */
 export default function HmiPage() {
   const db = getDb();
+  const { lockers, doorWarning } = loadHmiLockers(db);
   return (
     <HmiApp
-      initialLockers={loadHmiLockers(db).lockers}
+      initialLockers={lockers}
+      initialDoorWarning={doorWarning}
       initialHelp={loadHmiHelp(db)}
     />
   );

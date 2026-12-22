@@ -39,12 +39,22 @@ export type HmiState = {
   readonly help: boolean;
   readonly helpSeq: number;
   readonly lockers: readonly HmiLockerCell[];
+  /**
+   * Labels of lockers whose door stays open. While not empty the HMI is
+   * locked: only the warning screen shows and nothing can be started.
+   */
+  readonly doorWarning: readonly string[];
   /** False after a failed status poll, until the next one succeeds. */
   readonly online: boolean;
 };
 
 export type HmiEvent =
-  | { readonly type: "lockers"; readonly lockers: readonly HmiLockerCell[] }
+  | {
+      readonly type: "lockers";
+      readonly lockers: readonly HmiLockerCell[];
+      /** Absent = no warning (a server without the field). */
+      readonly doorWarning?: readonly string[];
+    }
   | { readonly type: "offline" }
   | { readonly type: "store" }
   | { readonly type: "retrieve" }
@@ -56,13 +66,17 @@ export type HmiEvent =
   | { readonly type: "help_close" }
   | { readonly type: "help_timeout"; readonly seq: number };
 
-export function initialHmiState(lockers: readonly HmiLockerCell[]): HmiState {
+export function initialHmiState(
+  lockers: readonly HmiLockerCell[],
+  doorWarning: readonly string[] = [],
+): HmiState {
   return {
     screen: { name: "home" },
     seq: 0,
     help: false,
     helpSeq: 0,
     lockers,
+    doorWarning,
     online: true,
   };
 }
@@ -91,8 +105,16 @@ export function timeoutFor(screen: Screen): number | null {
   }
 }
 
+export function isDoorWarning(state: HmiState): boolean {
+  return state.doorWarning.length > 0;
+}
+
 export function canSubmit(state: HmiState): boolean {
-  return state.screen.name === "scan" && !state.screen.pending;
+  return (
+    !isDoorWarning(state) &&
+    state.screen.name === "scan" &&
+    !state.screen.pending
+  );
 }
 
 function go(state: HmiState, screen: Screen): HmiState {
@@ -102,6 +124,7 @@ function go(state: HmiState, screen: Screen): HmiState {
 const HOME: Screen = { name: "home" };
 
 function onStore(state: HmiState): HmiState {
+  if (isDoorWarning(state)) return state;
   if (state.screen.name !== "home") return state;
   if (!hasAvailableLocker(state.lockers)) return go(state, { name: "full" });
   return go(state, { name: "scan", intent: "store", pending: false });
@@ -123,16 +146,31 @@ function onTimeout(state: HmiState, seq: number): HmiState {
   return go(state, HOME);
 }
 
+/**
+ * A warning that starts drops whatever the user was doing (a scan in flight
+ * included: its reply is ignored) and closes Bantuan, so when the doors are
+ * shut the screen is Home again.
+ */
+function onLockers(
+  state: HmiState,
+  lockers: readonly HmiLockerCell[],
+  doorWarning: readonly string[],
+): HmiState {
+  const next = { ...state, lockers, doorWarning, online: true };
+  if (doorWarning.length === 0 || isDoorWarning(state)) return next;
+  return go({ ...next, help: false }, HOME);
+}
+
 export function hmiReducer(state: HmiState, event: HmiEvent): HmiState {
   switch (event.type) {
     case "lockers":
-      return { ...state, lockers: event.lockers, online: true };
+      return onLockers(state, event.lockers, event.doorWarning ?? []);
     case "offline":
       return state.online ? { ...state, online: false } : state;
     case "store":
       return onStore(state);
     case "retrieve":
-      if (state.screen.name !== "home") return state;
+      if (isDoorWarning(state) || state.screen.name !== "home") return state;
       return go(state, { name: "scan", intent: "retrieve", pending: false });
     case "cancel":
       if (state.screen.name === "home") return state;
@@ -146,7 +184,7 @@ export function hmiReducer(state: HmiState, event: HmiEvent): HmiState {
     case "timeout":
       return onTimeout(state, event.seq);
     case "help_open":
-      if (state.help) return state;
+      if (state.help || isDoorWarning(state)) return state;
       return { ...state, help: true, helpSeq: state.helpSeq + 1 };
     case "help_close":
       return state.help ? { ...state, help: false } : state;

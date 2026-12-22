@@ -1,5 +1,6 @@
 import {
   RATE_LIMITS,
+  applyDoorStates,
   SCAN_MESSAGES,
   createUser,
   openDatabase,
@@ -60,7 +61,7 @@ describe("GET /api/hmi/lockers", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(res.headers.get("access-control-allow-origin")).toBeNull();
     const body = (await res.json()) as Record<string, unknown>;
-    expect(Object.keys(body)).toEqual(["lockers"]);
+    expect(Object.keys(body)).toEqual(["lockers", "doorWarning"]);
     expect(body.lockers).toEqual([
       { id: "A01", label: "LOKER-01", state: "available" },
       { id: "A02", label: "LOKER-02", state: "available" },
@@ -204,5 +205,34 @@ describe("POST /api/hmi/scan", () => {
     expect(res.status).toBe(429);
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(await res.json()).toMatchObject({ code: "rate_limited" });
+  });
+});
+
+describe("door open warning over HTTP", () => {
+  it("GET lockers lists doorWarning and POST scan answers 423 door_open", async () => {
+    const { db, user } = setup();
+    const empty = (await (
+      await getLockers(get("/api/hmi/lockers"))
+    ).json()) as {
+      doorWarning: string[];
+    };
+    expect(empty.doorWarning).toEqual([]);
+    applyDoorStates(
+      db,
+      [{ lockerId: "A02", door: "open" }],
+      new Date(Date.now() - 120_000),
+    );
+    const res = await getLockers(get("/api/hmi/lockers"));
+    const body = (await res.json()) as {
+      doorWarning: string[];
+      lockers: unknown[];
+    };
+    expect(body.doorWarning).toEqual(["LOKER-02"]);
+    expect(body.lockers).toHaveLength(3);
+    const scan = await postScan(
+      post(JSON.stringify({ code: user.barcode, intent: "store" })),
+    );
+    expect(scan.status).toBe(423);
+    expect(await scan.json()).toMatchObject({ ok: false, code: "door_open" });
   });
 });

@@ -13,12 +13,14 @@ import {
   canSubmit,
   hmiReducer,
   initialHmiState,
+  isDoorWarning,
   timeoutFor,
   type HmiEvent,
   type HmiState,
 } from "./hmi-flow";
 import { BUTTON_SECONDARY, TEXT, TopBar } from "./hmi-parts";
 import {
+  DoorWarningScreen,
   ErrorScreen,
   FullScreen,
   HomeScreen,
@@ -44,10 +46,24 @@ const NO_CONNECTION: HmiScanReply = {
   chooseAgain: false,
 };
 
-function lockersOf(value: unknown): HmiLockerCell[] | null {
+type LockerPoll = {
+  readonly lockers: HmiLockerCell[];
+  readonly doorWarning: string[];
+};
+
+function lockersOf(value: unknown): LockerPoll | null {
   if (typeof value !== "object" || value === null) return null;
-  const lockers = (value as { lockers?: unknown }).lockers;
-  return Array.isArray(lockers) ? (lockers as HmiLockerCell[]) : null;
+  const { lockers, doorWarning } = value as {
+    lockers?: unknown;
+    doorWarning?: unknown;
+  };
+  if (!Array.isArray(lockers)) return null;
+  return {
+    lockers: lockers as HmiLockerCell[],
+    doorWarning: Array.isArray(doorWarning)
+      ? doorWarning.filter((l): l is string => typeof l === "string")
+      : [],
+  };
 }
 
 function isHelp(value: unknown): value is HmiHelp {
@@ -82,13 +98,13 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 
 /** Polls the public locker route; recovers by itself after a failure. */
 function useLockerPoll(
-  onLockers: (lockers: HmiLockerCell[]) => void,
+  onLockers: (poll: LockerPoll) => void,
   onFail: () => void,
 ) {
   const refresh = useCallback(async () => {
     try {
-      const lockers = lockersOf(await getJson("/api/hmi/lockers"));
-      if (lockers) onLockers(lockers);
+      const poll = lockersOf(await getJson("/api/hmi/lockers"));
+      if (poll) onLockers(poll);
       else onFail();
     } catch {
       onFail();
@@ -146,15 +162,15 @@ function useScreenTimers(state: HmiState, dispatch: (event: HmiEvent) => void) {
 
 export function HmiApp({
   initialLockers,
+  initialDoorWarning,
   initialHelp,
 }: {
   initialLockers: readonly HmiLockerCell[];
+  initialDoorWarning: readonly string[];
   initialHelp: HmiHelp;
 }) {
-  const [state, dispatch] = useReducer(
-    hmiReducer,
-    initialLockers,
-    initialHmiState,
+  const [state, dispatch] = useReducer(hmiReducer, undefined, () =>
+    initialHmiState(initialLockers, initialDoorWarning),
   );
   const [help, setHelp] = useState(initialHelp);
   const stateRef = useRef(state);
@@ -165,8 +181,8 @@ export function HmiApp({
     stateRef.current = state;
   }, [state]);
 
-  const onLockers = useCallback((lockers: HmiLockerCell[]) => {
-    dispatch({ type: "lockers", lockers });
+  const onLockers = useCallback((poll: LockerPoll) => {
+    dispatch({ type: "lockers", ...poll });
   }, []);
   const onFail = useCallback(() => dispatch({ type: "offline" }), []);
   const refresh = useLockerPoll(onLockers, onFail);
@@ -196,6 +212,7 @@ export function HmiApp({
   );
 
   const screen = state.screen;
+  const warning = isDoorWarning(state);
   const cancel = () => dispatch({ type: "cancel" });
   const openHelp = () => dispatch({ type: "help_open" });
 
@@ -205,7 +222,7 @@ export function HmiApp({
       onContextMenu={(e) => e.preventDefault()}
     >
       <TopBar online={state.online}>
-        {screen.name === "home" ? (
+        {screen.name === "home" && !warning ? (
           <button
             type="button"
             onClick={openHelp}
@@ -215,15 +232,16 @@ export function HmiApp({
           </button>
         ) : null}
       </TopBar>
-      {screen.name === "home" ? (
+      {warning ? <DoorWarningScreen labels={state.doorWarning} /> : null}
+      {!warning && screen.name === "home" ? (
         <HomeScreen
           lockers={state.lockers}
           onStore={() => dispatch({ type: "store" })}
           onRetrieve={() => dispatch({ type: "retrieve" })}
         />
       ) : null}
-      {screen.name === "full" ? <FullScreen onBack={cancel} /> : null}
-      {screen.name === "scan" ? (
+      {!warning && screen.name === "full" ? <FullScreen onBack={cancel} /> : null}
+      {!warning && screen.name === "scan" ? (
         <>
           <ScanScreen
             intent={screen.intent}
@@ -233,10 +251,10 @@ export function HmiApp({
           <ScanInput busy={screen.pending} onScan={(c) => void onScan(c)} />
         </>
       ) : null}
-      {screen.name === "result" ? (
+      {!warning && screen.name === "result" ? (
         <ResultScreen outcome={screen.outcome} onDone={cancel} />
       ) : null}
-      {screen.name === "error" ? (
+      {!warning && screen.name === "error" ? (
         <ErrorScreen
           message={screen.message}
           hint={screen.hint}
@@ -244,7 +262,7 @@ export function HmiApp({
           onHelp={openHelp}
         />
       ) : null}
-      {state.help ? (
+      {state.help && !warning ? (
         <HelpOverlay
           help={help}
           onClose={() => dispatch({ type: "help_close" })}
