@@ -274,7 +274,7 @@ Peta (default, 1 loker n = bit n-1, slot s = bit s):
 |---|---|---|
 | MB10 | aplikasi | bit perintah **simpan** per loker |
 | MB11 | aplikasi | bit perintah **ambil** per loker |
-| MB20 | PLC | bit pintu (1 = terbuka) |
+| MB20 | PLC | bit pintu (0 = terbuka, 1 = tertutup) |
 | MB21 | PLC | bit terisi (umpan balik saja; tidak menentukan simpan vs ambil) |
 
 Logika pulse (`unlock` → `pulse`, `s7-driver.ts`):

@@ -21,7 +21,7 @@ Satu loker = satu bit. Loker n (1 sampai 6) memakai **bit n-1** di setiap byte d
 |---|---|---|
 | `%M10.0` .. `%M10.5` | loker-nx menulis, PLC membaca | perintah **simpan** (store), pulse 500 ms |
 | `%M11.0` .. `%M11.5` | loker-nx menulis, PLC membaca | perintah **ambil** (take), pulse 500 ms |
-| `%M20.0` .. `%M20.5` | PLC menulis, loker-nx membaca | umpan balik pintu: **1 = pintu TERBUKA** |
+| `%M20.0` .. `%M20.5` | PLC menulis, loker-nx membaca | umpan balik pintu: **0 = pintu TERBUKA, 1 = pintu TERTUTUP** (terbukti di PLC asli, bagian 5) |
 | `%M21.0` .. `%M21.5` | PLC menulis, loker-nx membaca | status terisi: **1 = loker terisi** |
 
 Nomor byte keempat alamat itu bisa diubah di halaman Sistem loker-nx (bagian 2).
@@ -50,7 +50,7 @@ Library di sisi loker-nx: `nodes7` 0.3.18 (JavaScript murni). Sintaks alamat yan
 
 Nomor loker n berjalan 1 sampai 6; bit n-1 di setiap byte.
 
-| Loker | Limit switch (input) | Solenoid (output) | LED (output) | Perintah simpan | Perintah ambil | Pintu terbuka | Terisi |
+| Loker | Limit switch (input) | Solenoid (output) | LED (output) | Perintah simpan | Perintah ambil | Pintu (0 = terbuka) | Terisi |
 |---|---|---|---|---|---|---|---|
 | A01 (n=1) | I0.0 | Q0.0 | Q1.0 | M10.0 | M11.0 | M20.0 | M21.0 |
 | A02 (n=2) | I0.1 | Q0.1 | Q1.1 | M10.1 | M11.1 | M20.1 | M21.1 |
@@ -60,7 +60,7 @@ Nomor loker n berjalan 1 sampai 6; bit n-1 di setiap byte.
 | A06 (n=6) | I0.5 | Q0.5 | Q1.5 | M10.5 | M11.5 | M20.5 | M21.5 |
 
 - Limit switch, solenoid, dan LED hanya urusan PLC. loker-nx **tidak** membaca `%I` atau menulis `%Q`, termasuk LED.
-- Limit switch **input 1 = pintu TERTUTUP**. PLC membaliknya sebelum menulis `M20.x` (`InvertDoor := TRUE` di OB1), jadi di Merker **1 = terbuka**.
+- Limit switch **input 1 = pintu TERTUTUP**. Di PLC asli program tidak membaliknya: `M20.x` sama dengan `I0.x`, jadi di Merker **0 = terbuka, 1 = tertutup** (bukti di bagian 5). Program contoh di `docs/plc/` menulis kebalikannya (1 = terbuka); bila dipakai apa adanya, setel `S7_DOOR_OPEN_LEVEL=1`.
 
 ## 4. Perintah simpan dan ambil
 
@@ -93,9 +93,10 @@ Bila loker-nx mati mendadak (kabel putus, PC mati) saat pulse berjalan, bit bisa
 
 ## 5. Umpan balik dari PLC
 
-- `M20.x` = **1 bila pintu terbuka**. PLC menulis tiap siklus, walau tidak ada perubahan. Jangan memfilter lebih dari 100 ms di PLC: filter ada di loker-nx (bagian 5.2).
+- `M20.x` = **0 bila pintu terbuka, 1 bila pintu tertutup**. Level "terbuka" bisa diubah dengan setelan `S7_DOOR_OPEN_LEVEL` (0 atau 1, bawaan 0; env atau setelan tersimpan `plc_settings`, tanpa kolom di halaman Sistem). Polaritas ini diterapkan di satu tempat, `S7Driver` (`openDoorBits`): semua yang lain (filter, event, pelepasan latch, bacaan alat uji, log `door=`) bekerja pada byte yang sudah diterjemahkan. PLC menulis tiap siklus, walau tidak ada perubahan. Jangan memfilter lebih dari 100 ms di PLC: filter ada di loker-nx (bagian 5.2).
+- **Bukti pembacaan PLC asli (2026-12-22)**: dua rekaman mentah, 21:33 dan 21:39, diam 300 detik, pengguna memastikan semua pintu terkunci dan hanya lampu loker 4 menyala. Hasil: `MB20 = 00111111`, `IB0 = 00111111` (identik, program PLC tidak membalik), `MB21 = 00001000` (loker 4 terisi, cocok dengan lampu 4). Jadi bit 1 = tertutup. Pendukung: bacaan loker-nx lama `MB20 = 0b011001` saat fisik terbuka loker 2, 3, 6 (bit 1, 2, 5 = 0), dan urutan bit n-1 = loker n benar. Keputusan: aplikasi mengikuti PLC, PLC tidak diubah. Pada start pertama setelah perubahan, `door` dan `last_door` di database dibalik sekali (migrasi) supaya tidak ada event pintu palsu.
 - `M21.x` = **1 bila loker terisi** menurut PLC. Hanya umpan balik: loker-nx **tidak** memakainya untuk memilih perintah simpan atau ambil (bagian 4). Di program contoh: perintah simpan menaikkan, perintah ambil menurunkan. Di PLC asli bit ini juga terkunci saat pintu dibuka tanpa perintah (bagian 4).
-- Melepas loker dari pengguna di sisi loker-nx diputuskan dari **perubahan `M20.x` dari 1 ke 0** (pintu dibuka lalu ditutup lagi).
+- Melepas loker dari pengguna di sisi loker-nx diputuskan dari **perubahan pintu dari terbuka ke tertutup** (pintu dibuka lalu ditutup lagi; bit `M20.x` 0 lalu 1).
 - Tidak ada heartbeat. Konsekuensinya: CPU yang berada di mode STOP tetap menjawab PUT/GET, jadi loker-nx **tidak bisa membedakan** CPU STOP dari CPU RUN. Pintu terakhir yang dibaca tetap dilaporkan sampai komunikasi gagal. Perintah yang dikirim ke CPU STOP tidak membuat solenoid bergerak. Heartbeat opsional tersedia lewat sinyal tambahan (bagian 5.1); selama belum dipasang, perilaku di atas yang berlaku.
 
 ### 5.2 Pantulan saklar, filter, dan koneksi yang putus
@@ -188,7 +189,7 @@ Catatan firmware S7-1200: PUT/GET pada S7-1200 didukung sejak firmware V4.0 dan 
 
 ## 9. Program SCL
 
-**Kode siap impor ada di `docs/plc/loker-plc.scl`** (`FB_Locker`, `FB_LokerLogic`, instance DB `iDB_LokerLogic`) dan **isi OB1 di `docs/plc/OB1-main.scl`**, yang menghubungkan `%I0.x`, `%Q0.x`, `%Q1.x`, `%M10.x`, `%M11.x`, `%M20.x`, `%M21.x` dengan alamat absolut peta di bagian 3, dengan `InvertDoor := TRUE`. Petunjuk impor dan uji di `docs/plc/README.md`.
+**Kode siap impor ada di `docs/plc/loker-plc.scl`** (`FB_Locker`, `FB_LokerLogic`, instance DB `iDB_LokerLogic`) dan **isi OB1 di `docs/plc/OB1-main.scl`**, yang menghubungkan `%I0.x`, `%Q0.x`, `%Q1.x`, `%M10.x`, `%M11.x`, `%M20.x`, `%M21.x` dengan alamat absolut peta di bagian 3, dengan `InvertDoor := TRUE` (program contoh menulis 1 = terbuka; PLC asli menulis 1 = tertutup, lihat bagian 3). Petunjuk impor dan uji di `docs/plc/README.md`.
 
 **Kode itu BELUM PERNAH dikompilasi di TIA Portal** dan belum pernah dijalankan di CPU atau PLCSIM (ditulis tanpa akses ke TIA Portal). Yang pernah dijalankan hanya port JavaScript dari logikanya di test otomatis loker-nx. Programmer menyesuaikan nama dan tipe, dan melaporkan setiap pesan compiler apa adanya.
 
@@ -244,7 +245,7 @@ Langkah uji:
 | Lepas dari admin (niat `take`) | `M11.0` = 1 sekitar 500 ms lalu 0; yang diharapkan: latch `M21.0` dan LED terhapus (belum terverifikasi) |
 | Ulangi untuk slot 1 sampai 5 | Q0.1 sampai Q0.5 menyala, masing-masing 2 detik |
 | Dua permintaan bersamaan (slot berbeda) | Bit perintah masing-masing naik dan turun tanpa menimpa bit lain di byte yang sama |
-| Tekan dan lepas limit switch I0.0 | Read door bits slot 0: ON saat pintu terbuka (input 0), OFF saat tertutup (input 1). Ulangi I0.1 sampai I0.5 |
+| Tekan dan lepas limit switch I0.0 | Read door bits slot 0: ON (terbuka) saat input 0, OFF (tertutup) saat input 1. Ulangi I0.1 sampai I0.5 |
 | Hentikan service `loker-web` saat pulse berjalan | Semua bit di `MB10` dan `MB11` kembali 0 |
 | Cabut kabel jaringan PLC lalu pasang lagi | Halaman Sistem offline lalu pulih tanpa restart; setelah pulih semua bit perintah 0 |
 | Matikan PUT/GET di CPU, download | Halaman Sistem offline dengan error `bad quality` / `access denied (0x03)`. Nyalakan lagi: pulih |
@@ -299,6 +300,8 @@ Kode lain (`0x06`, `0x07`) berarti tipe data tidak cocok dengan alamat. Teks yan
 - Perilaku nodes7 pada CPU asli (penggabungan `MB20`+`MB21`, penulisan bit tanpa merusak bit lain di byte yang sama) diasumsikan dari kode sumber nodes7 dan CPU tiruan.
 - Program SCL belum pernah dikompilasi di TIA Portal.
 - Arti `M21.x` dan LED (bagian 13) adalah asumsi.
+- Polaritas pintu (0 = terbuka) terbukti dari dua pembacaan diam dengan semua pintu tertutup dan dari satu bacaan lama dengan tiga pintu terbuka. Belum ada pembacaan baru dengan pintu terbuka setelah perubahan ini; loker-nx sebelum ini menafsirkan kebalikannya.
+- `QB1 = 00000010` (Q1.1 aktif) pada pembacaan yang sama padahal lampu 4 menyala dan `M21.3` = 1: hubungan `Q1.x` dan lampu fisik belum dipahami. loker-nx hanya memakai `M21.x` untuk lampu, tidak pernah `Q`.
 - Reaksi PLC asli terhadap pulse `M10.x` dan `M11.x` dari loker-nx belum diuji. Terutama: apakah `M11.x` menghapus latch `M21.x` dan LED, dan apakah `M10.x` (niat `open`) tidak menghapusnya.
 - Filter pintu dan penanganan "tidak diketahui" (bagian 5.2) diuji terhadap server S7 tiruan dan jam tiruan; angka pantulan dan siklus 5 detik adalah pengamatan PLC asli, tetapi filter itu sendiri belum dijalankan terhadap PLC asli.
 - Sinyal tambahan (bagian 5.1) hanya diuji terhadap server S7 tiruan; alamat dan arti sinyal nyata belum ada sampai programmer PLC menentukannya.
@@ -310,4 +313,5 @@ Kode lain (`0x06`, `0x07`) berarti tipe data tidak cocok dengan alamat. Teks yan
 | S7 v1 | 2026-12-20 | Transport S7 (PUT/GET) menggantikan Modbus TCP. Isi `Cmd`/`Fb` di `dbLoker`, handshake, dan heartbeat dipertahankan dari peta Modbus lama |
 | S7 v2 | 2026-12-21 | Bit Merker menggantikan data block: perintah simpan dan ambil (`M10.x`, `M11.x`, pulse 500 ms dari loker-nx), umpan balik pintu dan terisi (`M20.x`, `M21.x`). Handshake `OPEN_REQ`/`OPEN_ACK`, heartbeat `SYS_HB`/`PLC_HB`, dan `IN_USE` dihapus. Alasan: DB1 optimized membuat baca `bad quality`; Merker tidak butuh DB |
 | S7 v2 + sinyal tambahan | 2026-12-21 | Bagian 5.1: sinyal umpan balik tambahan opsional (info, fault, heartbeat, done), nonaktif secara bawaan, tanpa mengubah alamat yang ada |
+| S7 v2 + polaritas pintu | 2026-12-22 | `M20.x`: 0 = terbuka, 1 = tertutup (bukti pembacaan PLC asli), setelan `S7_DOOR_OPEN_LEVEL`, migrasi `door` dan `last_door` |
 | S7 v2 + filter pintu | 2026-12-22 | Bagian 5.2: `S7_DOOR_BYTE` disaring `S7_DOOR_DEBOUNCE_MS`, keadaan terakhir yang diketahui menggantikan event palsu setelah koneksi putus, dorongan langsung ke SSE |

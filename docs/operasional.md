@@ -193,7 +193,8 @@ Di halaman Sistem (kartu PLC connection, Save and restart) atau di `apps\web\.en
 | `S7_PORT` | `102` | Port S7 (ISO-on-TCP) |
 | `S7_RACK`, `S7_SLOT` | `0`, `1` | Rack dan slot CPU (S7-1200/1500) |
 | `S7_STORE_BYTE`, `S7_TAKE_BYTE` | `10`, `11` | Byte Merker perintah simpan dan ambil (loker-nx menulis) |
-| `S7_DOOR_BYTE`, `S7_OCCUPIED_BYTE` | `20`, `21` | Byte Merker pintu (1 = terbuka) dan terisi (PLC menulis) |
+| `S7_DOOR_BYTE`, `S7_OCCUPIED_BYTE` | `20`, `21` | Byte Merker pintu (0 = terbuka, 1 = tertutup) dan terisi (PLC menulis) |
+| `S7_DOOR_OPEN_LEVEL` | `0` | Nilai bit pintu yang berarti terbuka (0 atau 1). PLC asli: 0 |
 | `S7_PULSE_MS` | `500` | Lama bit perintah ditahan 1 (50 sampai 10000) |
 | `S7_DOOR_DEBOUNCE_MS` | `500` | Perubahan pintu dihitung setelah dibaca sama selama ini, supaya pantulan saklar tidak jadi event palsu (0 sampai 5000, 0 = mati) |
 | `S7_TIMEOUT_MS` | `2000` | Batas waktu tiap connect, baca, dan tulis |
@@ -207,7 +208,7 @@ Keempat nomor byte harus berbeda (0 sampai 65534). Pengaturan lama `S7_DB`, `S7_
 |---|---|---|---|
 | perintah simpan | `MB10` | loker-nx | bit s = perintah simpan loker slot s |
 | perintah ambil | `MB11` | loker-nx | bit s = perintah ambil loker slot s |
-| pintu | `MB20` | PLC | bit s = 1 bila pintu slot s terbuka |
+| pintu | `MB20` | PLC | bit s = 0 bila pintu slot s terbuka, 1 bila tertutup |
 | terisi | `MB21` | PLC | bit s = 1 bila loker slot s terisi |
 
 Slot s = kolom slot loker (0 sampai 5, loker n = s + 1).

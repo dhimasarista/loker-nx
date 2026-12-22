@@ -23,7 +23,7 @@ Bit n-1 = loker n (loker 1 sampai 6).
 | `%Q1.0` .. `%Q1.5` | output | LED, hanya urusan PLC (loker-nx tidak menulisnya) |
 | `%M10.0` .. `%M10.5` | loker-nx ke PLC | perintah simpan, pulse 500 ms |
 | `%M11.0` .. `%M11.5` | loker-nx ke PLC | perintah ambil, pulse 500 ms |
-| `%M20.0` .. `%M20.5` | PLC ke loker-nx | pintu, 1 = TERBUKA |
+| `%M20.0` .. `%M20.5` | PLC ke loker-nx | pintu; program contoh 1 = TERBUKA, PLC asli 0 = TERBUKA (setelan `S7_DOOR_OPEN_LEVEL`) |
 | `%M21.0` .. `%M21.5` | PLC ke loker-nx | terisi, 1 = terisi |
 
 ## 1. Mengimpor program ke TIA Portal

@@ -72,7 +72,7 @@ loker-nx adalah S7 client yang aktif (PUT/GET, TCP port 102). Satu loker = satu 
 |---|---|---|
 | **MB10** | loker-nx | perintah **simpan** per loker (pulse 500 ms) |
 | **MB11** | loker-nx | perintah **ambil** per loker (pulse 500 ms) |
-| **MB20** | PLC | pintu per loker, **1 = terbuka** |
+| **MB20** | PLC | pintu per loker, **0 = terbuka, 1 = tertutup** (setelan `S7_DOOR_OPEN_LEVEL`) |
 | **MB21** | PLC | status terisi per loker, 1 = terisi (umpan balik saja, tidak menentukan perintah) |
 
 Perintah buka: loker-nx menaikkan bit perintah (bit dipilih dari niat aplikasi, bukan dari `MB21`: Simpan dan buka lagi saat menaruh memakai bit simpan, Ambil dan Lepas dari admin memakai bit ambil, Buka dari admin dan alat uji I/O memakai bit simpan; `MB21` hanya umpan balik karena PLC mengunci bit itu setiap pintu dibuka), menahannya 500 ms, lalu menurunkannya; PLC memicu solenoid dari tepi naik dan memulse sendiri. Tidak ada ack dan tidak ada heartbeat. Bit perintah dipaksa kembali 0 saat menyambung dan saat berhenti, dan kegagalan menurunkannya dicatat sebagai error keras. Alamat lengkap, peta I/O, dan pengaturan TIA Portal ada di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) dan [plc/](plc/).

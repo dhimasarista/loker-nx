@@ -7,7 +7,7 @@
 //   LED outputs           %Q1.0 .. %Q1.5   (the app does not write them)
 //   Store command         %M10.0 .. %M10.5 (loker-nx -> PLC, 500 ms pulse)
 //   Take command          %M11.0 .. %M11.5 (loker-nx -> PLC, 500 ms pulse)
-//   Door feedback         %M20.0 .. %M20.5 (PLC -> loker-nx, 1 = door OPEN)
+//   Door feedback         %M20.0 .. %M20.5 (PLC -> loker-nx, sample: 1 = door OPEN; site PLC: 0 = OPEN, set S7_DOOR_OPEN_LEVEL)
 //   Occupied status       %M21.0 .. %M21.5 (PLC -> loker-nx, 1 = occupied)
 //
 // No communication blocks and no data block are needed: loker-nx reads and

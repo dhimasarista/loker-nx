@@ -5,7 +5,8 @@
 //
 //   %M10.0 .. %M10.5   store command, written by loker-nx (500 ms pulse)
 //   %M11.0 .. %M11.5   take command,  written by loker-nx (500 ms pulse)
-//   %M20.0 .. %M20.5   door feedback, written by this program (1 = door OPEN)
+//   %M20.0 .. %M20.5   door feedback, written by this program (this sample: 1 = door OPEN; the site PLC writes 0 = OPEN,
+//                       1 = CLOSED, so use S7_DOOR_OPEN_LEVEL=1 with this sample)
 //   %M21.0 .. %M21.5   occupied,      written by this program (1 = occupied)
 //   bit n = locker n+1
 //
@@ -46,7 +47,7 @@ VERSION : 0.2
    VAR_OUTPUT
       Solenoid : Bool;      // %Q0.x
       Led : Bool;           // %Q1.x
-      DoorOpen : Bool;      // %M20.x (1 = door open)
+      DoorOpen : Bool;      // %M20.x (sample: 1 = door open; site PLC: 0 = open)
       Occupied : Bool;      // %M21.x (1 = locker occupied)
    END_VAR
 
