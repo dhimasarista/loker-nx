@@ -34,6 +34,11 @@ export interface LockerDriver {
    */
   readonly waitsForAck?: boolean;
   /**
+   * True when the PLC latches "occupied" (and the LED) on any door opening, so
+   * an admin open of an empty locker needs a follow-up take pulse to clear it.
+   */
+  readonly latchesOccupied?: boolean;
+  /**
    * `intent` says why the door opens (default "open"). The S7 driver picks its
    * command bit from it: take pulses the take bit, store and open the store bit.
    */

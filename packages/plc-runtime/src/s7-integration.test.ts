@@ -4,6 +4,7 @@ import {
   getPlcStatus,
   listLockers,
   releaseLockerByAdmin,
+  requestAdminUnlock,
   scanBarcode,
 } from "@loker/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -29,11 +30,11 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-async function system(pulseMs = 100) {
+async function system(pulseMs = 100, latchOnDoorOpen = false) {
   const cpu = new FakeS7Plc({ db: 10 });
   const port = await cpu.start(0);
   cleanups.push(() => cpu.stop());
-  const plc = new LockerPlcProgram(cpu, { pulseMs: 100 });
+  const plc = new LockerPlcProgram(cpu, { pulseMs: 100, latchOnDoorOpen });
   // Limit switch input 1 = door CLOSED: all six doors start closed.
   plc.doorSwitch.fill(true);
   plc.run(10);
@@ -169,6 +170,51 @@ describe(
         "write merker MB10 1",
         "write merker MB11 1",
       ]);
+    });
+
+    it("admin Buka on an empty locker clears the PLC latch once the door is shut", async () => {
+      const t = await system(100, true);
+      const admin = { id: t.adminId, role: "admin" } as const;
+      expect(requestAdminUnlock(t.db, admin, "A03", new Date()).ok).toBe(true);
+      await vi.waitFor(() => expect(t.plc.stores[2]).toBe(1), WAIT);
+      // The PLC (real-site model) latches occupied and the LED: the lamp is lit for nobody.
+      await vi.waitFor(() => expect(t.plc.led(2)).toBe(true), WAIT);
+      t.plc.doorSwitch[2] = false;
+      await vi.waitFor(
+        () => expect(locker(t.db, "A03")?.door).toBe("open"),
+        WAIT,
+      );
+      // Door still open: no take pulse yet.
+      expect(t.plc.takes[2]).toBe(0);
+      t.plc.doorSwitch[2] = true;
+      await vi.waitFor(() => expect(t.plc.takes[2]).toBe(1), WAIT);
+      await vi.waitFor(() => expect(t.plc.led(2)).toBe(false), WAIT);
+      expect(t.cpu.merkerByte(21) & 0b100).toBe(0);
+      await vi.waitFor(() => expect(t.cpu.merkerByte(11)).toBe(0), WAIT);
+      expect(locker(t.db, "A03")?.status).toBe("available");
+    });
+
+    it("admin Buka on a locker with a holder sends no take pulse", async () => {
+      const t = await system(100, true);
+      const admin = { id: t.adminId, role: "admin" } as const;
+      expect(requestAdminUnlock(t.db, admin, "A01", new Date()).ok).toBe(true);
+      await vi.waitFor(() => expect(t.plc.stores[0]).toBe(1), WAIT);
+      t.plc.doorSwitch[0] = false;
+      await vi.waitFor(
+        () => expect(locker(t.db, "A01")?.door).toBe("open"),
+        WAIT,
+      );
+      t.plc.doorSwitch[0] = true;
+      await vi.waitFor(
+        () => expect(locker(t.db, "A01")?.door).toBe("closed"),
+        WAIT,
+      );
+      await new Promise((r) => setTimeout(r, 400));
+      expect(t.plc.takes[0]).toBe(0);
+      expect(locker(t.db, "A01")).toMatchObject({
+        status: "assigned",
+        phase: "stored",
+      });
     });
 
     it("clears command bits a crashed run left at 1 when it connects", async () => {

@@ -10,6 +10,7 @@ import {
   recordHeartbeat,
   recordPlcLinkInfo,
   releasePlcRuntime,
+  COMMAND_TTL_MS,
   takePendingCommands,
   takePendingIoRequests,
   type CommandOutcome,
@@ -22,10 +23,11 @@ import {
 } from "@loker/core";
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
-import type { LockerDriver } from "@loker/drivers";
+import type { LockerDriver, LockerState } from "@loker/drivers";
 import { describeError, type Logger } from "./logger.js";
 import type { PlcConfig } from "./config.js";
 import { createFaultRecorder } from "./fault-events.js";
+import { createLatchRelease } from "./latch-release.js";
 import type { RawIo } from "./raw-io.js";
 import { realScheduler, type Scheduler } from "./scheduler.js";
 
@@ -128,6 +130,9 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
   /** The door readings of the last tick; a different one is a change to signal. */
   let doorKey: string | null = null;
   const faults = createFaultRecorder({ db, now, log });
+  const latch = createLatchRelease({ db, now, log });
+  /** Door readings of the last successful read, for the latch follow-up. */
+  let lastStates: readonly LockerState[] = [];
   const extraJson = (): string | null =>
     options.extraFeedback ? JSON.stringify(options.extraFeedback()) : null;
   /** Unlocks of a waitsForAck driver, running beside the loop. */
@@ -181,6 +186,7 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
         writeInfo();
       }
       applyDoorStates(db, result.states, now());
+      lastStates = result.states;
       const key = result.states.map((s) => `${s.lockerId}=${s.door}`).join(",");
       if (key !== doorKey) {
         doorKey = key;
@@ -243,6 +249,9 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
       outcome = { ok: false, error: "runtime_error" };
     }
     finishCommand(db, command.id, outcome, now());
+    if (outcome.ok && command.intent === "open" && driver.latchesOccupied) {
+      latch.watch(command.lockerId);
+    }
     notifyChange();
     log.info("command finished", {
       command: command.id,
@@ -281,6 +290,35 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
     for (const command of takePendingCommands(db, now())) {
       if (driver.waitsForAck) runBeside(driver, command);
       else await runSafely(driver, command);
+    }
+  };
+
+  /**
+   * Admin Buka on an empty locker: the door is shut again, so pulse take once
+   * to clear the PLC's occupied latch and LED. Failure is logged, never retried.
+   */
+  const releaseLatches = async (driver: LockerDriver): Promise<void> => {
+    for (const lockerId of latch.ready(lastStates)) {
+      const deadline = new Date(now().getTime() + COMMAND_TTL_MS);
+      const job: Promise<void> = driver
+        .unlock(lockerId, deadline, "take")
+        .then((r) => {
+          if (r.ok) log.info("latch released after admin open", { lockerId });
+          else log.warn("latch release failed", { lockerId, error: r.code });
+        })
+        .catch((error: unknown) => {
+          log.error("latch release threw", {
+            lockerId,
+            error: describeError(error),
+          });
+        })
+        .finally(() => {
+          const next = new Set(waiting);
+          next.delete(job);
+          waiting = next;
+        });
+      waiting = new Set(waiting).add(job);
+      if (!driver.waitsForAck) await job;
     }
   };
 
@@ -341,6 +379,7 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
           lastError?.message ?? null,
         );
         await runCommands(driver);
+        await releaseLatches(driver);
       }
       await runIoRequests();
     } catch (error) {

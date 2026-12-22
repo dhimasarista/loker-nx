@@ -147,6 +147,7 @@ export const realSchedule = (fn: () => void, ms: number) => {
 export class S7Driver implements LockerDriver {
   /** unlock() settles after the pulse, so the PLC loop must not await it in line. */
   readonly waitsForAck = true;
+  readonly latchesOccupied = true;
   private readonly link: S7Link;
   private readonly merker: MerkerMap;
   private readonly pollMs: number;

@@ -61,6 +61,17 @@ export function cancelPendingUnlocks(
   );
 }
 
+/** True while a user holds the locker (an active assignment exists). */
+export function hasActiveAssignment(db: Database, lockerId: string): boolean {
+  return (
+    db
+      .prepare(
+        "SELECT 1 FROM assignments WHERE locker_id = ? AND status = 'active' LIMIT 1",
+      )
+      .get(lockerId) !== undefined
+  );
+}
+
 export function listLockers(db: Database): LockerView[] {
   const rows = db
     .prepare(

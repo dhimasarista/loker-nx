@@ -49,6 +49,7 @@ class FbLocker {
       take: boolean;
       doorSwitch: boolean;
       invertDoor: boolean;
+      latchOnDoorOpen?: boolean;
     },
     pulseMs: number,
     now: number,
@@ -68,6 +69,9 @@ class FbLocker {
       this.occupiedLatch = false;
       started = true;
     }
+    this.doorOpen = input.doorSwitch !== input.invertDoor;
+    // The real site program: any door opening latches occupied (and the LED).
+    if (input.latchOnDoorOpen && this.doorOpen) this.occupiedLatch = true;
     this.solenoid = this.pulsing;
     this.occupied = this.occupiedLatch;
     this.led = this.occupiedLatch;
@@ -84,6 +88,8 @@ export type LockerPlcOptions = {
   /** Solenoid pulse (T#2s in the SCL). */
   readonly pulseMs?: number;
   readonly invertDoor?: boolean;
+  /** Model the real PLC: a door opening latches occupied until a take. */
+  readonly latchOnDoorOpen?: boolean;
   readonly clock?: () => number;
 };
 
@@ -110,6 +116,7 @@ export class LockerPlcProgram {
   private readonly occupiedByte: number;
   private readonly pulseMs: number;
   private readonly invertDoor: boolean;
+  private readonly latchOnDoorOpen: boolean;
   private readonly clock: () => number;
   private timer: ReturnType<typeof setInterval> | null = null;
   scans = 0;
@@ -125,6 +132,7 @@ export class LockerPlcProgram {
     this.pulseMs = options.pulseMs ?? 2000;
     // The confirmed polarity of the site: limit switch input 1 = door CLOSED.
     this.invertDoor = options.invertDoor ?? true;
+    this.latchOnDoorOpen = options.latchOnDoorOpen ?? false;
     this.clock = options.clock ?? Date.now;
   }
 
@@ -156,6 +164,7 @@ export class LockerPlcProgram {
           take: takeBit,
           doorSwitch: this.doorSwitch[s]!,
           invertDoor: this.invertDoor,
+          latchOnDoorOpen: this.latchOnDoorOpen,
         },
         this.pulseMs,
         now,
