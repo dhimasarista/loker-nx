@@ -8,7 +8,6 @@ import { IDLE_STATE } from "@/lib/action-state";
 import { savePlcSettingsAction } from "@/lib/actions/plc-settings-actions";
 import { ActionMessage } from "@/app/app/dashboard/_components/action-message";
 import {
-  DRIVER_HINTS,
   isDriver,
   visibleConnectionFields,
   type Driver,
@@ -27,14 +26,12 @@ const SELECT =
 function Field({
   name,
   label,
-  hint,
   shown,
   className,
   children,
 }: {
   name: string;
   label: string;
-  hint?: string;
   shown: boolean;
   className?: string;
   children: React.ReactNode;
@@ -46,9 +43,6 @@ function Field({
     >
       <Label htmlFor={`plc-${name}`}>{label}</Label>
       {children}
-      {hint ? (
-        <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
-      ) : null}
     </div>
   );
 }
@@ -58,7 +52,6 @@ function Text({
   label,
   values,
   shown,
-  hint,
   type = "text",
   placeholder,
 }: {
@@ -66,12 +59,11 @@ function Text({
   label: string;
   values: ConnectionValues;
   shown: ReadonlySet<string>;
-  hint?: string;
   type?: "text" | "number";
   placeholder?: string;
 }) {
   return (
-    <Field name={name} label={label} hint={hint} shown={shown.has(name)}>
+    <Field name={name} label={label} shown={shown.has(name)}>
       <Input
         id={`plc-${name}`}
         name={name}
@@ -101,7 +93,6 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
         <Field
           name="DRIVER"
           label="Connection mode"
-          hint={DRIVER_HINTS[driver]}
           shown
           className="sm:col-span-2"
         >
@@ -115,7 +106,7 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
             className={SELECT}
           >
             <option value="simulated">Simulator (no PLC)</option>
-            <option value="s7">Siemens S7 (we connect to the PLC)</option>
+            <option value="s7">Siemens S7</option>
           </select>
         </Field>
         <Text
@@ -124,7 +115,6 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           values={values}
           shown={shown}
           placeholder="192.168.20.20"
-          hint="IP address of the S7-1200 or S7-1500 CPU."
         />
         <Text
           name="S7_PORT"
@@ -132,7 +122,6 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           type="number"
           values={values}
           shown={shown}
-          hint="102 for S7 (ISO-on-TCP)."
         />
         <Text
           name="S7_RACK"
@@ -140,7 +129,6 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           type="number"
           values={values}
           shown={shown}
-          hint="0 for S7-1200 and S7-1500."
         />
         <Text
           name="S7_SLOT"
@@ -148,7 +136,6 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           type="number"
           values={values}
           shown={shown}
-          hint="1 for S7-1200 and S7-1500."
         />
         <Text
           name="S7_STORE_BYTE"
@@ -156,7 +143,6 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           type="number"
           values={values}
           shown={shown}
-          hint="Merker byte this system pulses to store. 10 = MB10, bit n is locker n+1."
         />
         <Text
           name="S7_TAKE_BYTE"
@@ -164,7 +150,6 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           type="number"
           values={values}
           shown={shown}
-          hint="Merker byte this system pulses to take out. 11 = MB11."
         />
         <Text
           name="S7_DOOR_BYTE"
@@ -172,7 +157,6 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           type="number"
           values={values}
           shown={shown}
-          hint="Merker byte the PLC sets while a door is open. 20 = MB20."
         />
         <Text
           name="S7_OCCUPIED_BYTE"
@@ -180,7 +164,6 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           type="number"
           values={values}
           shown={shown}
-          hint="Merker byte the PLC sets while a locker is occupied. 21 = MB21."
         />
         <Text
           name="S7_PULSE_MS"
@@ -188,7 +171,6 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           type="number"
           values={values}
           shown={shown}
-          hint="How long a command bit stays 1 before it is set back to 0 (50 to 10000)."
         />
         <Text
           name="S7_DOOR_DEBOUNCE_MS"
@@ -196,7 +178,6 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           type="number"
           values={values}
           shown={shown}
-          hint="A door change counts only after it was read the same this long, so a switch bounce is ignored. 0 = off (0 to 5000)."
         />
         <Text
           name="S7_TIMEOUT_MS"
@@ -204,7 +185,6 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           type="number"
           values={values}
           shown={shown}
-          hint="Per connect, read or write."
         />
         <Text
           name="POLL_MS"
@@ -225,9 +205,6 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
           {pending ? "Saving..." : "Save and restart"}
         </Button>
         <ActionMessage state={state} />
-        <p className="text-xs text-muted-foreground">
-          The PLC link drops briefly while it restarts.
-        </p>
       </div>
     </form>
   );

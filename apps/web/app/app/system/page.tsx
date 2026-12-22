@@ -17,7 +17,6 @@ export const dynamic = "force-dynamic";
 export default async function SystemPage() {
   await requireAdmin();
   const data = loadSystem(getDb(), new Date());
-  const simulated = data.info?.driver !== "s7";
   const mapped = data.lockers.map((l) => ({
     id: l.id,
     coil: l.plcAddress.coil,
@@ -27,10 +26,7 @@ export default async function SystemPage() {
   return (
     <div className="space-y-8">
       <LiveUpdates />
-      <PageHeader
-        title="Sistem"
-        description="PLC connection, lockers with their register slots, and commissioning tools."
-      />
+      <PageHeader title="Sistem" />
       <ConnectionCard
         plc={data.plc}
         info={data.info}
@@ -47,12 +43,8 @@ export default async function SystemPage() {
               id="system-feedback"
               className="font-display text-xl font-semibold"
             >
-              Extra feedback signals
+              Sinyal tambahan
             </h2>
-            <p className="text-sm text-muted-foreground">
-              Live, read-only values the PLC reports in addition to the doors.
-              Faults are also logged as events.
-            </p>
           </div>
           <div className="overflow-hidden rounded-xl border bg-card">
             <FeedbackTable
@@ -68,13 +60,8 @@ export default async function SystemPage() {
         <section aria-labelledby="system-map" className="min-w-0 space-y-3">
           <div>
             <h2 id="system-map" className="font-display text-xl font-semibold">
-              Register map
+              Daftar loker
             </h2>
-            <p className="text-sm text-muted-foreground">
-              Register slot of each locker: slot s is bit s of the store, take,
-              door and occupied Merker bytes in the PLC. Add a locker, or move
-              it to another slot after rewiring.
-            </p>
           </div>
           <MappingWarnings warnings={data.warnings} />
           <div className="overflow-hidden rounded-xl border bg-card">
@@ -85,19 +72,10 @@ export default async function SystemPage() {
         <section aria-labelledby="system-io" className="min-w-0 space-y-3">
           <div>
             <h2 id="system-io" className="font-display text-xl font-semibold">
-              I/O test tools
+              Uji pintu
             </h2>
-            <p className="text-sm text-muted-foreground">
-              {simulated
-                ? "For rehearsing commissioning on the simulator: read the door bits and request a door to open."
-                : "For commissioning: read the door bits the PLC writes and request a door to open."}
-            </p>
           </div>
-          <IoTools
-            mapped={mapped}
-            loopRunning={data.plc.loopRunning}
-            simulated={simulated}
-          />
+          <IoTools mapped={mapped} loopRunning={data.plc.loopRunning} />
         </section>
       </div>
     </div>

@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -54,12 +53,7 @@ export function RewireDialog({
         <DialogContent>
           <form action={formAction} className="grid gap-4">
             <DialogHeader>
-              <DialogTitle>Register slot of {lockerLabel}</DialogTitle>
-              <DialogDescription>
-                Slot 0 to {MAX_SLOT} picks the locker&apos;s bits in CMD (HR0)
-                and FB (HR1). To swap two lockers, move one of them to a free
-                slot first.
-              </DialogDescription>
+              <DialogTitle>Slot {lockerLabel}</DialogTitle>
             </DialogHeader>
             <input type="hidden" name="lockerId" value={lockerId} />
             {/* Kept as it is: stored with the locker, no PLC link reads it. */}

@@ -27,22 +27,9 @@ function Row({ term, value }: { term: string; value: React.ReactNode }) {
 }
 
 const DRIVER_LABELS: Record<PlcLinkInfo["driver"], string> = {
-  s7: "Siemens S7 (PUT/GET)",
+  s7: "Siemens S7",
   simulated: "Simulator (no PLC)",
 };
-
-function debounce(s7: NonNullable<PlcLinkInfo["s7"]>): string {
-  return typeof s7.doorDebounceMs === "number"
-    ? `, door debounce ${s7.doorDebounceMs} ms`
-    : "";
-}
-
-/** "Store MB10, ..., pulse 500 ms, door debounce 500 ms" */
-function merkerMap(s7: NonNullable<PlcLinkInfo["s7"]>): string | null {
-  // Info stored by an older version has the data block fields instead.
-  if (typeof s7.storeByte !== "number") return null;
-  return `Store MB${s7.storeByte}, Take MB${s7.takeByte}, Door MB${s7.doorByte}, Occupied MB${s7.occupiedByte}, pulse ${s7.pulseMs} ms${debounce(s7)}`;
-}
 
 function LastError({ info }: { info: PlcLinkInfo }) {
   if (!info.lastError) return "-";
@@ -74,7 +61,6 @@ export function ConnectionCard({
       <PanelHeader
         titleId="system-connection"
         title="PLC connection"
-        description="Connection settings are stored in the database. The status below is what the PLC link last reported."
         actions={<StatusBadge ok={plc.online} label="PLC" />}
       />
       {info ? (
@@ -87,41 +73,26 @@ export function ConnectionCard({
           {info.driver === "s7" && info.s7 ? (
             <>
               <Row
-                term="Merker bytes"
-                value={
-                  merkerMap(info.s7) ? <code>{merkerMap(info.s7)}</code> : "-"
-                }
-              />
-              <Row
                 term="Last exchange"
                 value={
                   info.lastExchangeAt
-                    ? `${formatDateTime(info.lastExchangeAt)} (updated every few seconds)`
+                    ? `${formatDateTime(info.lastExchangeAt)}`
                     : "No successful exchange yet"
                 }
               />
             </>
           ) : null}
-          <Row term="Poll interval" value={`${info.pollMs} ms`} />
-          <Row term="Lockers loaded" value={info.lockersLoaded} />
+          <Row term="Loker terdaftar" value={info.lockersLoaded} />
           <Row term="Last heartbeat" value={formatDateTime(plc.seenAt)} />
           <Row term="Running since" value={formatDateTime(info.startedAt)} />
           <Row term="Last error" value={<LastError info={info} />} />
         </dl>
       ) : (
         <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">
-          The PLC link has not reported yet. If you just saved the settings,
-          wait a few seconds; if it stays empty, check the log of service{" "}
-          <code>loker-web</code>.
+          Belum ada laporan dari PLC.
         </p>
       )}
       <ConnectionForm values={values} />
-      {info?.driver === "s7" ? (
-        <p className="bg-inset px-4 pb-3 text-xs leading-relaxed text-muted-foreground sm:px-5">
-          S7 PUT/GET has no password and no encryption. Keep the PLC on its own
-          network where only this PC can reach port 102.
-        </p>
-      ) : null}
     </section>
   );
 }

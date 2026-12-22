@@ -28,11 +28,6 @@ export function visibleConnectionFields(driver: Driver): ReadonlySet<string> {
   return shown;
 }
 
-export const DRIVER_HINTS: Readonly<Record<Driver, string>> = {
-  simulated: "No PLC. Doors and pulses are simulated, for testing.",
-  s7: "This system connects to the Siemens PLC over S7 (PUT/GET, TCP port 102) and uses Merker (%M) bits: it pulses the command bits and reads the door and occupied bytes. The PLC must permit PUT/GET. No data block is needed.",
-};
-
 export function isDriver(value: string): value is Driver {
   return value === "simulated" || value === "s7";
 }

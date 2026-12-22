@@ -10,7 +10,7 @@ import { createLockerAction } from "@/lib/actions/admin-actions";
 import { IDLE_STATE } from "@/lib/action-state";
 import { ActionMessage } from "@/app/app/dashboard/_components/action-message";
 
-/** Register slots 0..MAX_SLOT: slot s is bit s of the four Merker bytes. */
+/** Register slots 0..MAX_SLOT. */
 const MAX_SLOT = MAX_LOCKERS - 1;
 
 /** The cabinet is full: no form, only the cap and what to do instead. */
@@ -19,12 +19,11 @@ function LockerCapNote() {
     <section className="overflow-hidden rounded-xl border bg-card">
       <PanelHeader
         level={3}
-        title="Add locker"
+        title="Tambah loker"
         description={`Maksimal ${MAX_LOCKERS} loker`}
       />
       <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">
-        All {MAX_LOCKERS} lockers exist. To move a locker to another register
-        slot, use Change slot in the register map.
+        Semua {MAX_LOCKERS} loker sudah dibuat.
       </p>
     </section>
   );
@@ -42,11 +41,7 @@ export function CreateLockerForm({ full }: { full: boolean }) {
       action={formAction}
       className="overflow-hidden rounded-xl border bg-card"
     >
-      <PanelHeader
-        level={3}
-        title="Add locker"
-        description={`The slot (0 to ${MAX_SLOT}) picks the locker's bits in CMD (HR0) and FB (HR1): slot 0 is LOKER-01, slot 5 is LOKER-06. Each slot holds one locker.`}
-      />
+      <PanelHeader level={3} title="Tambah loker" />
       <div className="grid gap-4 px-4 py-4 sm:grid-cols-3 sm:px-5">
         <div className="grid gap-2">
           <Label htmlFor="new-locker-id">ID</Label>

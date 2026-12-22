@@ -72,8 +72,7 @@ export function FeedbackTable({ initial }: { initial: View }) {
   if (view.entries.length === 0) {
     return (
       <p className="p-4 text-sm text-muted-foreground">
-        No extra feedback signals are configured, or the PLC link has not
-        reported them yet.
+        Belum ada sinyal tambahan.
       </p>
     );
   }

@@ -27,14 +27,6 @@ const EMPTY_ROW: Row = {
 const SELECT =
   "h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-const KIND_HINT: Readonly<Record<string, string>> = {
-  info: "Only shown.",
-  fault: "Shown as an alert and logged as an event on every change.",
-  heartbeat:
-    "The PLC toggles it. No change for the heartbeat timeout = the PLC is shown offline.",
-  done: "Command acknowledge of a locker (per locker scope). An unlock waits for it.",
-};
-
 function parseRows(text: string): Row[] {
   try {
     const data: unknown = JSON.parse(text || "[]");
@@ -87,12 +79,6 @@ export function SignalsEditor({
       <h3 className="font-display text-base font-semibold">
         Extra feedback signals
       </h3>
-      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-        Optional, off while the list is empty. Read-only Merker bits the PLC
-        programmer adds later (for example M22.0). A per locker signal covers 6
-        consecutive bits, locker 1 to 6. Do not use the command bytes or the
-        door and occupied bits.
-      </p>
       <div className="mt-3 space-y-3">
         {rows.map((row, index) => (
           <div
@@ -166,10 +152,7 @@ export function SignalsEditor({
                 <option value="low">0 = active</option>
               </select>
             </div>
-            <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-5">
-              {KIND_HINT[row.kind] ?? ""}
-            </p>
-            <div className="flex items-end justify-end">
+            <div className="flex items-end justify-end sm:col-span-2 lg:col-span-6">
               <Button
                 type="button"
                 variant="outline"
@@ -210,9 +193,6 @@ export function SignalsEditor({
             inputMode="numeric"
             defaultValue={heartbeatS}
           />
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            2 to 60. Default 5.
-          </p>
         </div>
         <div className="grid content-start gap-2">
           <Label htmlFor="plc-S7_DONE_TIMEOUT_MS">Done timeout (ms)</Label>
@@ -223,10 +203,6 @@ export function SignalsEditor({
             inputMode="numeric"
             defaultValue={doneMs}
           />
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            How long an unlock waits for a done signal. 200 to 30000. Default
-            3000.
-          </p>
         </div>
       </div>
     </div>

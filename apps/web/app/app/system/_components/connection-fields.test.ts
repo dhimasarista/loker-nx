@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  DRIVER_HINTS,
   S7_FIELDS,
   isDriver,
   visibleConnectionFields,
@@ -29,6 +28,5 @@ describe("isDriver", () => {
     expect(isDriver("s7")).toBe(true);
     expect(isDriver("modbus")).toBe(false);
     expect(isDriver("modbus-server")).toBe(false);
-    expect(DRIVER_HINTS.s7).toMatch(/PUT\/GET/);
   });
 });

@@ -14,7 +14,6 @@ import { ActionMessage } from "@/app/app/dashboard/_components/action-message";
 type FieldSpec = {
   readonly name: keyof HelpSettings;
   readonly label: string;
-  readonly hint: string;
   readonly placeholder?: string;
   readonly inputMode?: "tel" | "email";
   readonly wide?: boolean;
@@ -24,39 +23,33 @@ const FIELDS: readonly FieldSpec[] = [
   {
     name: "title",
     label: "Title",
-    hint: 'Heading of the help screen. Empty uses "Butuh bantuan?".',
     placeholder: "Butuh bantuan?",
   },
   {
     name: "contactName",
     label: "Contact name",
-    hint: "Shown as Petugas, for example the building management desk.",
     placeholder: "Pengelola gedung",
   },
   {
     name: "phone",
     label: "Phone",
-    hint: "Digits and an optional leading +. Shown large.",
     placeholder: "+62 778 123456",
     inputMode: "tel",
   },
   {
     name: "whatsapp",
     label: "WhatsApp",
-    hint: "Digits and an optional leading +. Shown large.",
     placeholder: "+62 812 3456 7890",
     inputMode: "tel",
   },
   {
     name: "email",
     label: "Email",
-    hint: "Optional contact address.",
     inputMode: "email",
   },
   {
     name: "hours",
     label: "Service hours",
-    hint: "Shown as Jam layanan.",
     placeholder: "Senin-Jumat 08.00-17.00",
   },
 ];
@@ -86,9 +79,6 @@ function Field({
         maxLength={maxLength}
         autoComplete="off"
       />
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        {spec.hint}
-      </p>
     </div>
   );
 }
@@ -118,11 +108,7 @@ export function HelpCard({
       aria-labelledby="system-help"
       className="overflow-hidden rounded-xl border bg-card"
     >
-      <PanelHeader
-        titleId="system-help"
-        title="HMI help"
-        description="Contact details on the Bantuan screen of the HMI (/hmi). Every text here is shown to locker users exactly as typed, so write it in plain Indonesian. Empty fields are left out."
-      />
+      <PanelHeader titleId="system-help" title="HMI help" />
       <form action={formAction}>
         <div className="grid gap-4 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-3">
           {FIELDS.map((spec) => (
@@ -145,10 +131,6 @@ export function HelpCard({
               maxLength={maxLength.note}
               placeholder="Kartu barcode hilang? Datang ke meja resepsionis lantai 1."
             />
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              A free line at the end. With every field empty the HMI shows
-              &quot;Hubungi petugas di lokasi.&quot;
-            </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3 border-t bg-inset px-4 py-3 sm:px-5">
