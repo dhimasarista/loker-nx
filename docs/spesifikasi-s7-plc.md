@@ -307,7 +307,7 @@ Kode lain (`0x06`, `0x07`) berarti tipe data tidak cocok dengan alamat. Teks yan
 
 | Versi | Tanggal | Perubahan |
 |---|---|---|
-| S7 v1 | 2026-12-20 | Transport S7 (PUT/GET) menggantikan Modbus TCP. Isi `Cmd`/`Fb` di `dbLoker`, handshake, dan heartbeat sama dengan peta register v2 |
+| S7 v1 | 2026-12-20 | Transport S7 (PUT/GET) menggantikan Modbus TCP. Isi `Cmd`/`Fb` di `dbLoker`, handshake, dan heartbeat dipertahankan dari peta Modbus lama |
 | S7 v2 | 2026-12-21 | Bit Merker menggantikan data block: perintah simpan dan ambil (`M10.x`, `M11.x`, pulse 500 ms dari loker-nx), umpan balik pintu dan terisi (`M20.x`, `M21.x`). Handshake `OPEN_REQ`/`OPEN_ACK`, heartbeat `SYS_HB`/`PLC_HB`, dan `IN_USE` dihapus. Alasan: DB1 optimized membuat baca `bad quality`; Merker tidak butuh DB |
 | S7 v2 + sinyal tambahan | 2026-12-21 | Bagian 5.1: sinyal umpan balik tambahan opsional (info, fault, heartbeat, done), nonaktif secara bawaan, tanpa mengubah alamat yang ada |
 | S7 v2 + filter pintu | 2026-12-22 | Bagian 5.2: `S7_DOOR_BYTE` disaring `S7_DOOR_DEBOUNCE_MS`, keadaan terakhir yang diketahui menggantikan event palsu setelah koneksi putus, dorongan langsung ke SSE |

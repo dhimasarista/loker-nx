@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan bagaimana sistem bekerja dari awal sampai akhir: komponen, alur pengguna, apa yang terjadi di dalam, dan batasannya. Untuk pemasangan dan pengoperasian lihat [operasional.md](operasional.md), untuk layar HMI lihat [hmi.md](hmi.md), untuk programmer PLC lihat [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) dan folder [plc/](plc/).
 
-Status per 2026-12-21: komunikasi dengan PLC memakai protokol Siemens S7 (bit Merker, PUT/GET). Modbus tidak dipakai lagi. Belum diuji pada PLC sungguhan.
+Status per 2026-12-21: komunikasi dengan PLC memakai protokol Siemens S7 (bit Merker, PUT/GET). Belum diuji pada PLC sungguhan.
 
 ## 1. Gambaran
 

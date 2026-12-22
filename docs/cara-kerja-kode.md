@@ -1,4 +1,4 @@
-# Cara Kerja Kode — Logika & Flow (loker-nx / SIMAS Loker)
+# Cara Kerja Kode — Logika & Flow (loker-nx / SIMAS LOKER)
 
 Dokumen teknis untuk developer: bagaimana aplikasi Node.js ini bekerja dari level kode —
 boot proses, alur request, mesin status (state machine), loop PLC, hingga realtime UI.
@@ -6,7 +6,7 @@ Rujukan memakai nama berkas dan nama fungsi (nomor baris cepat usang, jadi tidak
 lihat [ringkasan-untuk-klien.md](ringkasan-untuk-klien.md); untuk teori sistem, lihat
 [cara-kerja.md](cara-kerja.md).
 
-Status protokol: S7 (bit Merker, PUT/GET) — Modbus sudah superseded.
+Status protokol: S7 (bit Merker, PUT/GET).
 
 ---
 
@@ -474,6 +474,5 @@ Ambil identik: intent `retrieve` → `retrieving`, bit MB11, penutupan pintu ber
 ## Tautan dokumen lanjutan
 
 - Kontrak runtime formal: [superpowers/specs/2026-12-05-runtime-contract.md](superpowers/specs/2026-12-05-runtime-contract.md)
-- Desain & fase: [superpowers/specs/2026-11-23-loker-nx-design.md](superpowers/specs/2026-11-23-loker-nx-design.md)
 - Register PLC untuk programmer: [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md), program [plc/](plc/)
 - Operasional & commissioning: [operasional.md](operasional.md) · HMI & scanner: [hmi.md](hmi.md)
