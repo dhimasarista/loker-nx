@@ -23,7 +23,7 @@ const lockers = [0, 1, 2, 3, 4, 5].map((slot) => ({
   address: { coil: slot, doorInput: slot },
 }));
 
-function rig() {
+function rig(doorOpenLevel?: 0 | 1) {
   let now = 1_000_000;
   const link = new FakeLink();
   const lines: Line[] = [];
@@ -32,6 +32,7 @@ function rig() {
     pollMs: 200,
     lockers,
     doorDebounceMs: 0,
+    ...(doorOpenLevel !== undefined ? { doorOpenLevel } : {}),
     clock: () => now,
     log: {
       info: (message, context) => lines.push({ message, context }),
@@ -51,8 +52,40 @@ const doorLines = (lines: Line[]) =>
   lines.filter((l) => l.message === "door byte read from the PLC");
 
 describe("S7 door byte log (field diagnosis)", () => {
-  it("maps bits 1, 2 and 5 of MB20 to lockers 2, 3 and 6", async () => {
+  it("shows every door closed for MB20=0b00111111 (the real PLC at rest)", async () => {
     const { driver, poll } = rig();
+    await poll(0b00111111, 0b001000);
+    const state = await driver.readState();
+    if (!state.ok) throw new Error("offline");
+    expect(state.states.map((s) => s.door)).toEqual(Array(6).fill("closed"));
+    expect(await driver.readDoorBits(0, 6)).toEqual(Array(6).fill(false));
+  });
+
+  it("maps bits 1, 2 and 5 at 0 to lockers 2, 3 and 6 open", async () => {
+    const { driver, poll } = rig();
+    await poll(0b011001);
+    const state = await driver.readState();
+    if (!state.ok) throw new Error("offline");
+    expect(
+      state.states.filter((s) => s.door === "open").map((s) => s.lockerId),
+    ).toEqual(["A02", "A03", "A06"]);
+  });
+
+  it("shows the occupied lamp of locker 4 for MB21 bit 3", async () => {
+    const { driver, poll } = rig();
+    await poll(0b00111111, 0b00001000);
+    expect(await driver.readLampBits(0, 6)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("the old level (S7_DOOR_OPEN_LEVEL=1) reads bit 1 as open", async () => {
+    const { driver, poll } = rig(1);
     await poll(0b100110);
     const state = await driver.readState();
     if (!state.ok) throw new Error("offline");
@@ -61,7 +94,7 @@ describe("S7 door byte log (field diagnosis)", () => {
     ).toEqual(["A02", "A03", "A06"]);
   });
 
-  it("logs the raw door and occupied bytes on the first read and on each accepted change", async () => {
+  it("logs the raw door byte and the doors it means on the first read and each change", async () => {
     const { poll, lines } = rig();
     await poll(0b011001, 0b000010);
     await poll(0b011001, 0b000010);
@@ -70,12 +103,12 @@ describe("S7 door byte log (field diagnosis)", () => {
     expect(found).toHaveLength(2);
     expect(found[0]?.context).toMatchObject({
       door: "MB20=0b011001",
-      open: "LOKER 1, 4, 5",
+      open: "LOKER 2, 3, 6",
       occupied: "MB21=0b000010",
     });
     expect(found[1]?.context).toMatchObject({
       door: "MB20=0b100110",
-      open: "LOKER 2, 3, 6",
+      open: "LOKER 1, 4, 5",
     });
   });
 });

@@ -45,6 +45,8 @@ function rig(doorDebounceMs?: number) {
     link,
     pollMs: 200,
     lockers,
+    // These cases are written with 1 = open; the polarity has its own tests.
+    doorOpenLevel: 1,
     ...(doorDebounceMs !== undefined ? { doorDebounceMs } : {}),
     clock: () => now,
     onDoorChange: () => changes.push(`@${now - 1_000_000}`),
@@ -121,6 +123,30 @@ describe("S7Driver: door debounce", () => {
     expect((await driver.readState()).ok).toBe(false);
     link.failRead = null;
     expect(await poll(1, 5400)).toEqual(["open", "closed"]);
+  });
+
+  it("default polarity: bit 0 = open, bit 1 = closed, nothing opens on 0b11", async () => {
+    let now = 1_000_000;
+    const link = new FakeLink();
+    const driver = new S7Driver({
+      link,
+      pollMs: 200,
+      lockers,
+      clock: () => now,
+    });
+    const read = async (door: number) => {
+      now += 200;
+      link.merker.set(20, door);
+      await driver.exchange();
+      const state = await driver.readState();
+      if (!state.ok) throw new Error("offline");
+      return state.states.map((s) => s.door);
+    };
+    expect(await read(0b11)).toEqual(["closed", "closed"]);
+    expect(await read(0b10)).toEqual(["closed", "closed"]);
+    expect(await read(0b10)).toEqual(["closed", "closed"]);
+    expect(await read(0b10)).toEqual(["closed", "closed"]);
+    expect(await read(0b10)).toEqual(["open", "closed"]);
   });
 
   it("rejects a debounce out of range", () => {

@@ -121,6 +121,26 @@ describe("adminSavePlcSettings", () => {
     expect(effectivePlcConfig(db).s7.doorDebounceMs).toBe(0);
   });
 
+  it("saves the door open level, rejects a bad one, and a form save without it keeps it", () => {
+    const db = useMemoryDb();
+    const base = { DRIVER: "s7", S7_HOST: "192.168.20.20" } as const;
+    expect(effectivePlcConfig(db).s7.doorOpenLevel).toBe(0);
+    expect(
+      adminSavePlcSettings(db, ADMIN, { ...base, S7_DOOR_OPEN_LEVEL: "2" }, NOW)
+        .status,
+    ).toBe("error");
+    expect(
+      adminSavePlcSettings(db, ADMIN, { ...base, S7_DOOR_OPEN_LEVEL: "1" }, NOW)
+        .status,
+    ).toBe("ok");
+    expect(effectivePlcConfig(db).s7.doorOpenLevel).toBe(1);
+    // The Sistem form has no such field: saving it leaves the value alone.
+    expect(
+      adminSavePlcSettings(db, ADMIN, { ...base, S7_PORT: "102" }, NOW).status,
+    ).toBe("ok");
+    expect(effectivePlcConfig(db).s7.doorOpenLevel).toBe(1);
+  });
+
   it("starts with data block settings left in the database and drops them on save", () => {
     const db = useMemoryDb();
     const insert = db.prepare(

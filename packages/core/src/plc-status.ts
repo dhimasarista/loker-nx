@@ -93,6 +93,8 @@ export type PlcLinkInfo = {
     readonly pulseMs: number;
     /** Absent in info stored by an older version. */
     readonly doorDebounceMs?: number;
+    /** Door bit value that means open; absent in info stored by an older version. */
+    readonly doorOpenLevel?: 0 | 1;
   } | null;
   readonly pollMs: number;
   readonly startedAt: string;

@@ -281,6 +281,7 @@ describe("describeIdentity", () => {
     occupiedByte: 21,
     pulseMs: 500,
     doorDebounceMs: 500,
+    doorOpenLevel: 0 as const,
     timeoutMs: 2000,
   };
 
@@ -295,6 +296,7 @@ describe("describeIdentity", () => {
         occupiedByte: 21,
         pulseMs: 500,
         doorDebounceMs: 500,
+        doorOpenLevel: 0 as const,
       },
     });
     expect(

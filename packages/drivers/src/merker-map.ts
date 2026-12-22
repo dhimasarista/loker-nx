@@ -4,7 +4,9 @@
  * n = slot n - 1), one owner each:
  * - store (default MB10): loker-nx pulses bit s to store into locker s.
  * - take (default MB11): loker-nx pulses bit s to take out of locker s.
- * - door (default MB20): the PLC sets bit s while the door of locker s is OPEN.
+ * - door (default MB20): bit s carries the door switch of locker s. Proven on
+ *   the real PLC (2026-12-22): bit 0 = door OPEN, bit 1 = door CLOSED; the
+ *   level that means open is `doorOpenLevel` (default 0).
  * - occupied (default MB21): the PLC sets bit s while locker s is occupied.
  * Merker needs no data block, so optimized block access does not matter.
  */
@@ -28,6 +30,8 @@ export {
   MAX_DOOR_DEBOUNCE_MS,
   MIN_DOOR_DEBOUNCE_MS,
 } from "./door-debounce.js";
+/** Door bit value that means "open": the site PLC gives 0 (closed = 1). */
+export const DEFAULT_DOOR_OPEN_LEVEL = 0;
 /** Lockers the bytes carry: slots 0..5. */
 export const REGISTER_SLOTS = 6;
 /** Highest Merker byte number loker-nx accepts. */
@@ -42,6 +46,8 @@ export type MerkerMap = {
   readonly pulseMs: number;
   /** A door change counts after it was read the same this long (0 = off). */
   readonly doorDebounceMs: number;
+  /** Door bit value that means open: 0 (site PLC) or 1 (older assumption). */
+  readonly doorOpenLevel: 0 | 1;
 };
 
 export const DEFAULT_MERKER_MAP: MerkerMap = {
@@ -51,6 +57,7 @@ export const DEFAULT_MERKER_MAP: MerkerMap = {
   occupiedByte: DEFAULT_OCCUPIED_BYTE,
   pulseMs: DEFAULT_PULSE_MS,
   doorDebounceMs: DEFAULT_DOOR_DEBOUNCE_MS,
+  doorOpenLevel: DEFAULT_DOOR_OPEN_LEVEL,
 };
 
 /** One Merker bit: `M<byte>.<bit>`. */
@@ -93,6 +100,9 @@ export function merkerMapProblem(map: MerkerMap): string | null {
   ) {
     return `doorDebounceMs must be ${MIN_DOOR_DEBOUNCE_MS}..${MAX_DOOR_DEBOUNCE_MS}, got ${doorDebounceMs}`;
   }
+  if (map.doorOpenLevel !== 0 && map.doorOpenLevel !== 1) {
+    return `doorOpenLevel must be 0 or 1, got ${String(map.doorOpenLevel)}`;
+  }
   return null;
 }
 
@@ -106,6 +116,7 @@ export function checkMerkerMap(map: MerkerMap): MerkerMap {
     occupiedByte,
     pulseMs,
     doorDebounceMs,
+    doorOpenLevel,
   } = map;
   return {
     storeByte,
@@ -114,7 +125,18 @@ export function checkMerkerMap(map: MerkerMap): MerkerMap {
     occupiedByte,
     pulseMs,
     doorDebounceMs,
+    doorOpenLevel,
   };
+}
+
+/**
+ * The one place the door polarity is applied: turns the raw door byte into a
+ * byte whose bit s is 1 while the door of slot s is open, whatever level the
+ * PLC uses for open. Everything after the read works on this byte.
+ */
+export function openDoorBits(rawByte: number, openLevel: 0 | 1): number {
+  const byte = rawByte & ((1 << REGISTER_SLOTS) - 1);
+  return openLevel === 1 ? byte : ~byte & ((1 << REGISTER_SLOTS) - 1);
 }
 
 export function isSlot(value: number): boolean {

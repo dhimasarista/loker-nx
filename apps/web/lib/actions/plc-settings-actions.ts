@@ -22,7 +22,9 @@ export async function savePlcSettingsAction(
     );
   }
   const values: Partial<Record<(typeof PLC_SETTING_KEYS)[number], string>> = {};
-  for (const key of PLC_SETTING_KEYS) values[key] = formText(formData, key);
+  for (const key of PLC_SETTING_KEYS) {
+    if (formData.has(key)) values[key] = formText(formData, key);
+  }
   const state = adminSavePlcSettings(
     getDb(),
     ready.user,

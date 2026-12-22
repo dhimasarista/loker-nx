@@ -7,7 +7,7 @@ import type { User } from "./users.js";
 
 /**
  * Raw PLC requests for commissioning: an admin requests an open of any
- * register slot (kind write_coil, address = slot) or reads DOOR_OPEN of a
+ * register slot (kind write_coil, address = slot) or reads the open doors of a
  * range of slots (kind read_inputs) to find which slot belongs to which
  * door. They bypass the locker state on purpose, so only admins may queue
  * them. The kind names are stored values kept from the first PLC link.

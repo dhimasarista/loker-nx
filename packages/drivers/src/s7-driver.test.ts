@@ -131,9 +131,9 @@ describe("S7Driver: one exchange", () => {
     });
   });
 
-  it("splits the door byte into one bit per locker (1 = open)", async () => {
+  it("splits the door byte into one bit per locker (0 = open, 1 = closed)", async () => {
     const { driver, link } = harness();
-    link.merker.set(20, 0b0000_1001);
+    link.merker.set(20, 0b0011_0110);
     await driver.exchange();
     expect(await driver.readState()).toEqual({
       ok: true,

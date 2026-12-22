@@ -24,6 +24,7 @@ describe("loadPlcConfig", () => {
         occupiedByte: 21,
         pulseMs: 500,
         doorDebounceMs: 500,
+        doorOpenLevel: 0,
         timeoutMs: 2000,
       },
       backupDir: path.join(path.dirname(dbPath), "backups"),
@@ -57,6 +58,7 @@ describe("loadPlcConfig", () => {
         S7_OCCUPIED_BYTE: "41",
         S7_PULSE_MS: "750",
         S7_DOOR_DEBOUNCE_MS: "0",
+        S7_DOOR_OPEN_LEVEL: "1",
         S7_TIMEOUT_MS: "500",
         BACKUP_DIR: "bk",
         BACKUP_KEEP: "3",
@@ -79,6 +81,7 @@ describe("loadPlcConfig", () => {
         occupiedByte: 41,
         pulseMs: 750,
         doorDebounceMs: 0,
+        doorOpenLevel: 1,
         timeoutMs: 500,
       },
       backupDir: path.resolve(cwd, "bk"),
@@ -139,6 +142,8 @@ describe("loadPlcConfig", () => {
       ["S7_DOOR_DEBOUNCE_MS", "-1"],
       ["S7_DOOR_DEBOUNCE_MS", "5001"],
       ["S7_DOOR_DEBOUNCE_MS", "0.5"],
+      ["S7_DOOR_OPEN_LEVEL", "2"],
+      ["S7_DOOR_OPEN_LEVEL", "x"],
       ["S7_TIMEOUT_MS", "50"],
     ] as const) {
       expect(() => loadPlcConfig({ [name]: value }, cwd)).toThrow(

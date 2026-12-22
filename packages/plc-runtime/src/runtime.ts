@@ -62,6 +62,7 @@ function createS7Driver(
     occupiedByte,
     pulseMs,
     doorDebounceMs,
+    doorOpenLevel,
     extra,
   } = config.s7;
   const link =
@@ -75,6 +76,7 @@ function createS7Driver(
     occupiedByte,
     pulseMs,
     doorDebounceMs,
+    doorOpenLevel,
     onDoorChange,
     ...(extra
       ? {

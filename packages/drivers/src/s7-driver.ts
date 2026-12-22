@@ -8,6 +8,7 @@ import {
   DEFAULT_MERKER_MAP,
   REGISTER_SLOTS,
   bitOf,
+  openDoorBits,
   checkMerkerMap,
   commandBits,
   isSlot,
@@ -384,7 +385,7 @@ export class S7Driver implements LockerDriver {
   }
 
   /**
-   * Sistem page: entry i is the door bit (1 = open) of slot `slot + i` from
+   * Sistem page: entry i is true when the door of slot `slot + i` from
    * the last read. Throws while the PLC is offline or nothing was read yet.
    */
   async readDoorBits(slot: number, count: number): Promise<boolean[]> {
@@ -416,17 +417,19 @@ export class S7Driver implements LockerDriver {
         ];
         const read = await this.link.readMerkerBytes(wanted);
         const byByte = new Map(wanted.map((byte, i) => [byte, read[i]]));
-        const door = byByte.get(this.merker.doorByte);
+        const rawDoor = byByte.get(this.merker.doorByte);
         const occupied = byByte.get(this.merker.occupiedByte);
-        if (door === undefined || occupied === undefined) {
+        if (rawDoor === undefined || occupied === undefined) {
           throw new Error("the Merker bytes are missing from the S7 read");
         }
+        const door = openDoorBits(rawDoor, this.merker.doorOpenLevel);
         const firstRead = this.door === null;
         this.door = door;
         this.occupied = occupied;
         this.exchangedAt = this.clock();
         const doorChanged = this.doorDebounce.update(door, this.exchangedAt);
-        if (firstRead || doorChanged) this.logDoorBytes(door, occupied);
+        if (firstRead || doorChanged)
+          this.logDoorBytes(rawDoor, door, occupied);
         this.takeExtraReading(byByte);
         this.down = null;
         if (this.backoffMs > 0) this.log.info("S7 link back online");
@@ -443,14 +446,14 @@ export class S7Driver implements LockerDriver {
    * One line with the raw bytes, so what the PLC reported can be compared
    * with the doors seen on site (wiring and polarity live in the PLC).
    */
-  private logDoorBytes(door: number, occupied: number): void {
+  private logDoorBytes(raw: number, door: number, occupied: number): void {
     const bits = (byte: number): string =>
       byte.toString(2).padStart(REGISTER_SLOTS, "0").slice(-REGISTER_SLOTS);
     const open = Array.from({ length: REGISTER_SLOTS }, (_, s) => s)
       .filter((s) => bitOf(door, s))
       .map((s) => s + 1);
     this.log.info("door byte read from the PLC", {
-      door: `MB${this.merker.doorByte}=0b${bits(door)}`,
+      door: `MB${this.merker.doorByte}=0b${bits(raw)}`,
       open: open.length > 0 ? `LOKER ${open.join(", ")}` : "none",
       occupied: `MB${this.merker.occupiedByte}=0b${bits(occupied)}`,
     });
@@ -748,6 +751,7 @@ function definedMerkerFields(options: Partial<MerkerMap>): Partial<MerkerMap> {
     occupiedByte,
     pulseMs,
     doorDebounceMs,
+    doorOpenLevel,
   } = options;
   return {
     ...(storeByte !== undefined ? { storeByte } : {}),
@@ -756,6 +760,7 @@ function definedMerkerFields(options: Partial<MerkerMap>): Partial<MerkerMap> {
     ...(occupiedByte !== undefined ? { occupiedByte } : {}),
     ...(pulseMs !== undefined ? { pulseMs } : {}),
     ...(doorDebounceMs !== undefined ? { doorDebounceMs } : {}),
+    ...(doorOpenLevel !== undefined ? { doorOpenLevel } : {}),
   };
 }
 

@@ -12,6 +12,7 @@ import {
   DEFAULT_OCCUPIED_BYTE,
   DEFAULT_DOOR_BYTE,
   DEFAULT_DOOR_DEBOUNCE_MS,
+  DEFAULT_DOOR_OPEN_LEVEL,
   DEFAULT_PULSE_MS,
   DEFAULT_STORE_BYTE,
   DEFAULT_TAKE_BYTE,
@@ -38,7 +39,7 @@ export type S7Config = {
   readonly storeByte: number;
   /** Merker byte whose bits loker-nx pulses to take (MB11). */
   readonly takeByte: number;
-  /** Merker byte the PLC sets while a door is open (MB20). */
+  /** Merker byte with the door switches, one bit per locker (MB20). */
   readonly doorByte: number;
   /** Merker byte the PLC sets while a locker is occupied (MB21). */
   readonly occupiedByte: number;
@@ -46,6 +47,8 @@ export type S7Config = {
   readonly pulseMs: number;
   /** A door change counts after it was read the same this long (0 = off). */
   readonly doorDebounceMs: number;
+  /** Door bit value that means open: 0 (site PLC: closed = 1) or 1. */
+  readonly doorOpenLevel: 0 | 1;
   /** Bound for connect, read and write, each. */
   readonly timeoutMs: number;
   /** Optional extra feedback signals. Absent = the feature is off. */
@@ -177,6 +180,12 @@ function readS7(
       MIN_DOOR_DEBOUNCE_MS,
       MAX_DOOR_DEBOUNCE_MS,
     ),
+    doorOpenLevel: read.int(
+      "S7_DOOR_OPEN_LEVEL",
+      DEFAULT_DOOR_OPEN_LEVEL,
+      0,
+      1,
+    ) as 0 | 1,
     timeoutMs: read.int("S7_TIMEOUT_MS", 2000, 100, 60_000),
   };
   const heartbeatTimeoutS = read.int(

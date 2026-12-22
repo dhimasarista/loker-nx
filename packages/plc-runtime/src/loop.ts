@@ -52,6 +52,7 @@ export function describeIdentity(
       occupiedByte: merker.occupiedByte,
       pulseMs: merker.pulseMs,
       doorDebounceMs: merker.doorDebounceMs,
+      doorOpenLevel: merker.doorOpenLevel,
     },
   };
 }
