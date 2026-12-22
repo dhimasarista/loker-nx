@@ -2,7 +2,7 @@
 
 Sistem loker berbasis PLC dan web. Pengguna mendaftar di web dan mendapat barcode tetap. Di lokasi, layar HMI dengan scanner barcode USB dipakai untuk Simpan (pilih loker, scan, pintu terbuka, tutup pintu: tersimpan) dan Ambil (scan, pintu terbuka, tutup pintu: loker dilepas). Tidak ada batas waktu, maksimal 6 loker. PLC menggerakkan solenoid, dan satu monitor di lokasi menampilkan status seluruh loker. Satu PC menjalankan semuanya dan tetap berfungsi tanpa internet.
 
-Status: Fase 0 sampai 9 selesai di level software, berjalan penuh di atas simulator. Yang masih menunggu pelanggan: peta register PLC final dan uji di meja dengan PLC asli (lihat pertanyaan di dokumen desain).
+Status: Fase 0 sampai 9 selesai di level software, berjalan penuh di atas simulator. Yang masih menunggu pelanggan: peta register PLC final dan uji di meja dengan PLC asli (lihat bagian 13 dan 14 di [spesifikasi-s7-plc.md](docs/spesifikasi-s7-plc.md)).
 
 | Bagian                                                      | Isi                                                                                                                                                 |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -33,5 +33,5 @@ Alur demo: daftar di web dan buka halaman Status untuk melihat barcode, lalu Sim
 - Deploy di server Linux dengan pm2 (first run, redeploy, rollback): [docs/deploy-pm2.md](docs/deploy-pm2.md)
 - Deploy di Windows dengan pm2: [docs/deploy-windows-pm2.md](docs/deploy-windows-pm2.md)
 - Layar HMI dan scanner: [docs/hmi.md](docs/hmi.md)
-- Desain: [docs/superpowers/specs/2026-11-23-loker-nx-design.md](docs/superpowers/specs/2026-11-23-loker-nx-design.md)
-- Rencana: [docs/superpowers/plans/2026-11-23-loker-nx-plan.md](docs/superpowers/plans/2026-11-23-loker-nx-plan.md)
+- Spesifikasi S7 untuk programmer PLC: [docs/spesifikasi-s7-plc.md](docs/spesifikasi-s7-plc.md), program SCL di [docs/plc](docs/plc/)
+- Indeks seluruh dokumen: [docs/README.md](docs/README.md)

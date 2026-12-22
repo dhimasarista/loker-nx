@@ -1,0 +1,30 @@
+# Dokumen SIMAS LOKER (loker-nx)
+
+Indeks singkat. Semua dokumen berbahasa Indonesia.
+
+## Memahami sistem
+
+- [ringkasan-untuk-klien.md](ringkasan-untuk-klien.md): ringkasan non-teknis untuk klien (fungsi, peran, keamanan, status).
+- [cara-kerja.md](cara-kerja.md): komponen, alur pengguna, tahap penyimpanan, komunikasi PLC.
+- [cara-kerja-kode.md](cara-kerja-kode.md): logika kode untuk developer (boot, request, state machine, loop PLC, realtime).
+- [superpowers/specs/2026-12-05-runtime-contract.md](superpowers/specs/2026-12-05-runtime-contract.md): kontrak runtime (database, environment, proses). Path tetap karena dirujuk dari kode.
+
+## PLC
+
+- [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md): kontrak S7 (PUT/GET, bit Merker), pengaturan TIA Portal, uji bangku.
+- [plc/](plc/README.md): program SCL (`loker-plc.scl`, `OB1-main.scl`).
+
+## Operasional dan HMI
+
+- [operasional.md](operasional.md): panduan operator, backup, halaman Sistem, skenario gagal, serah terima.
+- [hmi.md](hmi.md): layar HMI dan scanner.
+- [performance.md](performance.md): pengukuran beban dan tuning host.
+- [copy-guide.md](copy-guide.md): aturan teks untuk semua tampilan.
+
+## Deploy
+
+- [deploy-pm2.md](deploy-pm2.md): Linux, pm2.
+- [deploy-windows-pm2.md](deploy-windows-pm2.md): Windows, pm2.
+- [deploy-windows-kiosk.md](deploy-windows-kiosk.md): PC kiosk yang hidup sendiri setelah mati listrik.
+- [deploy-windows-remote.md](deploy-windows-remote.md): deploy jarak jauh ke server Windows.
+- [deploy-windows-cloudflared.md](deploy-windows-cloudflared.md): Cloudflared start otomatis dan pulih sendiri.
