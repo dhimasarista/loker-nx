@@ -132,13 +132,57 @@ function Get-Releases {
     return @(Get-ChildItem $Releases -Directory | Sort-Object Name -Descending)
 }
 
+# A release counts as good only when it finished a build and is not a *.failed leftover.
+function Test-GoodRelease($Dir) {
+    if ($Dir.Name -like '*.failed') { return $false }
+    return (Test-Path (Join-Path $Dir.FullName 'apps\web\.next\BUILD_ID'))
+}
+
+# Pure selection (no deletion): the release folders that may be removed.
+#  - the newest $Keep good releases stay, plus `current` and the good release right
+#    below it (the previous one); husks and *.failed never count toward $Keep;
+#  - every other good release is removed;
+#  - husks (no BUILD_ID, e.g. a delete blocked by a locked .node file) and old *.failed
+#    folders are removed only when older than $HuskMinutes (the newest *.failed is kept
+#    for inspection).
+function Get-ReleasesToRemove([string]$ReleasesDir, [string]$Current, [int]$Keep, [int]$HuskMinutes = 10) {
+    if (-not (Test-Path $ReleasesDir)) { return @() }
+    $all = @(Get-ChildItem $ReleasesDir -Directory | Sort-Object Name -Descending)
+    $curNorm = if ($Current) { $Current.TrimEnd('') } else { '' }
+    $good = @($all | Where-Object { Test-GoodRelease $_ })
+    $protect = @{}
+    foreach ($g in ($good | Select-Object -First $Keep)) { $protect[$g.FullName.TrimEnd('')] = $true }
+    if ($curNorm) {
+        $protect[$curNorm] = $true
+        $afterCur = @($good | Where-Object { $_.FullName.TrimEnd('') -lt $curNorm } | Select-Object -First 1)
+        if ($afterCur.Count -gt 0) { $protect[$afterCur[0].FullName.TrimEnd('')] = $true }
+    }
+    $limit = (Get-Date).AddMinutes(-$HuskMinutes)
+    $newestFailed = @($all | Where-Object { $_.Name -like '*.failed' } | Select-Object -First 1)
+    $out = @()
+    foreach ($d in $all) {
+        $full = $d.FullName.TrimEnd('')
+        if ($protect.ContainsKey($full)) { continue }
+        if (Test-GoodRelease $d) { $out += $d; continue }
+        if ($newestFailed.Count -gt 0 -and $d.FullName -eq $newestFailed[0].FullName) { continue }
+        if ($d.LastWriteTime -lt $limit) { $out += $d }
+    }
+    return $out
+}
+
+# Deletion in a hidden, detached cmd: a slow HDD (minutes) must not block the deploy,
+# and a locked file (Access is denied) is no failure: the husk is retried next deploy.
+function Remove-TreeDetached([string]$Path) {
+    try {
+        Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "rmdir /s /q `"$Path`"" -WindowStyle Hidden | Out-Null
+    } catch { Write-Warn "could not start removal of $(Split-Path $Path -Leaf): $($_.Exception.Message)" }
+}
+
 function Remove-OldReleases {
-    $cur = Get-CurrentRelease
-    $old = @(Get-Releases | Select-Object -Skip $KeepReleases)
-    foreach ($r in $old) {
-        if ($r.FullName.TrimEnd('\') -eq $cur) { continue }
-        Remove-Tree $r.FullName
-        Write-Log "removed old release $($r.Name)"
+    $victims = @(Get-ReleasesToRemove $Releases (Get-CurrentRelease) $KeepReleases)
+    foreach ($r in $victims) {
+        Remove-TreeDetached $r.FullName
+        Write-Log "removing $($r.Name) in the background"
     }
 }
 
