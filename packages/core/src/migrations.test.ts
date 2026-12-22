@@ -7,7 +7,7 @@ import { openDatabase } from "./database.js";
 import { MIGRATIONS } from "./migrations.js";
 import { getActiveAssignment } from "./assignments.js";
 import { normalizeBarcode } from "./barcode.js";
-import { getPlcLinkInfo, getPlcStatus } from "./plc-status.js";
+import { applyDoorStates, getPlcLinkInfo, getPlcStatus } from "./plc-status.js";
 import { DAY, T0, at } from "./test-helpers.js";
 import { findUserByBarcode } from "./users.js";
 
@@ -294,6 +294,42 @@ describe("command intent migration", () => {
       user_version: number;
     };
     expect(version.user_version).toBe(MIGRATIONS.length);
+    db.close();
+  });
+});
+
+describe("door polarity migration", () => {
+  it("flips the stored door and last_door once so the corrected reading writes no event", () => {
+    const dir = mkdtempSync(join(tmpdir(), "loker-migrate-"));
+    dirs.push(dir);
+    const file = join(dir, "loker.db");
+    const old = new DatabaseSync(file);
+    const before = MIGRATIONS.findIndex((sql) =>
+      sql.includes("door = CASE door WHEN"),
+    );
+    expect(before).toBeGreaterThan(0);
+    for (const sql of MIGRATIONS.slice(0, before)) old.exec(sql);
+    old.exec(`PRAGMA user_version = ${before}`);
+    const insert = old.prepare(
+      `INSERT INTO lockers (id, label, coil, door_input, status, door, last_door) VALUES (?, 'L', ?, ?, 'available', ?, ?)`,
+    );
+    // The old app read "all closed" physically as bit 1 = open.
+    insert.run("A01", 0, 0, "open", "open");
+    insert.run("A02", 1, 1, "unknown", "closed");
+    insert.run("A03", 2, 2, "unknown", null);
+    old.close();
+
+    const db = openDatabase(file);
+    expect(
+      db.prepare("SELECT id, door, last_door FROM lockers ORDER BY id").all(),
+    ).toEqual([
+      { id: "A01", door: "closed", last_door: "closed" },
+      { id: "A02", door: "unknown", last_door: "open" },
+      { id: "A03", door: "unknown", last_door: null },
+    ]);
+    expect(
+      applyDoorStates(db, [{ lockerId: "A01", door: "closed" }], new Date()),
+    ).toBe(0);
     db.close();
   });
 });

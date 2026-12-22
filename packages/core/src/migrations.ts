@@ -257,4 +257,17 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE io_requests_next RENAME TO io_requests;
   CREATE INDEX io_requests_status ON io_requests (status, created_at);
   `,
+  // Door polarity (2026-12-22): the real PLC reads bit 0 = door OPEN and
+  // bit 1 = door CLOSED, the opposite of what loker-nx assumed until now. The
+  // stored door and last_door were derived with the old assumption, so they
+  // are the opposite of the physical state; they are flipped once so the first
+  // reading with the corrected polarity matches them and writes no false
+  // door_open / door_closed events. Past events and assignments stay as they
+  // are. (With S7_DOOR_OPEN_LEVEL=1 the old reading is kept: expect one
+  // round of door events then.)
+  `
+  UPDATE lockers SET
+    door = CASE door WHEN 'open' THEN 'closed' WHEN 'closed' THEN 'open' ELSE door END,
+    last_door = CASE last_door WHEN 'open' THEN 'closed' WHEN 'closed' THEN 'open' ELSE last_door END;
+  `,
 ];
