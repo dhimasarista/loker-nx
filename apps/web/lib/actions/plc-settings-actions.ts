@@ -17,7 +17,7 @@ export async function savePlcSettingsAction(
   if ("error" in ready) {
     return errorState(
       ready.error === "signed_out"
-        ? "Session expired, please sign in again"
+        ? "Sesi berakhir, silakan masuk lagi"
         : MUST_CHANGE_MESSAGE,
     );
   }
@@ -32,5 +32,5 @@ export async function savePlcSettingsAction(
   if (state.status !== "ok") return state;
   await restartPlcRuntime();
   revalidatePath("/app/system");
-  return okState("Settings saved, the PLC link restarted");
+  return okState("Tersimpan, koneksi PLC dimulai ulang");
 }

@@ -22,17 +22,17 @@ type FieldSpec = {
 const FIELDS: readonly FieldSpec[] = [
   {
     name: "title",
-    label: "Title",
+    label: "Judul",
     placeholder: "Butuh bantuan?",
   },
   {
     name: "contactName",
-    label: "Contact name",
+    label: "Nama petugas",
     placeholder: "Pengelola gedung",
   },
   {
     name: "phone",
-    label: "Phone",
+    label: "Telepon",
     placeholder: "+62 778 123456",
     inputMode: "tel",
   },
@@ -49,7 +49,7 @@ const FIELDS: readonly FieldSpec[] = [
   },
   {
     name: "hours",
-    label: "Service hours",
+    label: "Jam layanan",
     placeholder: "Senin-Jumat 08.00-17.00",
   },
 ];
@@ -108,7 +108,7 @@ export function HelpCard({
       aria-labelledby="system-help"
       className="overflow-hidden rounded-xl border bg-card"
     >
-      <PanelHeader titleId="system-help" title="HMI help" />
+      <PanelHeader titleId="system-help" title="Bantuan di layar loker" />
       <form action={formAction}>
         <div className="grid gap-4 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-3">
           {FIELDS.map((spec) => (
@@ -121,7 +121,7 @@ export function HelpCard({
             />
           ))}
           <div className="grid content-start gap-2 sm:col-span-2 lg:col-span-3">
-            <Label htmlFor="help-note">Note</Label>
+            <Label htmlFor="help-note">Catatan</Label>
             <Textarea
               id="help-note"
               name="note"
@@ -135,7 +135,7 @@ export function HelpCard({
         </div>
         <div className="flex flex-wrap items-center gap-3 border-t bg-inset px-4 py-3 sm:px-5">
           <Button type="submit" disabled={pending}>
-            {pending ? "Saving..." : "Save"}
+            {pending ? "Menyimpan..." : "Simpan"}
           </Button>
           <ActionMessage state={state} />
         </div>

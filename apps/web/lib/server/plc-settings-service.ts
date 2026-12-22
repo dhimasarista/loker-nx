@@ -73,7 +73,7 @@ export function adminSavePlcSettings(
   now: Date,
 ): ActionState {
   if (admin.role !== "admin") {
-    return errorState("Admins only");
+    return errorState("Hanya admin");
   }
   try {
     getPlcConfig(withSettings(values));
@@ -84,5 +84,5 @@ export function adminSavePlcSettings(
     throw error;
   }
   savePlcSettings(db, values, admin.id, now);
-  return okState("Settings saved");
+  return okState("Tersimpan");
 }

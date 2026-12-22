@@ -22,25 +22,25 @@ type View = {
 
 const KIND_LABEL: Readonly<Record<ExtraFeedbackInfo["kind"], string>> = {
   info: "Info",
-  fault: "Fault",
-  heartbeat: "Heartbeat",
-  done: "Done (ack)",
+  fault: "Gangguan",
+  heartbeat: "Tanda hidup",
+  done: "Selesai",
 };
 
 function Value({ entry }: { entry: ExtraFeedbackInfo }) {
   if (entry.active === null) {
-    return <span className="text-muted-foreground">Unknown</span>;
+    return <span className="text-muted-foreground">Tidak diketahui</span>;
   }
   if (entry.kind === "fault") {
     return entry.active ? (
-      <StatusChip tone="alert">Fault</StatusChip>
+      <StatusChip tone="alert">Gangguan</StatusChip>
     ) : (
       <StatusChip tone="ok">OK</StatusChip>
     );
   }
   return (
     <StatusChip tone={entry.active ? "use" : "neutral"}>
-      {entry.active ? "Active" : "Inactive"}
+      {entry.active ? "Aktif" : "Tidak aktif"}
     </StatusChip>
   );
 }
@@ -80,12 +80,12 @@ export function FeedbackTable({ initial }: { initial: View }) {
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead className="px-4 sm:px-5">Signal</TableHead>
-          <TableHead>Address</TableHead>
-          <TableHead>Kind</TableHead>
+          <TableHead className="px-4 sm:px-5">Sinyal</TableHead>
+          <TableHead>Alamat</TableHead>
+          <TableHead>Jenis</TableHead>
           <TableHead>Locker</TableHead>
-          <TableHead>Value</TableHead>
-          <TableHead>Last change</TableHead>
+          <TableHead>Nilai</TableHead>
+          <TableHead>Berubah terakhir</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -103,7 +103,7 @@ export function FeedbackTable({ initial }: { initial: View }) {
             </TableCell>
             <TableCell>
               {entry.changedAt === null
-                ? "No change seen"
+                ? "Belum berubah"
                 : formatDateTime(new Date(entry.changedAt).toISOString())}
             </TableCell>
           </TableRow>

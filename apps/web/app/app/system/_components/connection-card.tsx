@@ -12,7 +12,7 @@ function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
       icon={ok ? CircleCheck : CircleX}
       className="px-3 py-1 text-sm"
     >
-      {label}: {ok ? "online" : "offline"}
+      {label}: {ok ? "tersambung" : "terputus"}
     </StatusChip>
   );
 }
@@ -28,7 +28,7 @@ function Row({ term, value }: { term: string; value: React.ReactNode }) {
 
 const DRIVER_LABELS: Record<PlcLinkInfo["driver"], string> = {
   s7: "Siemens S7",
-  simulated: "Simulator (no PLC)",
+  simulated: "Simulator (tanpa PLC)",
 };
 
 function LastError({ info }: { info: PlcLinkInfo }) {
@@ -60,32 +60,29 @@ export function ConnectionCard({
     >
       <PanelHeader
         titleId="system-connection"
-        title="PLC connection"
+        title="Koneksi PLC"
         actions={<StatusBadge ok={plc.online} label="PLC" />}
       />
       {info ? (
         <dl className="grid divide-y lg:grid-cols-2 lg:divide-y-0 lg:[&>div]:border-b">
-          <Row
-            term="Driver"
-            value={DRIVER_LABELS[info.driver] ?? info.driver}
-          />
-          <Row term="Endpoint" value={<code>{info.endpoint}</code>} />
+          <Row term="Mode" value={DRIVER_LABELS[info.driver] ?? info.driver} />
+          <Row term="Alamat" value={<code>{info.endpoint}</code>} />
           {info.driver === "s7" && info.s7 ? (
             <>
               <Row
-                term="Last exchange"
+                term="Data terakhir"
                 value={
                   info.lastExchangeAt
                     ? `${formatDateTime(info.lastExchangeAt)}`
-                    : "No successful exchange yet"
+                    : "Belum ada data masuk"
                 }
               />
             </>
           ) : null}
           <Row term="Loker terdaftar" value={info.lockersLoaded} />
-          <Row term="Last heartbeat" value={formatDateTime(plc.seenAt)} />
-          <Row term="Running since" value={formatDateTime(info.startedAt)} />
-          <Row term="Last error" value={<LastError info={info} />} />
+          <Row term="Terakhir terlihat" value={formatDateTime(plc.seenAt)} />
+          <Row term="Berjalan sejak" value={formatDateTime(info.startedAt)} />
+          <Row term="Kesalahan terakhir" value={<LastError info={info} />} />
         </dl>
       ) : (
         <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">

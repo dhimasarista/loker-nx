@@ -92,7 +92,7 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
       <div className="grid gap-4 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
         <Field
           name="DRIVER"
-          label="Connection mode"
+          label="Mode koneksi"
           shown
           className="sm:col-span-2"
         >
@@ -105,20 +105,20 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
             }}
             className={SELECT}
           >
-            <option value="simulated">Simulator (no PLC)</option>
+            <option value="simulated">Simulator (tanpa PLC)</option>
             <option value="s7">Siemens S7</option>
           </select>
         </Field>
         <Text
           name="S7_HOST"
-          label="PLC address"
+          label="Alamat PLC"
           values={values}
           shown={shown}
           placeholder="192.168.20.20"
         />
         <Text
           name="S7_PORT"
-          label="PLC port"
+          label="Port PLC"
           type="number"
           values={values}
           shown={shown}
@@ -139,56 +139,56 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
         />
         <Text
           name="S7_STORE_BYTE"
-          label="Store command byte (MB)"
+          label="Byte perintah simpan (MB)"
           type="number"
           values={values}
           shown={shown}
         />
         <Text
           name="S7_TAKE_BYTE"
-          label="Take command byte (MB)"
+          label="Byte perintah ambil (MB)"
           type="number"
           values={values}
           shown={shown}
         />
         <Text
           name="S7_DOOR_BYTE"
-          label="Door feedback byte (MB)"
+          label="Byte status pintu (MB)"
           type="number"
           values={values}
           shown={shown}
         />
         <Text
           name="S7_OCCUPIED_BYTE"
-          label="Occupied byte (MB)"
+          label="Byte loker terisi (MB)"
           type="number"
           values={values}
           shown={shown}
         />
         <Text
           name="S7_PULSE_MS"
-          label="Command pulse (ms)"
+          label="Lama pulsa perintah (ms)"
           type="number"
           values={values}
           shown={shown}
         />
         <Text
           name="S7_DOOR_DEBOUNCE_MS"
-          label="Door debounce (ms)"
+          label="Penahan gangguan pintu (ms)"
           type="number"
           values={values}
           shown={shown}
         />
         <Text
           name="S7_TIMEOUT_MS"
-          label="Timeout (ms)"
+          label="Batas waktu (ms)"
           type="number"
           values={values}
           shown={shown}
         />
         <Text
           name="POLL_MS"
-          label="Poll interval (ms)"
+          label="Jeda baca (ms)"
           type="number"
           values={values}
           shown={shown}
@@ -202,7 +202,7 @@ export function ConnectionForm({ values }: { values: ConnectionValues }) {
       />
       <div className="flex flex-wrap items-center gap-3 border-t bg-inset px-4 py-3 sm:px-5">
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving..." : "Save and restart"}
+          {pending ? "Menyimpan..." : "Simpan dan mulai ulang"}
         </Button>
         <ActionMessage state={state} />
       </div>

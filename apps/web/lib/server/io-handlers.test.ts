@@ -119,7 +119,7 @@ describe("system data", () => {
   });
 
   it("warns about an empty map and a stale PLC loop map", () => {
-    expect(mappingWarnings([], null)[0]).toContain("No lockers yet");
+    expect(mappingWarnings([], null)[0]).toContain("Belum ada loker");
     const db = useMemoryDb(2);
     const lockers = loadSystem(db, new Date()).lockers;
     const warnings = mappingWarnings(lockers, {
@@ -133,7 +133,7 @@ describe("system data", () => {
       lastErrorAt: null,
     });
     expect(warnings).toEqual([
-      "The PLC link loaded 1 lockers but the database has 2. Wait 5 seconds; if it stays different, check the web service log.",
+      "PLC baru membaca 1 loker, padahal ada 2. Tunggu 5 detik; bila tetap beda, cek log layanan.",
     ]);
   });
 
@@ -166,7 +166,7 @@ describe("system data", () => {
       lastErrorAt: null,
     });
     expect(warnings).toEqual([
-      "A01 is on slot 9, but register slots are 0 to 5. The S7 link does not load the locker map until it is moved.",
+      "A01 memakai slot 9, padahal slot hanya 0 sampai 5. Pindahkan ke slot yang valid.",
     ]);
   });
 });

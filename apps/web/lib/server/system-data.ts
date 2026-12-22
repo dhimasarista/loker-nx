@@ -32,21 +32,21 @@ export function mappingWarnings(
 ): string[] {
   const warnings: string[] = [];
   if (lockers.length === 0) {
-    warnings.push("No lockers yet. Add one below.");
+    warnings.push("Belum ada loker. Tambah di bawah.");
     return warnings;
   }
   if (info?.driver === "s7") {
     for (const l of lockers) {
       if (l.plcAddress.coil >= MAX_LOCKERS) {
         warnings.push(
-          `${l.id} is on slot ${l.plcAddress.coil}, but register slots are 0 to ${MAX_LOCKERS - 1}. The S7 link does not load the locker map until it is moved.`,
+          `${l.id} memakai slot ${l.plcAddress.coil}, padahal slot hanya 0 sampai ${MAX_LOCKERS - 1}. Pindahkan ke slot yang valid.`,
         );
       }
     }
   }
   if (info && info.lockersLoaded !== lockers.length) {
     warnings.push(
-      `The PLC link loaded ${info.lockersLoaded} lockers but the database has ${lockers.length}. Wait 5 seconds; if it stays different, check the web service log.`,
+      `PLC baru membaca ${info.lockersLoaded} loker, padahal ada ${lockers.length}. Tunggu 5 detik; bila tetap beda, cek log layanan.`,
     );
   }
   return warnings;

@@ -76,9 +76,7 @@ export function SignalsEditor({
   return (
     <div hidden={!shown} className="border-t px-4 py-4 sm:px-5">
       <input type="hidden" name="S7_EXTRA_SIGNALS" value={serialize(rows)} />
-      <h3 className="font-display text-base font-semibold">
-        Extra feedback signals
-      </h3>
+      <h3 className="font-display text-base font-semibold">Sinyal tambahan</h3>
       <div className="mt-3 space-y-3">
         {rows.map((row, index) => (
           <div
@@ -86,7 +84,7 @@ export function SignalsEditor({
             className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-6"
           >
             <div className="grid gap-1.5">
-              <Label htmlFor={`sig-key-${index}`}>Key</Label>
+              <Label htmlFor={`sig-key-${index}`}>Kode</Label>
               <Input
                 id={`sig-key-${index}`}
                 value={row.key}
@@ -95,7 +93,7 @@ export function SignalsEditor({
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor={`sig-label-${index}`}>Label</Label>
+              <Label htmlFor={`sig-label-${index}`}>Nama</Label>
               <Input
                 id={`sig-label-${index}`}
                 value={row.label}
@@ -104,7 +102,7 @@ export function SignalsEditor({
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor={`sig-address-${index}`}>Address</Label>
+              <Label htmlFor={`sig-address-${index}`}>Alamat</Label>
               <Input
                 id={`sig-address-${index}`}
                 value={row.address}
@@ -113,19 +111,19 @@ export function SignalsEditor({
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor={`sig-scope-${index}`}>Scope</Label>
+              <Label htmlFor={`sig-scope-${index}`}>Cakupan</Label>
               <select
                 id={`sig-scope-${index}`}
                 className={SELECT}
                 value={row.scope}
                 onChange={(e) => change(index, { scope: e.target.value })}
               >
-                <option value="global">Global (1 bit)</option>
-                <option value="locker">Per locker (6 bits)</option>
+                <option value="global">Satu untuk semua</option>
+                <option value="locker">Satu per loker</option>
               </select>
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor={`sig-kind-${index}`}>Kind</Label>
+              <Label htmlFor={`sig-kind-${index}`}>Jenis</Label>
               <select
                 id={`sig-kind-${index}`}
                 className={SELECT}
@@ -133,13 +131,13 @@ export function SignalsEditor({
                 onChange={(e) => change(index, { kind: e.target.value })}
               >
                 <option value="info">Info</option>
-                <option value="fault">Fault</option>
-                <option value="heartbeat">Heartbeat</option>
-                <option value="done">Done (ack)</option>
+                <option value="fault">Gangguan</option>
+                <option value="heartbeat">Tanda hidup</option>
+                <option value="done">Selesai</option>
               </select>
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor={`sig-polarity-${index}`}>Polarity</Label>
+              <Label htmlFor={`sig-polarity-${index}`}>Aktif saat</Label>
               <select
                 id={`sig-polarity-${index}`}
                 className={SELECT}
@@ -148,8 +146,8 @@ export function SignalsEditor({
                   change(index, { activeHigh: e.target.value === "high" })
                 }
               >
-                <option value="high">1 = active</option>
-                <option value="low">0 = active</option>
+                <option value="high">Bernilai 1</option>
+                <option value="low">Bernilai 0</option>
               </select>
             </div>
             <div className="flex items-end justify-end sm:col-span-2 lg:col-span-6">
@@ -161,7 +159,7 @@ export function SignalsEditor({
                   setRows((current) => current.filter((_, i) => i !== index))
                 }
               >
-                Remove
+                Hapus
               </Button>
             </div>
           </div>
@@ -175,16 +173,16 @@ export function SignalsEditor({
           disabled={rows.length >= MAX_ROWS}
           onClick={() => setRows((current) => [...current, { ...EMPTY_ROW }])}
         >
-          Add signal
+          Tambah sinyal
         </Button>
         <span className="text-xs text-muted-foreground">
-          {rows.length} of {MAX_ROWS}
+          {rows.length} dari {MAX_ROWS}
         </span>
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="grid content-start gap-2">
           <Label htmlFor="plc-S7_HEARTBEAT_TIMEOUT_S">
-            Heartbeat timeout (s)
+            Batas tanda hidup (detik)
           </Label>
           <Input
             id="plc-S7_HEARTBEAT_TIMEOUT_S"
@@ -195,7 +193,9 @@ export function SignalsEditor({
           />
         </div>
         <div className="grid content-start gap-2">
-          <Label htmlFor="plc-S7_DONE_TIMEOUT_MS">Done timeout (ms)</Label>
+          <Label htmlFor="plc-S7_DONE_TIMEOUT_MS">
+            Batas waktu selesai (ms)
+          </Label>
           <Input
             id="plc-S7_DONE_TIMEOUT_MS"
             name="S7_DONE_TIMEOUT_MS"

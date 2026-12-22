@@ -78,7 +78,7 @@ export function CreateLockerForm({ full }: { full: boolean }) {
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t bg-inset px-4 py-3 sm:px-5">
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving..." : "Add"}
+          {pending ? "Menyimpan..." : "Tambah"}
         </Button>
         <ActionMessage state={state} />
       </div>

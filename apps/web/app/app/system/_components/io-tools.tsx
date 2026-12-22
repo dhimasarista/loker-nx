@@ -125,11 +125,11 @@ function ReadDoorsPanel({
   return (
     <div className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
       <div>
-        <h3 className="font-display text-lg font-semibold">Read door bits</h3>
+        <h3 className="font-display text-lg font-semibold">Baca pintu</h3>
       </div>
       <div className="flex flex-wrap items-end gap-4">
         <div className="grid gap-2">
-          <Label htmlFor="io-read-start">Start slot</Label>
+          <Label htmlFor="io-read-start">Mulai dari slot</Label>
           <Input
             id="io-read-start"
             className="w-32"
@@ -154,7 +154,7 @@ function ReadDoorsPanel({
           onClick={() => void read()}
           disabled={disabled || !valid || busy || watching}
         >
-          {busy && !watching ? "Reading..." : "Read once"}
+          {busy && !watching ? "Membaca..." : "Baca sekali"}
         </Button>
         <div className="flex items-center gap-2 pb-2">
           <Switch
@@ -163,12 +163,12 @@ function ReadDoorsPanel({
             onCheckedChange={setWatching}
             disabled={disabled || !valid}
           />
-          <Label htmlFor="io-watch">Watch every second</Label>
+          <Label htmlFor="io-watch">Baca tiap detik</Label>
         </div>
       </div>
       {!valid ? (
         <p className="text-xs text-destructive">
-          Slot 0 to {MAX_SLOT}, count 1 to {SLOTS}.
+          Slot 0 sampai {MAX_SLOT}, jumlah 1 sampai {SLOTS}.
         </p>
       ) : null}
       {error ? (
@@ -223,7 +223,7 @@ function RequestOpenPanel({
   return (
     <div className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
       <div>
-        <h3 className="font-display text-lg font-semibold">Request open</h3>
+        <h3 className="font-display text-lg font-semibold">Buka pintu</h3>
       </div>
       <div className="flex flex-wrap items-end gap-4">
         <div className="grid gap-2">
@@ -239,23 +239,23 @@ function RequestOpenPanel({
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button type="button" disabled={disabled || blocked || busy}>
-              {busy ? "Sending..." : "Request open"}
+              {busy ? "Mengirim..." : "Buka pintu"}
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Request open for slot {slot}?</AlertDialogTitle>
+              <AlertDialogTitle>Buka pintu slot {slot}?</AlertDialogTitle>
               <AlertDialogDescription>
                 {locker
-                  ? `This slot belongs to loker ${locker.id}. Pintunya akan terbuka.`
+                  ? `Slot ini milik loker ${locker.id}. Pintunya akan terbuka.`
                   : "Slot ini belum punya loker."}{" "}
                 Tindakan ini dicatat.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogCancel>Batal</AlertDialogCancel>
               <AlertDialogAction onClick={() => void send()}>
-                Send request
+                Kirim
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

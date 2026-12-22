@@ -47,7 +47,7 @@ export function RewireDialog({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
           <Button type="button" variant="outline" size="sm">
-            Change slot
+            Ubah slot
           </Button>
         </DialogTrigger>
         <DialogContent>
@@ -73,7 +73,7 @@ export function RewireDialog({
             <ActionMessage state={state} />
             <DialogFooter>
               <Button type="submit" disabled={pending}>
-                {pending ? "Saving..." : "Save"}
+                {pending ? "Menyimpan..." : "Simpan"}
               </Button>
             </DialogFooter>
           </form>

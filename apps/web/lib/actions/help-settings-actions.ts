@@ -16,7 +16,7 @@ export async function saveHelpSettingsAction(
   if ("error" in ready) {
     return errorState(
       ready.error === "signed_out"
-        ? "Session expired, please sign in again"
+        ? "Sesi berakhir, silakan masuk lagi"
         : MUST_CHANGE_MESSAGE,
     );
   }
