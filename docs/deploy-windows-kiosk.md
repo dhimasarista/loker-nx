@@ -5,7 +5,7 @@ Target: PC di loker yang menjalankan server Node (pm2) dan HMI VB. Setelah listr
 ## Urutan setelah PC menyala
 
 1. BIOS menyalakan PC sendiri (setting kamu, lihat bawah).
-2. Windows start. Task **Loker Server** jalan saat startup, tanpa login. Skrip `keep-server-alive.ps1` menjalankan `pm2 resurrect`, lalu mengecek tiap 30 detik. Kalau app tidak `online`, diulang (resurrect, lalu `pm2 startOrReload` rilis `current`). Tidak pernah berhenti.
+2. Windows start. Task **Loker Server** jalan saat startup, tanpa login. Skrip `keep-server-alive.ps1` menjalankan `pm2 resurrect`, lalu mengecek tiap 30 detik. App dianggap `online` kalau pm2 berstatus `online` dan `/api/hmi/lockers` menjawab 200 (PORT dari `shared\.env`). Kalau tidak, diulang (resurrect, lalu `pm2 startOrReload` rilis `current`). Tidak pernah berhenti.
 3. Windows auto-login ke akun kiosk (setting kamu).
 4. Task **Loker HMI** jalan saat login. `start-hmi.ps1` menunggu `http://127.0.0.1:<port>/api/hmi/lockers` menjawab 200 (maksimal 180 detik, lalu HMI tetap dibuka dan menampilkan badge Offline sampai server siap), menjalankan `LokerHmi.exe --kiosk --hide-cursor`, dan membukanya lagi 5 detik setelah HMI tertutup atau crash, selamanya.
 5. Mode `--kiosk` sudah selalu di atas, tanpa taskbar, dan menarik fokus kembali. `bring-to-front.ps1` (dipanggil watchdog tiap 30 detik) menambah dorongan lewat Win32 kalau ada program lain yang sempat menutupi. Kode VB tidak diubah.
@@ -34,7 +34,11 @@ powershell -ExecutionPolicy Bypass -File C:\loker-app\repo\deploy\windows\hmi\in
 - Task lama `Loker pm2 resurrect` (dari `-AutostartTask`) dihapus. Pasang ulang aman (idempotent).
 - Coba tanpa reboot: `Start-ScheduledTask 'Loker Server'`, `Start-ScheduledTask 'Loker HMI'`.
 - Lepas: `install-kiosk.ps1 -Uninstall` (file, pm2, dan app tidak disentuh).
-- Log: `C:\loker-app\logs\keep-server-alive.log` dan `hmi-watchdog.log`.
+- Log: `C:\loker-app\logs\keep-server-alive.log` (satu baris per aksi, bukan per pengecekan, maksimal 1 MB) dan `hmi-watchdog.log`.
+- Path `node` dan `pm2` dicari sendiri (`%APPDATA%
+pm\pm2.cmd`, `C:\Program Files
+odejs`, lalu PATH), karena task tanpa profil tidak punya PATH pengguna.
+- Tes offline parser jlist (termasuk env dengan key beda huruf besar/kecil): `powershell -File deploy\windows\pm2\keep-server-alive.ps1 -SelfTest`; tes pemilihan rilis: `deploy\windows\pm2	ests	est-releases.ps1`.
 - Mode perawatan: buat file `C:\loker-app\hmi\maintenance.flag`, lalu tutup HMI (ketuk **SI-MAS Locker** 5 kali, atau `Ctrl+Shift+Q`). Watchdog tidak membukanya lagi sampai file itu dihapus. Tanpa file itu, HMI yang ditutup akan dibuka lagi.
 
 ## Setting Windows yang kamu putuskan sendiri (tidak diotomatiskan)

@@ -27,7 +27,7 @@ Password admin acak dicetak **sekali** di akhir. Setelah itu app jalan di `http:
 powershell -ExecutionPolicy Bypass -File C:\loker-app\repo\deploy\windows\pm2\deploy.ps1
 ```
 
-Alurnya: fetch, build rilis baru di folder sendiri (app yang jalan tidak terganggu), snapshot database, pindahkan junction `current`, restart pm2, cek `/login` dan `/api/hmi/lockers`. Kalau health check gagal, rilis lama dipulihkan otomatis, skrip keluar dengan kode 1, dan rilis gagal disimpan sebagai `*.failed`. Tiga rilis terakhir disimpan. `-Force` membangun ulang commit yang sedang jalan, `-Ref v1.2.0` men-deploy branch atau tag lain.
+Alurnya: fetch, build rilis baru di folder sendiri (app yang jalan tidak terganggu), snapshot database, pindahkan junction `current`, restart pm2, cek `/login` dan `/api/hmi/lockers`. Kalau health check gagal, rilis lama dipulihkan otomatis, skrip keluar dengan kode 1, dan rilis gagal disimpan sebagai `*.failed`. Tiga rilis yang sudah selesai build (ada `apps\web\.next\BUILD_ID`) disimpan; folder `*.failed` dan sisa tidak dihitung. Rilis lama dihapus di latar belakang, jadi deploy tidak menunggu, dan sisa yang gagal dihapus dicoba lagi pada deploy berikutnya. `-Force` membangun ulang commit yang sedang jalan, `-Ref v1.2.0` men-deploy branch atau tag lain.
 
 ## Rollback
 

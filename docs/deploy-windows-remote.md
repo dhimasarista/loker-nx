@@ -75,9 +75,11 @@ Waktu: tanpa perubahan 13 detik, build penuh sekitar 8 sampai 10 menit (git fetc
 
 - Hasil `-Force` dengan `HEALTH_PATH` palsu akan menulis "previous release is not healthy either", karena path palsu itu
   dipakai juga untuk memeriksa release lama. Release lama tetap dipulihkan; cek dengan `-Status`.
-- Hapus release lama gagal "Access is denied" pada `next-swc.win32-x64-msvc.node` (file itu dipakai aplikasi yang berjalan).
-  Folder release lama tersisa hampir kosong (7 file) sampai file itu bebas; tidak memakan disk berarti.
-  Folder `*.failed` dan sisa itu ikut terhitung dalam batas 3 release.
+- Hapus release lama bisa gagal "Access is denied" pada `next-swc.win32-x64-msvc.node` (file itu dipakai aplikasi yang berjalan),
+  dan di HDD bisa makan sekitar 9 menit. Sekarang penghapusan jalan di proses terpisah (tidak menahan deploy) dan kegagalan
+  tidak menggagalkan deploy. Hanya release dengan `apps\web\.next\BUILD_ID` (bukan `*.failed`) yang dihitung dalam batas 3.
+  Sisa folder (tanpa BUILD_ID, lebih tua dari 10 menit) dicoba dihapus lagi pada deploy berikutnya.
+  `current` dan release sebelumnya tidak pernah dihapus.
 
 ## Yang belum diuji
 
