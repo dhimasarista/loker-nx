@@ -4,19 +4,27 @@
 
 .DESCRIPTION
   Started by the scheduled task 'Loker Server' (install-kiosk.ps1) at system
-  startup, no logon needed. It never exits on its own:
-    1. waits a little after boot,
-    2. when the app is not online (pm2 status online AND the health URL answers
-       200) it runs `pm2 resurrect` (the list saved by `pm2 save`), and if that
-       did not bring the app up it starts the ecosystem file of the `current` release,
-    3. checks again every -CheckSeconds and repeats forever.
-  pm2 itself restarts the app after a crash; this loop covers the cases pm2
-  cannot: the pm2 daemon is gone, the saved list is empty, the machine just booted.
+  startup, no logon needed. It never exits on its own. Every round:
+    1. the health URL answers 200: nothing to do;
+    2. else, if pm2 has the app online and it started less than
+       -StartGraceSeconds ago: wait (a cold `next start` on a hard disk right
+       after boot takes about 50 s, restarting it only makes it slower);
+    3. else start it: `pm2 startOrReload` of the ecosystem file of the `current`
+       release first (does not depend on dump.pm2, which a power cut can leave
+       stale), `pm2 resurrect` only as a fallback when the app is absent.
+  Rounds run every -FastCheckSeconds during the first -FastWindowSeconds after
+  the script started, then every -CheckSeconds.
+
+  Every pm2 call runs with a timeout and its output goes to a temp file: a hung
+  pm2 client (seen at boot: `pm2 resurrect` waited 4+ minutes for a daemon that
+  had died) is killed alone (never its process tree, which could hold a good
+  daemon) and the next round tries again. After two failed rounds `pm2 kill`
+  clears a stale daemon, but only when the app is not online.
 
   Task Scheduler kills the pm2 daemon with this script when the task stops, and
   starts the task again (restart on failure), which brings everything back.
 
-  -SelfTest runs the offline parsing tests (no pm2, no network) and exits.
+  -SelfTest runs the offline tests (no pm2, no network) and exits.
 #>
 [CmdletBinding()]
 param(
@@ -26,8 +34,12 @@ param(
     [string]$Pm2Home = '',
     [string]$AppName = 'loker-web',
     [string]$HealthPath = '/api/hmi/lockers',
-    [int]$BootDelaySeconds = 15,
+    [int]$BootDelaySeconds = 0,
+    [int]$FastCheckSeconds = 5,
+    [int]$FastWindowSeconds = 300,
     [int]$CheckSeconds = 30,
+    [int]$StartGraceSeconds = 180,
+    [int]$Pm2TimeoutSeconds = 60,
     [switch]$Once,
     [switch]$SelfTest
 )
@@ -37,7 +49,7 @@ $LogDir = Join-Path $Root 'logs'
 $LogFile = Join-Path $LogDir 'keep-server-alive.log'
 $LogMaxBytes = 1MB
 
-# One line per ACTION (start, resurrect, reload), never per check.
+# One line per ACTION (start, restart, timeout), never per check.
 function Write-KaLog([string]$Message) {
     try {
         New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
@@ -57,38 +69,41 @@ function Resolve-FirstPath([string[]]$Candidates) {
 }
 
 # A task running as S4U has no profile, so the user PATH is missing: look in the
-# known install folders first and use PATH only as the last resort.
+# known install folders first and use PATH only as the last resort. Lazy: on a
+# cold disk right after boot every directory scan and PATH lookup costs time.
 function Resolve-Pm2([string]$Given) {
+    $appData = if ($env:APPDATA) { Join-Path $env:APPDATA 'npm\pm2.cmd' } else { '' }
+    $first = Resolve-FirstPath @($Given, $appData)
+    if ($first) { return $first }
     $users = @()
     try {
         $users = @(Get-ChildItem 'C:\Users' -Directory -ErrorAction Stop |
             ForEach-Object { Join-Path $_.FullName 'AppData\Roaming\npm\pm2.cmd' })
     } catch { }
+    $cands = @($users)
     $onPath = Get-Command pm2 -ErrorAction SilentlyContinue
-    $cands = @($Given)
-    if ($env:APPDATA) { $cands += (Join-Path $env:APPDATA 'npm\pm2.cmd') }
-    if ($env:USERPROFILE) { $cands += (Join-Path $env:USERPROFILE 'AppData\Roaming\npm\pm2.cmd') }
-    $cands += $users
     if ($onPath) { $cands += $onPath.Source }
     return (Resolve-FirstPath $cands)
 }
 
 function Resolve-Node([string]$Given) {
+    $first = Resolve-FirstPath @($Given, 'C:\Program Files\nodejs\node.exe')
+    if ($first) { return $first }
     $onPath = Get-Command node -ErrorAction SilentlyContinue
-    $cands = @($Given, 'C:\Program Files\nodejs\node.exe')
-    if ($onPath) { $cands += $onPath.Source }
-    return (Resolve-FirstPath $cands)
+    if ($onPath) { return (Resolve-FirstPath @($onPath.Source)) }
+    return ''
 }
 
-# Status of the pm2 process named $Name in `pm2 jlist` output, '' when absent or unparsable.
+# The pm2 process named $Name in `pm2 jlist` output as @{ Status; StartedAt (ms since
+# epoch, 0 when unknown) }, or $null when absent or unparsable.
 # pm2's env block can hold keys that differ only by case (USERNAME and username):
 # Windows PowerShell 5.1 ConvertFrom-Json throws on that, so 5.1 uses the .NET
 # serializer; PowerShell 7 has no System.Web.Extensions and uses -AsHashtable.
-function Get-Pm2Status([string]$JlistOutput, [string]$Name) {
+function Get-Pm2App([string]$JlistOutput, [string]$Name) {
     try {
         # Skip banner lines such as '[PM2] Spawning ...': the JSON starts at '[{' or '[]'.
         $m = [regex]::Match($JlistOutput, '\[\s*[\{\]]')
-        if (-not $m.Success) { return '' }
+        if (-not $m.Success) { return $null }
         # Also drop a trailing '[PM2] ...' banner printed after the JSON.
         $text = [regex]::Replace($JlistOutput.Substring($m.Index), '(\r?\n\s*\[PM2\][^\r\n]*)+\s*$', '')
         if ($PSVersionTable.PSVersion.Major -ge 6) {
@@ -100,9 +115,20 @@ function Get-Pm2Status([string]$JlistOutput, [string]$Name) {
             $list = $ser.DeserializeObject($text)
         }
         foreach ($p in @($list)) {
-            if ($p['name'] -eq $Name -and $p['pm2_env']) { return [string]$p['pm2_env']['status'] }
+            if ($p['name'] -eq $Name -and $p['pm2_env']) {
+                $started = 0.0
+                if ($null -ne $p['pm2_env']['pm_uptime']) { $started = [double]$p['pm2_env']['pm_uptime'] }
+                return @{ Status = [string]$p['pm2_env']['status']; StartedAt = $started }
+            }
         }
     } catch { }
+    return $null
+}
+
+# Status of the pm2 process named $Name, '' when absent or unparsable.
+function Get-Pm2Status([string]$JlistOutput, [string]$Name) {
+    $app = Get-Pm2App $JlistOutput $Name
+    if ($app) { return $app.Status }
     return ''
 }
 
@@ -119,32 +145,121 @@ function Get-AppPort {
 
 function Test-HealthUrl([int]$Port) {
     try {
-        $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 -Uri "http://127.0.0.1:$Port$HealthPath"
+        $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 -Uri "http://127.0.0.1:$Port$HealthPath"
         return ($r.StatusCode -eq 200)
     } catch { return $false }
 }
 
-# Online = pm2 says online AND the health URL answers 200.
-function Test-AppOnline {
+# Runs a program with a timeout. Output goes to temp files (never a pipe: a pm2
+# daemon that inherits a pipe keeps `| Out-String` waiting forever). On timeout
+# only that one process is killed, never its tree (a good daemon may hang below it).
+# Returns @{ TimedOut; ExitCode; Output }.
+function Invoke-WithTimeout([string]$File, [string[]]$Arguments, [int]$TimeoutSeconds) {
+    $out = [IO.Path]::GetTempFileName()
+    $err = [IO.Path]::GetTempFileName()
     try {
-        $json = & $Pm2Cmd jlist 2>$null | Out-String
-        if ((Get-Pm2Status $json $AppName) -ne 'online') { return $false }
-        return (Test-HealthUrl (Get-AppPort))
+        $sp = @{ FilePath = $File; PassThru = $true; WindowStyle = 'Hidden'
+                 RedirectStandardOutput = $out; RedirectStandardError = $err }
+        if ($Arguments) { $sp.ArgumentList = $Arguments }
+        $proc = Start-Process @sp
+        $done = $proc.WaitForExit($TimeoutSeconds * 1000)
+        if (-not $done) { try { $proc.Kill() } catch { } }
+        $text = ''
+        try { $text = [IO.File]::ReadAllText($out) } catch { }
+        $code = -1
+        if ($done) { $code = $proc.ExitCode }
+        return @{ TimedOut = (-not $done); ExitCode = $code; Output = $text }
+    } catch {
+        return @{ TimedOut = $false; ExitCode = -1; Output = '' }
+    } finally {
+        Remove-Item -LiteralPath $out, $err -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# pm2 client with a timeout, through the cmd shim (quoted: the path may hold spaces).
+function Invoke-Pm2([string[]]$Arguments, [int]$TimeoutSeconds = $Pm2TimeoutSeconds) {
+    $line = '/c ""' + $Pm2Cmd + '" ' + ($Arguments -join ' ') + '"'
+    return (Invoke-WithTimeout $env:ComSpec @($line) $TimeoutSeconds)
+}
+
+# True when the pm2 daemon recorded in pm2.pid is a live node process. Without a
+# daemon `pm2 jlist` would spawn an empty one, so we do not ask it.
+function Test-Pm2DaemonAlive {
+    $pm2Dir = $env:PM2_HOME
+    if (-not $pm2Dir) { $pm2Dir = Join-Path $env:USERPROFILE '.pm2' }
+    $f = Join-Path $pm2Dir 'pm2.pid'
+    if (-not (Test-Path -LiteralPath $f)) { return $false }
+    try {
+        $id = [int]((Get-Content -LiteralPath $f -TotalCount 1).Trim())
+        $p = Get-Process -Id $id -ErrorAction Stop
+        return ($p.ProcessName -eq 'node')
     } catch { return $false }
 }
 
-function Start-App {
-    Write-KaLog "'$AppName' is not online: pm2 resurrect"
-    & $Pm2Cmd resurrect 2>&1 | Out-Null
-    Start-Sleep -Seconds 10
-    if (Test-AppOnline) { Write-KaLog 'resurrect worked'; return }
+# The app as pm2 sees it (null when no daemon or no such app).
+function Get-AppFromPm2 {
+    if (-not (Test-Pm2DaemonAlive)) { return $null }
+    $r = Invoke-Pm2 @('jlist') 30
+    if ($r.TimedOut) { Write-KaLog 'pm2 jlist timed out'; return $null }
+    return (Get-Pm2App $r.Output $AppName)
+}
+
+function Get-EpochMs { return [double]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) }
+
+# Seconds since the app was started: the later of pm2's own start time and our last launch.
+function Get-AppAgeSeconds($App) {
+    $started = [Math]::Max($App.StartedAt, $script:LaunchedAtMs)
+    if ($started -le 0) { return [double]::MaxValue }
+    return ((Get-EpochMs) - $started) / 1000
+}
+
+function Start-FromEcosystem {
     $eco = Join-Path $Root 'current\deploy\pm2\ecosystem.config.cjs'
-    if (-not (Test-Path $eco)) { Write-KaLog "no ecosystem file at $eco, will retry"; return }
-    Write-KaLog 'resurrect did not bring it up: pm2 startOrReload of the current release'
+    if (-not (Test-Path -LiteralPath $eco)) { Write-KaLog "no ecosystem file at $eco"; return $false }
     $env:LOKER_ROOT = $Root
     $env:LOKER_ENV_FILE = ((Join-Path $Root 'shared\.env') -replace '\\', '/')
-    & $Pm2Cmd startOrReload $eco --update-env 2>&1 | Out-Null
-    & $Pm2Cmd save 2>&1 | Out-Null
+    $r = Invoke-Pm2 @('startOrReload', ('"' + $eco + '"'), '--update-env')
+    if ($r.TimedOut) { Write-KaLog "pm2 startOrReload timed out after ${Pm2TimeoutSeconds}s"; return $false }
+    if ($r.ExitCode -ne 0) { return $false }
+    $script:LaunchedAtMs = Get-EpochMs
+    Invoke-Pm2 @('save') 30 | Out-Null
+    return $true
+}
+
+# Fallback: the list saved by `pm2 save`. Only used when the app is absent from pm2,
+# so the saved list cannot add a second copy.
+function Start-FromDump {
+    $r = Invoke-Pm2 @('resurrect')
+    if ($r.TimedOut) { Write-KaLog "pm2 resurrect timed out after ${Pm2TimeoutSeconds}s"; return $false }
+    if ($r.ExitCode -ne 0) { return $false }
+    $script:LaunchedAtMs = Get-EpochMs
+    return $true
+}
+
+# One round. $script:Failures counts rounds in a row that could not start the app.
+function Invoke-Round {
+    $port = Get-AppPort
+    if (Test-HealthUrl $port) { $script:Failures = 0; return }
+    $app = Get-AppFromPm2
+    if ($app -and $app.Status -eq 'online') {
+        $age = Get-AppAgeSeconds $app
+        if ($age -lt $StartGraceSeconds) { return }
+        Write-KaLog ("'$AppName' online but port $port silent for {0:N0}s: pm2 restart" -f $age)
+        Invoke-Pm2 @('restart', $AppName, '--update-env') | Out-Null
+        $script:LaunchedAtMs = Get-EpochMs
+        return
+    }
+    $state = 'absent or no daemon'
+    if ($app) { $state = $app.Status }
+    Write-KaLog "'$AppName' is not online (pm2: $state): starting from the current release"
+    if (Start-FromEcosystem) { Write-KaLog 'startOrReload done'; $script:Failures = 0; return }
+    $script:Failures++
+    if (-not $app -and (Start-FromDump)) { Write-KaLog 'resurrect done'; return }
+    if ($script:Failures -ge 2) {
+        Write-KaLog 'two failed rounds: pm2 kill to clear a stale daemon'
+        Invoke-Pm2 @('kill') 30 | Out-Null
+        $script:Failures = 0
+    }
 }
 
 # Returns the number of failed assertions.
@@ -170,6 +285,16 @@ function Invoke-SelfTest {
     Assert-Eq ''        (Get-Pm2Status 'garbage' 'loker-web')                     'not JSON'
     Assert-Eq ''        (Get-Pm2Status '[{"name":"loker-web"}' 'loker-web')       'truncated JSON'
     Assert-Eq ''        (Get-Pm2Status '' 'loker-web')                            'empty output'
+    $up = '[{"pid":9,"name":"loker-web","pm2_env":{"status":"online","pm_uptime":1766420000000}}]'
+    $a = Get-Pm2App $up 'loker-web'
+    Assert-Eq 'online'  $a.Status                                                 'Get-Pm2App status'
+    Assert-Eq '1766420000000' ([string][int64]$a.StartedAt)                       'Get-Pm2App pm_uptime'
+    Assert-Eq 'True'    ([string]($null -eq (Get-Pm2App '[]' 'loker-web')))       'Get-Pm2App absent is null'
+    $t = Invoke-WithTimeout 'powershell.exe' @('-NoProfile', '-Command', 'Start-Sleep 30') 2
+    Assert-Eq 'True'    ([string]$t.TimedOut)                                     'timeout kills a hung child'
+    $t = Invoke-WithTimeout 'powershell.exe' @('-NoProfile', '-Command', 'Write-Output hello') 60
+    Assert-Eq 'hello'   ($t.Output.Trim())                                        'output of a finished child'
+    Assert-Eq 'False'   ([string]$t.TimedOut)                                     'finished child is not a timeout'
     return $script:failed
 }
 
@@ -179,6 +304,8 @@ if ($SelfTest) {
     exit $(if ($f) { 1 } else { 0 })
 }
 
+# Logged first so the log shows when the script really began, before any slow lookup.
+Write-KaLog "script began (PowerShell $($PSVersionTable.PSVersion))"
 $Pm2Cmd = Resolve-Pm2 $Pm2Cmd
 if (-not $Pm2Cmd) {
     Write-KaLog "pm2 not found (APPDATA='$env:APPDATA'), exiting so the task restarts and tries again"
@@ -194,9 +321,13 @@ if ($Pm2Home) { $env:PM2_HOME = $Pm2Home }
 $env:Path = "$(Split-Path $NodeExe);$(Split-Path $Pm2Cmd);$env:Path"
 
 Write-KaLog "started (root=$Root, pm2=$Pm2Cmd, node=$NodeExe, PM2_HOME=$env:PM2_HOME)"
-if (-not $Once) { Start-Sleep -Seconds $BootDelaySeconds }
+$script:Failures = 0
+$script:LaunchedAtMs = 0.0
+if (-not $Once -and $BootDelaySeconds -gt 0) { Start-Sleep -Seconds $BootDelaySeconds }
+$began = Get-Date
 while ($true) {
-    if (-not (Test-AppOnline)) { Start-App }
-    if ($Once) { if (Test-AppOnline) { exit 0 } else { exit 1 } }
-    Start-Sleep -Seconds $CheckSeconds
+    Invoke-Round
+    if ($Once) { if (Test-HealthUrl (Get-AppPort)) { exit 0 } else { exit 1 } }
+    $fast = ((Get-Date) - $began).TotalSeconds -lt $FastWindowSeconds
+    Start-Sleep -Seconds $(if ($fast) { $FastCheckSeconds } else { $CheckSeconds })
 }

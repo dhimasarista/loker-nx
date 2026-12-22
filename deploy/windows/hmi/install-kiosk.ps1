@@ -5,7 +5,7 @@
 .DESCRIPTION
   Run in PowerShell as administrator, ON THE KIOSK PC only.
 
-    Loker Server  trigger: system startup (+30 s), no logon needed. Runs
+    Loker Server  trigger: system startup (no delay), no logon needed. Runs
                   deploy\windows\pm2\keep-server-alive.ps1 as the kiosk user
                   (S4U: Windows keeps no password for it) so pm2 uses that
                   user's PM2_HOME and the list saved by `pm2 save`.
@@ -70,7 +70,7 @@ function New-KioskSettings {
     New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
         -StartWhenAvailable -MultipleInstances IgnoreNew `
         -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) `
-        -ExecutionTimeLimit ([TimeSpan]::Zero)
+        -ExecutionTimeLimit ([TimeSpan]::Zero) -Priority 4
 }
 
 if (-not $WhatIfPreference -and -not (Test-IsAdmin)) {
@@ -103,8 +103,8 @@ if (-not (Test-Path $HmiPath)) { Write-Warning "HMI exe not found yet at $HmiPat
 
 $serverArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$serverScript`" -Root `"$Root`" -Pm2Cmd `"$($pm2.Source)`" -Pm2Home `"$pm2Home`""
 $serverAction = New-ScheduledTaskAction -Execute $shell -Argument $serverArgs
+# No trigger delay: keep-server-alive.ps1 starts pm2 at once and retries itself.
 $serverTrigger = New-ScheduledTaskTrigger -AtStartup
-$serverTrigger.Delay = 'PT30S'
 
 $hmiArgsLine = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$hmiScript`" -Root `"$Root`" -HmiPath `"$HmiPath`" -HmiArgs `"$HmiArgs`""
 $hmiAction = New-ScheduledTaskAction -Execute $shell -Argument $hmiArgsLine
