@@ -121,8 +121,13 @@ describe(
           }),
         WAIT,
       );
-      expect(t.cpu.merkerByte(20) & 0b10).toBe(0b10);
+      // The real PLC: an open door reads 0 (bit 1 of MB20), closed reads 1.
+      expect(t.cpu.merkerByte(20)).toBe(0b11_1101);
       t.plc.doorSwitch[1] = true;
+      await vi.waitFor(
+        () => expect(t.cpu.merkerByte(20)).toBe(0b11_1111),
+        WAIT,
+      );
       await vi.waitFor(
         () =>
           expect(locker(t.db, "A02")).toMatchObject({

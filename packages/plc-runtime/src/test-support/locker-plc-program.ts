@@ -88,6 +88,11 @@ export type LockerPlcOptions = {
   /** Solenoid pulse (T#2s in the SCL). */
   readonly pulseMs?: number;
   readonly invertDoor?: boolean;
+  /**
+   * Level the door byte shows for an OPEN door. The real PLC (read 2026-12-22):
+   * 0 = open, 1 = closed (the default). 1 gives the older assumption.
+   */
+  readonly doorOpenLevel?: 0 | 1;
   /** Model the real PLC: a door opening latches occupied until a take. */
   readonly latchOnDoorOpen?: boolean;
   readonly clock?: () => number;
@@ -116,6 +121,7 @@ export class LockerPlcProgram {
   private readonly occupiedByte: number;
   private readonly pulseMs: number;
   private readonly invertDoor: boolean;
+  private readonly doorOpenLevel: 0 | 1;
   private readonly latchOnDoorOpen: boolean;
   private readonly clock: () => number;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -132,6 +138,7 @@ export class LockerPlcProgram {
     this.pulseMs = options.pulseMs ?? 2000;
     // The confirmed polarity of the site: limit switch input 1 = door CLOSED.
     this.invertDoor = options.invertDoor ?? true;
+    this.doorOpenLevel = options.doorOpenLevel ?? 0;
     this.latchOnDoorOpen = options.latchOnDoorOpen ?? false;
     this.clock = options.clock ?? Date.now;
   }
@@ -174,7 +181,7 @@ export class LockerPlcProgram {
         if (storeBit) this.stores[s]! += 1;
         else this.takes[s]! += 1;
       }
-      if (locker.doorOpen) door |= 1 << s;
+      if (locker.doorOpen === (this.doorOpenLevel === 1)) door |= 1 << s;
       if (locker.occupied) occupied |= 1 << s;
     });
     // Whole bytes, like OB1's %M20.x := ... assignments in one scan.
