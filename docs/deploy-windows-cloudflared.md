@@ -23,6 +23,23 @@ Layer 2, scheduled task `Loker Cloudflared Guard` (akun SYSTEM):
 - Hanya menyentuh service Cloudflared. Token tidak pernah dibaca atau dicatat.
 - Satu baris di `C:\ProgramData\LokerGuard\guard.log` per tindakan (bukan per pengecekan). Diputar di 1 MB, simpan 2 file lama.
 
+## Tunnel dan domain saat ini
+
+Domain publik: `simas-loker.web.id`. Tunnel dipasang sebagai service `Cloudflared` dengan token dari dashboard Cloudflare (token tidak pernah masuk repo):
+
+```powershell
+# administrator; ganti <TOKEN> dengan token dari dashboard, jangan commit
+& 'C:\Program Files (x86)\cloudflared\cloudflared.exe' service uninstall   # bila ada service lama
+& 'C:\Program Files (x86)\cloudflared\cloudflared.exe' service install <TOKEN>
+.\install-guard.ps1    # terapkan lagi delayed start, restart actions, dependency; nama service tetap Cloudflared
+```
+
+`service install` membuat ulang service dan menimpa `C:\ProgramData\cloudflared	oken`, jadi pengaturan layer 1 hilang dan harus dipasang lagi dengan `install-guard.ps1`. Nama service tetap `Cloudflared`, jadi guard tidak perlu diubah.
+
+Langkah di dashboard Cloudflare (dilakukan pemilik akun, tidak bisa lewat server): Zero Trust > Networks > Tunnels > pilih tunnel > Public Hostname > Add: hostname `simas-loker.web.id`, Service type `HTTP`, URL `localhost:3000`. Pastikan zona `simas-loker.web.id` aktif di Cloudflare; hostname itu otomatis membuat record DNS CNAME ke tunnel.
+
+Pengaturan app di `C:\loker-app\shared\.env` untuk domain ini: `PUBLIC_BASE_URL=https://simas-loker.web.id` (cookie sesi jadi `Secure`) dan `TRUST_PROXY=true` (IP pengunjung dari `CF-Connecting-IP`). Cookie `Secure` tidak dikirim lewat `http://<IP-LAN>:3000`, jadi akses dari HP lewat IP LAN tidak bisa login; pakai domain atau `http://localhost:3000` di PC itu sendiri. Setelah mengubah `.env`: `pm2 restart loker-web --update-env`.
+
 ## Pasang
 
 PowerShell sebagai administrator, dari folder ini:
