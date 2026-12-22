@@ -393,10 +393,12 @@ export class S7Driver implements LockerDriver {
         if (door === undefined || occupied === undefined) {
           throw new Error("the Merker bytes are missing from the S7 read");
         }
+        const firstRead = this.door === null;
         this.door = door;
         this.occupied = occupied;
         this.exchangedAt = this.clock();
         const doorChanged = this.doorDebounce.update(door, this.exchangedAt);
+        if (firstRead || doorChanged) this.logDoorBytes(door, occupied);
         this.takeExtraReading(byByte);
         this.down = null;
         if (this.backoffMs > 0) this.log.info("S7 link back online");
@@ -406,6 +408,23 @@ export class S7Driver implements LockerDriver {
       } catch (error) {
         return this.fail(describeError(error));
       }
+    });
+  }
+
+  /**
+   * One line with the raw bytes, so what the PLC reported can be compared
+   * with the doors seen on site (wiring and polarity live in the PLC).
+   */
+  private logDoorBytes(door: number, occupied: number): void {
+    const bits = (byte: number): string =>
+      byte.toString(2).padStart(REGISTER_SLOTS, "0").slice(-REGISTER_SLOTS);
+    const open = Array.from({ length: REGISTER_SLOTS }, (_, s) => s)
+      .filter((s) => bitOf(door, s))
+      .map((s) => s + 1);
+    this.log.info("door byte read from the PLC", {
+      door: `MB${this.merker.doorByte}=0b${bits(door)}`,
+      open: open.length > 0 ? `LOKER ${open.join(", ")}` : "none",
+      occupied: `MB${this.merker.occupiedByte}=0b${bits(occupied)}`,
     });
   }
 
