@@ -1,12 +1,6 @@
-Note (2026-12-19): the booking flow was replaced by the barcode scan flow; see git history.
-
-Note (2026-12-19): the kiosk and the QR presence check were removed; see git history.
-
-Note (2026-12-20, branch feat/s7-protocol): the Modbus transport (master, server, client approval, plc_clients code) was replaced by Siemens S7 PUT/GET with loker-nx as the active client; see docs/spesifikasi-s7-plc.md and git history.
-
 # loker-nx: Kontrak runtime
 
-Tanggal: 2026-12-05. Pelengkap `2026-11-23-loker-nx-design.md`. Dokumen ini mengikat `apps/web` (termasuk `packages/plc-runtime` yang berjalan di dalam proses web) dan `apps/kiosk`.
+Tanggal: 2026-12-05. Dokumen ini mengikat `apps/web` (termasuk `packages/plc-runtime` yang berjalan di dalam proses web).
 
 ## Database
 
@@ -22,10 +16,7 @@ Semua variabel server dibaca dari `apps/web/.env` (contoh di `apps/web/.env.exam
 | Variabel | Dipakai | Arti |
 |---|---|---|
 | `LOKER_DB_PATH` | web, PLC runtime | Lokasi file SQLite |
-| `QR_SECRET` | web | Rahasia HMAC token QR dan cookie presence, minimal 32 karakter |
-| `KIOSK_TOKEN` | web, kiosk | Bearer token kiosk, minimal 32 karakter |
 | `PUBLIC_BASE_URL` | web | URL yang dibuka HP, mis. `http://192.168.1.10:3000` |
-| `WIFI_NAME` | web | Nama Wi-Fi lokasi yang ditampilkan kiosk |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | web | Admin awal, dibuat saat start bila belum ada |
 | `SEED_LOCKERS` | web | Jumlah loker A01..An (coil dan door input 0..n-1) untuk database yang belum punya loker (default 6). Database yang sudah berisi tidak disentuh |
 | `DRIVER` | PLC runtime | `simulated` (default) atau `s7` (loker-nx = S7 client, menyambung ke PLC Siemens di port 102 dan memakai bit Merker, tanpa data block). Tidak ada mode yang membuka port TCP |
@@ -39,14 +30,13 @@ Semua variabel server dibaca dari `apps/web/.env` (contoh di `apps/web/.env.exam
 | `BACKUP_DIR`, `BACKUP_KEEP` | PLC runtime | Backup malam (02:00 waktu lokal), default `data/backups`, simpan 14 |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | web, PLC runtime | SMTP (`@loker/mailer`). `SMTP_HOST` kosong = email mati. Default port 25, tanpa TLS implisit, pengirim `Loker <loker@localhost>` |
 | `ALERT_AFTER_MS` | PLC runtime | Email ke semua admin bila PLC offline selama N ms (default 60000), lalu sekali lagi saat pulih |
-| `LOKER_API_BASE` | kiosk | Base URL web, default `http://localhost:3000` |
 
 ## HTTP API (apps/web)
 
 Semua error memakai `apiErrorSchema` dari contracts: `{ "error": { "code", "message" } }`. Status: validation_failed 400, unauthorized 401, forbidden 403, not_found 404, conflict 409, rate_limited 429, device_offline 503, internal 500.
 
 Pengguna (cookie sesi `loker_session`, httpOnly, SameSite=Lax):
-- `POST /api/lockers/{id}/unlock`: wajib sesi, cookie `loker_presence` yang valid, Origin sama dengan host, rate limit `unlock` per user. Jawaban 202 `unlockResponseSchema`. Tanpa presence: 403 dengan pesan "Pindai QR di kiosk dulu".
+- `POST /api/lockers/{id}/unlock`: tombol Buka di tabel loker admin. Wajib sesi (tanpa password sementara), Origin sama dengan host, dan role admin (ditolak `core` untuk yang lain). Jawaban 202 `unlockResponseSchema`. Pengguna biasa membuka pintunya lewat scan barcode di HMI, bukan dari web.
 - `GET /api/commands/{id}`: status perintah milik sendiri (admin: semua).
 - `GET /api/events`: SSE untuk dashboard (lihat format di bawah).
 - Form login, daftar, pakai, lepas, keluar, dan aksi admin memakai Server Actions.
@@ -65,34 +55,30 @@ Akun (Server Actions):
 - Admin, tab Pengguna: reset password (password sementara 12 karakter, tampil sekali, `users.must_change_password = 1`, semua sesi dan tautan reset dihapus) dan nonaktifkan/aktifkan (`users.disabled_at`). Akun nonaktif ditolak saat login setelah password cocok, sesinya tidak berlaku, dan tidak bisa minta tautan reset.
 - Halaman selain `/app/account` mengalihkan pengguna dengan `must_change_password = 1` ke `/app/account?wajib=1`.
 
-Scan:
-- `GET /scan?t={token}`: verifikasi token `kiosk_qr`, pasang cookie `loker_presence` (token `presence`, subject = kioskId, 10 menit, httpOnly, SameSite=Lax), alihkan ke `/app/dashboard`. Belum login: alihkan ke `/login?next=/app/dashboard`, cookie tetap dipasang. Token salah atau kedaluwarsa: halaman `/login` dengan pesan "QR sudah kedaluwarsa. Pindai ulang QR di kiosk.".
-
-Kiosk (header `Authorization: Bearer {KIOSK_TOKEN}`, dibandingkan timing-safe; salah = 401):
-- `GET /api/kiosk/qr` → `{ "url": "http://.../scan?t=...", "expiresAt": "ISO", "refreshSeconds": 20 }`. TTL token 45 detik.
-- `GET /api/kiosk/lockers` → snapshot (format di bawah).
-- `GET /api/kiosk/events` → SSE.
+HMI (publik, tanpa login; barcode adalah gerbangnya, rate limit per IP):
+- `GET /api/hmi/lockers` → daftar loker dan status PLC untuk layar HMI.
+- `GET /api/hmi/help` → kontak petugas.
+- `POST /api/hmi/scan` → scan barcode untuk Simpan atau Ambil (body maksimal 1024 byte).
 
 Snapshot:
 ```json
 {
   "lockers": [{ "id": "A01", "label": "Loker A01", "status": "available", "door": "closed" }],
   "plc": { "online": true },
-  "wifiName": "LOKER-WIFI",
   "generatedAt": "2026-12-05T10:00:00.000Z"
 }
 ```
 
-`plc.online` = PLC loop berjalan dan link PLC hidup (lihat Status PLC). Key lama `gateway` (`online`, `plcOnline`) masih ikut dikirim hanya supaya build kiosk lama tetap jalan; klien baru membaca `plc`.
+`plc.online` = PLC loop berjalan dan link PLC hidup (lihat Status PLC).
 
-SSE (kiosk dan dashboard): server memeriksa database tiap 500 ms. Maksimal 4 stream per pengguna (kiosk dihitung satu klien) dan 100 stream total; lebih dari itu dijawab 429. Pengguna biasa tidak bisa memutar ulang riwayat lewat `Last-Event-ID` (mulai dari event terbaru) dan menerima `payload: null`; admin dan kiosk boleh melanjutkan dari `Last-Event-ID`.
+SSE (dashboard): server memeriksa database tiap 500 ms. Maksimal 4 stream per pengguna dan 100 stream total; lebih dari itu dijawab 429. Pengguna biasa tidak bisa memutar ulang riwayat lewat `Last-Event-ID` (mulai dari event terbaru) dan menerima `payload: null`; admin boleh melanjutkan dari `Last-Event-ID`.
 
 Keamanan umum web:
 - IP klien = alamat socket TCP (`server.mjs` menimpa `X-Forwarded-For`). Rate limit: login per email+IP (10/15 menit) dan per IP (30/15 menit), register per IP (5/jam), lupa password per IP dan per email (5/jam), ganti password per pengguna (5/15 menit). Baris `rate_limits` lebih tua dari 1 jam dihapus.
 - Pengguna dengan password sementara hanya bisa membuka `/app/account` dan mengganti password; API unlock, `/api/system/io`, `/api/events`, dan Server Actions lain menolak dengan 403.
-- Perintah unlock yang masih `pending` dibatalkan (`expired`, error `locker changed hands`) saat loker dilepas, dilepas paksa, atau masa pakainya habis.
+- Perintah unlock yang masih `pending` dibatalkan (`expired`, error `locker changed hands`) saat loker dilepas atau dilepas paksa.
 - Header: `Content-Security-Policy: frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, tanpa `X-Powered-By`.
-- `event: snapshot` dengan data snapshot di atas, dikirim saat terhubung dan setiap kali isinya (tanpa `generatedAt`) berubah. Ini menangkap perubahan pemesanan, pintu, dan status PLC.
+- `event: snapshot` dengan data snapshot di atas, dikirim saat terhubung dan setiap kali isinya (tanpa `generatedAt`) berubah. Ini menangkap perubahan status loker, pintu, dan status PLC.
 - `event: door` dengan data `StoredEvent` dari `@loker/core` untuk setiap baris `events` baru (kursor `events.id`, mendukung header `Last-Event-ID`).
 - Komentar `: ping` tiap 15 detik.
 - Dashboard pengguna menerima snapshot yang sama (tanpa alamat PLC dan tanpa email pemegang).
