@@ -50,7 +50,7 @@ export function plcOfflineEmail(input: {
     subject: "[SIMAS LOKER] PLC tidak terhubung",
     text:
       `PLC loker tidak menjawab sejak ${formatWhen(input.since)}.\n\n` +
-      `Alamat: ${input.endpoint}\nError: ${input.reason}\n\n` +
+      `Alamat: ${input.endpoint}\nPenyebab: ${input.reason}\n\n` +
       `Selama offline, pengguna tidak bisa membuka loker dari HP. ` +
       `Cek kabel dan daya PLC, lalu lihat halaman Sistem di dashboard admin.` +
       SIGNATURE,
