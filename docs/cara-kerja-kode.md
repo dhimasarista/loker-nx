@@ -1,10 +1,9 @@
-# Cara Kerja Kode — Logika & Flow (loker-nx / SIMAS LOKER)
+# Cara Kerja Kode: Logika dan Alur (SIMAS LOKER)
 
-Dokumen teknis untuk developer: bagaimana aplikasi Node.js ini bekerja dari level kode —
-boot proses, alur request, mesin status (state machine), loop PLC, hingga realtime UI.
-Rujukan memakai nama berkas dan nama fungsi (nomor baris cepat usang, jadi tidak dipakai). Untuk penjelasan konsep non-teknis,
-lihat [ringkasan-untuk-klien.md](ringkasan-untuk-klien.md); untuk teori sistem, lihat
-[cara-kerja.md](cara-kerja.md).
+Dokumen untuk developer. Isinya cara aplikasi Node.js ini bekerja dari sisi kode: boot proses,
+alur request, state machine, loop PLC, dan realtime UI. Rujukan memakai nama berkas dan fungsi,
+bukan nomor baris. Penjelasan non-teknis ada di [ringkasan-untuk-klien.md](ringkasan-untuk-klien.md),
+teori sistem di [cara-kerja.md](cara-kerja.md).
 
 Status protokol: S7 (bit Merker, PUT/GET).
 
@@ -30,17 +29,16 @@ Aplikasi `apps/hmi-vb` (VB.NET) bukan paket Node.js; ia hanya klien HTTP ke `/ap
 
 Aturan arsitekturnya:
 
-- **`@loker/core` tidak tahu apa-apa soal PLC, HTTP, atau email.** Fungsi domain
+- **`@loker/core` tidak tahu soal PLC, HTTP, atau email.** Fungsi domain
   (`scanBarcode`, `applyDoorStates`, `requestAdminUnlock`, ...) hanya menerima
-  `Database` + `now: Date` → 100% bisa diuji tanpa perangkat keras atau server.
+  `Database` dan `now: Date`, jadi bisa diuji tanpa perangkat keras atau server.
 - **Web dan PLC runtime berkomunikasi lewat database, bukan RPC.** Web menulis baris
   `commands` (status `pending`); loop PLC mem-poll database, mengeksekusi, lalu
-  memperbarui statusnya. Ini "antrean database" yang sengaja: satu proses tetap bisa
-  dihentikan/di-restart tanpa kehilangan perintah (atau justru tahu persis perintah mana
-  yang tidak sempat dieksekusi).
-- **Hasil selalu `Result<T>`** (`ok(...)`/`fail(code, message)` — `core/result.ts`),
-  bukan exception, sehingga alur penolakan (barcode salah, loker penuh, PLC offline)
-  eksplisit dan terserialisasi sama antara core, API, dan HMI.
+  memperbarui statusnya. Antrean database ini disengaja: proses bisa di-restart tanpa
+  kehilangan perintah, dan jelas perintah mana yang tidak sempat dijalankan.
+- **Hasil selalu `Result<T>`** (`ok(...)` atau `fail(code, message)`, di `core/result.ts`),
+  bukan exception. Penolakan (barcode salah, loker penuh, PLC offline) jadi eksplisit dan
+  bentuknya sama di core, API, dan HMI.
 
 Satu proses Node.js menjalankan semuanya: halaman web, API, SSE, dan PLC loop.
 `pnpm demo` = proses yang sama dengan driver `simulated`.
@@ -67,7 +65,7 @@ node server.mjs / next dev
 Detail yang penting:
 
 - **Singleton per proses**: slot `globalThis.__lokerPlcRuntime` bertahan terhadap
-  re-evaluasi modul saat HMR `next dev` — satu proses tidak pernah punya dua koneksi S7.
+  re-evaluasi modul saat HMR `next dev`, jadi satu proses tidak pernah punya dua koneksi S7.
 - **Pembukaan database** (`openDatabase` di `core/database.ts`) menjalankan tiga hal
   terpisah, berurutan, setiap kali proses start: `migrate` (migrasi skema bernomor di
   `core/migrations.ts`, termasuk penamaan ulang label menjadi LOKER-01..06),
@@ -81,13 +79,14 @@ Detail yang penting:
 
 ---
 
-## 3. Alur scan Simpan/Ambil — transaksi terbesar di sistem
+## 3. Alur scan Simpan/Ambil
 
-Ini jalur inti. Ada dua pintu masuk web ke aturan yang sama. HMI web memakai server
-action `hmiScanAction` (`lib/actions/hmi-actions.ts`); klien VB memakai
+Ini jalur inti, dengan dua pintu masuk ke aturan yang sama. HMI web memakai server
+action `hmiScanAction` (`lib/actions/hmi-actions.ts`). Klien VB memakai
 `POST /api/hmi/scan` (`handleHmiScan` di `lib/server/hmi-routes.ts`). Keduanya memanggil
-`hmiScan()` (`lib/server/hmi-scan.ts`) → **`scanBarcode()`** (`core/scan.ts`), semuanya dalam **satu transaksi SQLite `BEGIN IMMEDIATE`**,
-sehingga dua orang yang scan bersamaan tidak mungkin dapat loker yang sama.
+`hmiScan()` (`lib/server/hmi-scan.ts`) lalu **`scanBarcode()`** (`core/scan.ts`), semuanya
+dalam **satu transaksi SQLite `BEGIN IMMEDIATE`**. Dua orang yang scan bersamaan tidak
+mungkin dapat loker yang sama.
 
 ```
 POST /api/hmi/scan { code, intent, lockerId? }        (app/api/hmi/scan/route.ts)
@@ -98,9 +97,9 @@ scanBarcode(db, code, intent, lockerId, now)          (core/scan.ts, transaction
   ├─ 2. findUserByBarcode → tidak ada / akun nonaktif
   │       → audit scan_denied + fail("not_found", "Barcode tidak dikenal")
   ├─ 3. getPlcStatus(db, now).online?  (heartbeat ≤ 5 detik DAN plc_online = 1)
-  │       tidak → fail("device_offline") — TIDAK ada loker ditetapkan
-  │       kalau pintunya tidak bisa dibuka. Berlaku untuk store dan
-  │       retrieve, sebelum loker dipilih; tidak menulis audit
+  │       tidak → fail("device_offline"), tidak ada loker ditetapkan
+  │       karena pintunya tidak bisa dibuka. Berlaku untuk store dan
+  │       retrieve, sebelum loker dipilih. Tidak menulis audit
   │       (HMI yang polling tidak boleh membanjiri audit log)
   ├─ 4. active = getActiveAssignment(user)
   │
@@ -112,7 +111,7 @@ scanBarcode(db, code, intent, lockerId, now)          (core/scan.ts, transaction
   │    │     └─ pilih acak (randomInt) / lockerId dicek ulang
   │    │         → assign(): INSERT assignments phase='depositing',
   │    │           UPDATE lockers='assigned', enqueueUnlock(), audit
-  │    ├─ sudah 'depositing'  → openAgain('reopen') — scan ulang saat
+  │    ├─ sudah 'depositing'  → openAgain('reopen'), scan ulang saat
   │    │     pintu macet membuka pintu lagi
   │    └─ 'stored'/'retrieving' → conflict "Kamu sudah menyimpan..."
   │
@@ -120,22 +119,21 @@ scanBarcode(db, code, intent, lockerId, now)          (core/scan.ts, transaction
        ├─ tidak punya loker → fail "Kamu belum menyimpan barang"
        ├─ phase ≠ 'retrieving' → UPDATE phase='retrieving'
        │    (catatan: scan Ambil saat 'depositing' diperlakukan sebagai Ambil)
-       └─ openAgain('retrieve') — loker yang sama dibuka
+       └─ openAgain('retrieve'), loker yang sama dibuka
   ▼
 200 { ok, action: assign|reopen|retrieve, lockerLabel, firstName, instruction }
 ```
 
-Sisi web HMI menampilkan hasilnya; layar kembali Home otomatis (15 s tanpa scan, 8 s
-di layar hasil). Aturan dijamin identik antara HMI web (server action) dan klien VB
-(POST /api/hmi/scan) karena keduanya lewat `hmiScan()` dan `scanBarcode()`.
+HMI menampilkan hasilnya, lalu kembali ke Home sendiri (15 detik tanpa scan, 8 detik di
+layar hasil).
 
-**Definisi "online" untuk scan.** `online` = baris `plc_status` segar (heartbeat < 5 detik)
-DAN `plc_online = 1`. Itu mencakup tautan S7 putus, sinyal heartbeat tambahan yang berhenti
-(bila dipasang), dan loop yang mati. Kasus tepi: tepat setelah start sebelum koneksi PLC
-pertama berhasil, atau status belum ada, atau baris basi = ditolak. Driver simulator selalu
-online. Admin Buka/Lepas dan alat uji I/O tidak memakai aturan ini. Karena heartbeat tiap
-tick menulis status tick sebelumnya, perubahan status PLC baru terlihat scan dalam satu
-tick (±200 ms).
+**Definisi "online" untuk scan.** `online` berarti baris `plc_status` segar (heartbeat
+kurang dari 5 detik) dan `plc_online = 1`. Ini mencakup tautan S7 putus, sinyal heartbeat
+tambahan yang berhenti (bila dipasang), dan loop yang mati. Scan juga ditolak tepat setelah
+start sebelum koneksi PLC pertama berhasil, saat status belum ada, dan saat barisnya basi.
+Driver simulator selalu online. Buka/Lepas dari admin dan alat uji I/O tidak memakai aturan
+ini. Heartbeat tiap tick menulis status tick sebelumnya, jadi perubahan status PLC baru
+terlihat oleh scan dalam satu tick (sekitar 200 ms).
 
 ---
 
@@ -159,13 +157,13 @@ Transisi **hanya** terjadi lewat kode, dua sumbernya:
 
 | Pemicu | Fungsi | Efek |
 |---|---|---|
-| Scan (bagian 3) | `assign` / `openAgain` — `core/scan.ts` | masuk `depositing` / `retrieving` |
-| Sensor pintu open→closed | `onDoorClosed` — `core/door-close.ts` | `depositing→stored` ATAU `retrieving→released` |
+| Scan (bagian 3) | `assign` / `openAgain` di `core/scan.ts` | masuk `depositing` / `retrieving` |
+| Sensor pintu open→closed | `onDoorClosed` di `core/door-close.ts` | `depositing→stored` ATAU `retrieving→released` |
 
-`onDoorClosed` sengaja sangat konservatif:
+`onDoorClosed` sengaja konservatif:
 
 - Dipanggil hanya dari `applyDoorStates` **dalam transaksi yang sama** dengan update baris
-  pintu + event — jadi status DB dan kejadian pintu selalu satu paket atomik.
+  pintu dan event, jadi status DB dan kejadian pintu selalu satu paket.
 - Penutupan pada phase lain (mis. `stored`) atau pada loker bebas = **tidak ada efek**
   (`door-close.ts`).
 - Pembanding adalah **keadaan stabil terakhir yang diketahui** (`lockers.last_door`),
@@ -192,21 +190,20 @@ enqueueUnlock (scan/admin)          PLC loop ambil            driver selesai
 ```
 
 - `enqueueUnlock` **dedup**: kalau sudah ada perintah `pending|sent` untuk loker yang
-  sama, perintah lama dipakai ulang (`created: false`) — ketukan ganda membuka pintu
+  sama, perintah lama dipakai ulang (`created: false`). Ketukan ganda membuka pintu
   sekali saja (`commands.ts`).
 - `takePendingCommands` expire yang basi dulu, baru kirim daftar terlama-dulu; perintah
   kedaluwarsa **tidak pernah dieksekusi telat** (`commands.ts`).
 - Crash mid-flight: perintah yang tertinggal `'sent'` saat proses mati ditutup `failed`
-  di start berikutnya (`failInterruptedCommands`, `commands.ts`) — hasilnya tidak
-  diketahui, tapi pembacaan pintu setelahnya menunjukkan kenyataan.
+  di start berikutnya (`failInterruptedCommands`, `commands.ts`). Hasilnya tidak
+  diketahui, tapi pembacaan pintu setelahnya menunjukkan keadaan sebenarnya.
 
 ---
 
-## 5. Tick loop PLC — satu putaran tiap `POLL_MS` (default 200 ms)
+## 5. Tick loop PLC (satu putaran tiap `POLL_MS`, default 200 ms)
 
-`createPlcLoop` (`plc-runtime/loop.ts`). Tick dipanggil berantai oleh scheduler;
-**tick tidak pernah overlap**: kalau tick lama masih jalan, panggilan `tick()` ikut
-promise yang sedang berlangsung (`inFlight`, `loop.ts`).
+`createPlcLoop` (`plc-runtime/loop.ts`). Tick tidak pernah overlap: kalau tick lama masih
+jalan, panggilan `tick()` ikut promise yang sedang berlangsung (`inFlight`, `loop.ts`).
 
 ```
 runTick()                                                (loop.ts)
@@ -231,21 +228,21 @@ runTick()                                                (loop.ts)
  │      supaya pulse 500 ms tidak memblokir tick berikutnya; loker sama tetap serial
  └─ runIoRequests():                                      (loop.ts)
       permintaan diagnostik admin (baca bit pintu / pulse satu slot dari halaman
-      Sistem) dilayani TERAKHIR — commissioning tidak pernah mendahului perintah user
+      Sistem) dilayani terakhir, supaya commissioning tidak mendahului perintah user
 ```
 
 Di luar loop: `runIoRequests` juga me-prune permintaan I/O lama (>10 menit) tiap 60 s,
 dan `writeInfo` menyimpan identitas koneksi (endpoint, byte Merker, lockersLoaded,
-error terakhir) ke `plc_status.info` untuk kartu Koneksi PLC —refresh hemat (bukan
-tiap tick, `loop.ts`).
+error terakhir) ke `plc_status.info` untuk kartu Koneksi PLC. Ditulis hemat, tidak tiap
+tick (`loop.ts`).
 
 ### Kepemilikan loop: satu runtime per database
 
 `plc_status` (baris id=1) = kursi. `recordHeartbeat` hanya menulis kalau barisnya
 milik sendiri, berlabel `"released"`, atau heartbeat > 5 detik basi
 (`HEARTBEAT_STALE_MS`, `plc-status.ts`). Kegunaannya: dev server yang lupa dimatikan
-tidak akan balapan dengan service `loker-web` di file DB yang sama — yang kedua berdiri
-saja sambil mencatat log `another PLC runtime is active on this database, standing by`,
+tidak akan balapan dengan service `loker-web` di file DB yang sama. Yang kedua hanya
+berdiri sambil mencatat log `another PLC runtime is active on this database, standing by`,
 dan mengambil alih otomatis 5 detik setelah yang pertama diam. `stop()` rapi menulis
 `released` agar pengganti bisa langsung claim.
 
@@ -257,7 +254,7 @@ mati, dan langsung saat tautan PLC putus, tanpa perlu koneksi apa pun ke web.
 
 ---
 
-## 6. Driver layer — interface & protokol S7
+## 6. Driver layer: interface dan protokol S7
 
 `LockerDriver` (`drivers/types.ts`): `readState() → Result<DoorState[]>`,
 `unlock(lockerId)`, `waitsForAck`, `close()`. Dua implementasi:
@@ -269,7 +266,7 @@ mati, dan langsung saat tautan PLC putus, tanpa perlu koneksi apa pun ke web.
 `SIM_AUTO_CLOSE_MS` (bawaan 5000 ms; 0 = tidak menutup sendiri), sehingga demo/e2e
 menampilkan siklus buka lalu tutup. Simulator selalu online.
 
-### S7Driver (`drivers/s7-driver.ts`) — protokol bit Merker
+### S7Driver (`drivers/s7-driver.ts`): protokol bit Merker
 
 Peta (default, 1 loker n = bit n-1, slot s = bit s):
 
@@ -305,7 +302,7 @@ unlock(lockerId, deadline, intent):
 - Aman saat restart: semua 12 bit perintah dipaksa 0 saat connect ulang dan saat
   `close()` (`s7-driver.ts`).
 - `outcomeOf` di loop menangani kasus abu-abu `io_error`: tulis mungkin sampai ke PLC,
-  jadi loop `readState()` ulang — pintu open? command dianggap berhasil
+  jadi loop memanggil `readState()` ulang. Bila pintu terbuka, command dianggap berhasil
   (`loop.ts`).
 - S7 tidak pernah membuka port masuk; aplikasi selalu client aktif (PUT/GET, port 102).
   Tidak ada heartbeat protokol: CPU mode STOP tetap menjawab PUT/GET, kecuali sinyal
@@ -356,7 +353,7 @@ createEventStream (lib/server/sse.ts)
 - Snapshot = proyeksi seluruh status loker + agregat untuk dashboard/HMI/monitor
   (`lib/server/snapshot.ts`); dibandingkan via key stabil (tanpa `generatedAt`) supaya
   tidak spam.
-- Kuota stream in-process: 4 stream/klien, 100 total (`sse.ts`) — tiap stream
+- Kuota stream in-process: 4 stream/klien, 100 total (`sse.ts`). Tiap stream
   polling SQLite, jadi dibatasi eksplisit.
 - HMI web juga polling `/api/hmi/lockers` tiap 1 detik (`POLL_MS` di `hmi-flow.ts`) sebagai jalur terpisah dari SSE.
 
@@ -386,8 +383,8 @@ createEventStream (lib/server/sse.ts)
 - **Alur lupa password**: token sekali-pakai 30 menit (`core/password-resets.ts`) →
   email via `@loker/mailer` (nodemailer; mati anggun tanpa `SMTP_HOST`). Admin bisa
   membuat password sementara yang tampil sekali saja.
-- **HMI publik by design**: `/hmi` + `/api/hmi/*` tanpa login/CSRF — kunci riilnya
-  barcode + rate limit + "jangan expose ke internet".
+- **HMI publik by design**: `/hmi` + `/api/hmi/*` tanpa login/CSRF. Kuncinya
+  barcode, rate limit, dan aturan jangan expose ke internet.
 
 ---
 
@@ -398,13 +395,13 @@ Satu file SQLite (`data/loker.db`, mode WAL) dipakai web + loop + SSE:
 - **Penulis**: request HTTP (scan, admin, auth) dan PLC loop (heartbeat, pintu,
   command, info). Pembaca berat: stream SSE.
 - Transaksi: helper `transaction()` (`core/database.ts`) dengan `BEGIN IMMEDIATE` untuk
-  jalur yang menulis/memilih resource bersama (scan, door states, take commands) —
-  serialize penulis, tanpa lock aplikasi.
+  jalur yang menulis/memilih resource bersama (scan, door states, take commands).
+  Penulis berjalan satu per satu, tanpa lock aplikasi.
 - Guard idempotensi dengan `UPDATE ... WHERE status=...` (`markCommandSent`,
   `finishCommand`): dua eksekusi paralel atas perintah yang sama tidak bisa keduanya
   berhasil.
-- `iso(now)` mana pun — setiap fungsi domain menerima jam dari pemanggil (deterministik
-  di test, tidak ada `new Date()` tersembunyi).
+- Setiap fungsi domain menerima jam dari pemanggil (`now`), jadi hasilnya deterministik di
+  test dan tidak ada `new Date()` tersembunyi.
 - Backup: `backupTo` (`core/database.ts`) membuat salinan konsisten dengan
   `VACUUM INTO`; `plc-runtime/backup.ts` menjadwalkannya tiap 02:00 ke `BACKUP_DIR` dan
   menyimpan `BACKUP_KEEP` terakhir (bawaan 14).
@@ -438,7 +435,7 @@ HMI            web/API            core (DB)              PLC loop         S7Driv
  │ SSE "door"/"snapshot" ───────────►│ HP Status: "tersimpan di LOKER-02"   │                │
 ```
 
-Ambil identik: intent `retrieve` → `retrieving`, bit MB11, penutupan pintu berikutnya →
+Ambil sama, hanya intent-nya `retrieve` → `retrieving`, bit MB11, penutupan pintu berikutnya →
 `released` + `available` + `cancelPendingUnlocks`.
 
 ---
@@ -451,23 +448,23 @@ Ambil identik: intent `retrieve` → `retrieving`, bit MB11, penutupan pintu ber
 - **E2E** (`apps/web-e2e`, Playwright Chromium): build web, jalankan alur kritis nyata
   (daftar → scan Simpan → pintu → Ambil) di atas simulator.
 - **Probe read-only** untuk lapangan: `pnpm s7:probe -- --host <IP>` membaca keempat byte
-  Merker tanpa pernah menulis — petunjuk error per kode return S7.
+  Merker tanpa pernah menulis, dengan petunjuk error per kode return S7.
 
 ## 12. Keputusan desain yang perlu dipahami sebelum mengubah kode
 
 1. **Jangan memindahkan logika domain ke route handler.** Aturan scan hidup di
    `core/scan.ts`; route hanya HTTP ↔ `Result`. Menambah klien HMI baru tidak boleh
    mengulang aturan ini.
-2. **Jangan await driver yang waitsForAck di dalam jalur tick** — pulse 500 ms
-   akan menunda poll pintu; gunakan pola `runBeside`.
+2. **Jangan await driver yang waitsForAck di dalam jalur tick.** Pulse 500 ms
+   akan menunda poll pintu. Pakai pola `runBeside`.
 3. **Transisi pintu hanya lewat `applyDoorStates`.** Menulis `lockers.door` langsung
    dari tempat lain akan merusak invariant "terbuka lalu tertutup = pindah tahap".
 4. **`now` selalu parameter.** Menyelipkan `new Date()` di core merusak determinisme
    test.
-5. **Perintah tidak pernah dieksekusi setelah kedaluwarsa** — kalau TTL/heartbeat
+5. **Perintah tidak pernah dieksekusi setelah kedaluwarsa.** Kalau TTL atau heartbeat
    diubah, pikirkan kasus restart service saat ada perintah antre.
-6. Loop hanya boleh menulis status PLC saat **transisi** (online↔offline, error baru) —
-   menulis tiap tick akan membanjiri SSE snapshot dan log.
+6. Loop hanya boleh menulis status PLC saat **transisi** (online↔offline, error baru).
+   Menulis tiap tick akan membanjiri SSE snapshot dan log.
 
 ---
 
