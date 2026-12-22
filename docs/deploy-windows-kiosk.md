@@ -35,10 +35,8 @@ powershell -ExecutionPolicy Bypass -File C:\loker-app\repo\deploy\windows\hmi\in
 - Coba tanpa reboot: `Start-ScheduledTask 'Loker Server'`, `Start-ScheduledTask 'Loker HMI'`.
 - Lepas: `install-kiosk.ps1 -Uninstall` (file, pm2, dan app tidak disentuh).
 - Log: `C:\loker-app\logs\keep-server-alive.log` (satu baris per aksi, bukan per pengecekan, maksimal 1 MB) dan `hmi-watchdog.log`.
-- Path `node` dan `pm2` dicari sendiri (`%APPDATA%
-pm\pm2.cmd`, `C:\Program Files
-odejs`, lalu PATH), karena task tanpa profil tidak punya PATH pengguna.
-- Tes offline parser jlist (termasuk env dengan key beda huruf besar/kecil): `powershell -File deploy\windows\pm2\keep-server-alive.ps1 -SelfTest`; tes pemilihan rilis: `deploy\windows\pm2	ests	est-releases.ps1`.
+- Path `node` dan `pm2` dicari sendiri (`%APPDATA%\npm\pm2.cmd`, `C:\Program Files\nodejs`, lalu PATH), karena task tanpa profil tidak punya PATH pengguna.
+- Tes offline parser jlist (termasuk env dengan key beda huruf besar/kecil): `powershell -File deploy\windows\pm2\keep-server-alive.ps1 -SelfTest`; tes pemilihan rilis: `deploy\windows\pm2\tests\test-releases.ps1`.
 - Mode perawatan: buat file `C:\loker-app\hmi\maintenance.flag`, lalu tutup HMI (ketuk **SI-MAS Locker** 5 kali, atau `Ctrl+Shift+Q`). Watchdog tidak membukanya lagi sampai file itu dihapus. Tanpa file itu, HMI yang ditutup akan dibuka lagi.
 
 ## Setting Windows yang kamu putuskan sendiri (tidak diotomatiskan)
