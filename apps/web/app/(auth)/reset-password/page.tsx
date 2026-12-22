@@ -30,12 +30,14 @@ export default async function ResetPasswordPage({
       ) : (
         <Alert variant="destructive">
           <AlertDescription>
-            Tautan tidak berlaku atau sudah dipakai. Minta tautan baru dari
-            halaman{" "}
-            <Link href="/forgot-password" className="underline">
-              lupa password
-            </Link>
-            .
+            <p>
+              Tautan tidak berlaku atau sudah dipakai. Minta tautan baru dari
+              halaman{" "}
+              <Link href="/forgot-password" className="underline">
+                lupa password
+              </Link>
+              .
+            </p>
           </AlertDescription>
         </Alert>
       )}

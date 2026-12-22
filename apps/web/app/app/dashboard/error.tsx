@@ -24,17 +24,15 @@ export default function DashboardError({
       </div>
       <div className="px-5 py-5 sm:px-6">
         <p className="text-muted-foreground">
-          Server tidak bisa membaca database loker saat ini. Muat lagi. Jika
-          tetap gagal, periksa log server
-          {error.digest ? (
-            <>
-              {" "}
-              dan cari kode{" "}
-              <code className="font-mono text-foreground">{error.digest}</code>
-            </>
-          ) : null}
-          .
+          Data loker tidak bisa dibaca saat ini. Muat lagi. Kalau tetap gagal,
+          hubungi admin.
         </p>
+        {error.digest ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Kode gangguan:{" "}
+            <code className="font-mono text-foreground">{error.digest}</code>
+          </p>
+        ) : null}
         <Button type="button" className="mt-5 h-11" onClick={reset}>
           Muat lagi
         </Button>

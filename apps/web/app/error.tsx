@@ -22,21 +22,15 @@ export default function GlobalError({
         </div>
         <div className="px-5 py-5 sm:px-6">
           <p className="max-w-md leading-relaxed text-muted-foreground">
-            Server mengembalikan error. Muat ulang dulu. Kalau berulang, cari
-            {error.digest ? (
-              <>
-                {" "}
-                kode{" "}
-                <code className="font-mono text-sm text-foreground">
-                  {error.digest}
-                </code>{" "}
-                di
-              </>
-            ) : (
-              " errornya di"
-            )}{" "}
-            log server.
+            Terjadi gangguan. Muat ulang dulu. Kalau tetap begini, hubungi
+            admin.
           </p>
+          {error.digest ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Kode gangguan:{" "}
+              <code className="font-mono text-foreground">{error.digest}</code>
+            </p>
+          ) : null}
           <div className="mt-6 flex flex-wrap gap-3">
             <Button onClick={reset} className="h-11">
               Muat ulang
