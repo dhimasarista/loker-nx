@@ -1,4 +1,4 @@
-# Ringkasan Proyek SIMAS Loker (loker-nx) — Untuk Klien
+# Ringkasan Proyek SIMAS LOKER (loker-nx) — Untuk Klien
 
 Dokumen ini menjelaskan seluruh proyek secara singkat: apa yang dibeli dan dipasang, bagaimana
 penggunanya memakai sistem, apa yang bisa dilakukan admin, bagaimana sistem bekerja di balik
@@ -11,7 +11,7 @@ Untuk detail teknis yang lebih dalam, lihat dokumen lanjutan di bagian "Tautan d
 
 ## 1. Apa sistem ini
 
-**SIMAS Loker** adalah sistem loker penyimpanan yang dibuka dengan **barcode**, dikendalikan
+**SIMAS LOKER** adalah sistem loker penyimpanan yang dibuka dengan **barcode**, dikendalikan
 oleh **PLC Siemens**, dan dioperasikan dari satu **PC lokal**. Tidak ada aplikasi di HP
 pengguna, tidak ada pembayaran durasi, dan **sistem tetap berfungsi tanpa internet** —
 semua berjalan di dalam jaringan lokasi.
@@ -210,7 +210,6 @@ Per 21 Desember 2026:
   dan aplikasi Windows/VB.NET), halaman admin (dashboard, kelola, sistem), audit log,
   komunikasi PLC via **Siemens S7 (bit Merker)**, alarm email, backup otomatis, mode demo
   tanpa perangkat keras.
-- Transport Modbus **sudah diganti total** ke S7; dokumentasi lama berlabel *superseded*.
 - Mutu software: type checking, lint, unit test dengan coverage minimal 80%, dan pengujian
   end-to-end alur kritis di browser. Seluruh alur sudah berjalan penuh di atas **simulator
   PLC** (simulator membuka pintu tiruan lalu menutupnya sendiri, sehingga siklus
@@ -252,4 +251,4 @@ sungguhan, termasuk penolakan scan saat PLC offline.
 - Layar HMI & scanner: [hmi.md](hmi.md)
 - Spesifikasi PLC untuk programmer: [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) + program [plc/](plc/)
 - Panduan deploy: [deploy-pm2.md](deploy-pm2.md), [deploy-windows-pm2.md](deploy-windows-pm2.md)
-- Desain & kontrak runtime: [superpowers/specs/](superpowers/specs/)
+- Kontrak runtime: [superpowers/specs/2026-12-05-runtime-contract.md](superpowers/specs/2026-12-05-runtime-contract.md)
