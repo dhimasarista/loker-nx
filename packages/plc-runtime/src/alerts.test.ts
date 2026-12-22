@@ -63,7 +63,7 @@ describe("PLC alerter", () => {
     expect(t.sent).toHaveLength(1);
     expect(t.sent[0]).toMatchObject({
       to: ["a1@x.id", "a2@x.id"],
-      subject: "[SIMAS Loker] PLC tidak terhubung",
+      subject: "[SIMAS LOKER] PLC tidak terhubung",
     });
     expect(t.sent[0]?.text).toContain("offline: timeout");
 
@@ -71,7 +71,7 @@ describe("PLC alerter", () => {
     await t.alerter.observe(true, null);
     await t.alerter.observe(true, null);
     expect(t.sent).toHaveLength(2);
-    expect(t.sent[1]?.subject).toBe("[SIMAS Loker] PLC terhubung kembali");
+    expect(t.sent[1]?.subject).toBe("[SIMAS LOKER] PLC terhubung kembali");
     expect(t.sent[1]?.text).toContain("6 menit");
   });
 

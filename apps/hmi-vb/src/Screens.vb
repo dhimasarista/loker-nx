@@ -15,7 +15,7 @@ Public NotInheritable Class ScreenPainter
     Public Const ActHelpClose As String = "help-close"
     Public Const ActLogo As String = "logo"
     ' Product name drawn top-left; tapping it five times is the hidden staff exit.
-    Private Const BrandName As String = "SI-MAS Locker"
+    Private Const BrandName As String = "SIMAS LOKER"
     Public Const ActCancel As String = "cancel"
 
     Public Sub New(g As Graphics, size As Size, pressed As String)

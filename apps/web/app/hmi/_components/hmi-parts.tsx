@@ -52,10 +52,10 @@ export function TopBar({
   return (
     <header className="flex h-[max(48px,10dvh)] shrink-0 items-center justify-between gap-4">
       <span
-        aria-label="SI-MAS Locker"
+        aria-label="SIMAS LOKER"
         className="inline-block font-display text-[max(20px,4.6dvh)] leading-none font-extrabold tracking-tighter text-hero-foreground select-none"
       >
-        SI-MAS Locker
+        SIMAS LOKER
       </span>
       <div className="flex items-center gap-[2dvh]">
         {online ? null : <OfflineBadge />}

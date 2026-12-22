@@ -9,7 +9,7 @@ export type MailConfig = {
 };
 
 export const DEFAULT_SMTP_PORT = 25;
-export const DEFAULT_MAIL_FROM = "SIMAS Loker <loker@localhost>";
+export const DEFAULT_MAIL_FROM = "SIMAS LOKER <loker@localhost>";
 
 export class MailConfigError extends Error {
   constructor(readonly issues: readonly string[]) {

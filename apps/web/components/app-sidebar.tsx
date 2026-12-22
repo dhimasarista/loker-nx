@@ -175,7 +175,7 @@ export function AppSidebar({
         >
           <Link
             href="/app/dashboard"
-            aria-label="SIMAS Loker, ke dashboard"
+            aria-label="SIMAS LOKER, ke dashboard"
             className={cn(
               "flex h-11 items-center justify-center rounded-lg",
               open ? "px-1" : "size-11",

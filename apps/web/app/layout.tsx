@@ -26,7 +26,7 @@ const doto = Doto({
 });
 
 export const metadata: Metadata = {
-  title: "SIMAS Loker",
+  title: "SIMAS LOKER",
   description: "Sistem loker berbasis PLC dan web.",
 };
 

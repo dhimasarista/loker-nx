@@ -62,7 +62,7 @@ Aplikasi hanya berjalan satu instance. Menjalankan exe kedua kali tidak membuka 
 
 Dalam mode jendela (`--windowed`) pakai tombol X biasa. Dalam layar penuh tanpa `--kiosk`, `Alt + F4` juga berfungsi. Dalam `--kiosk` tidak ada tombol close, dan ada dua cara yang selalu berfungsi:
 
-- Ketuk tulisan **SI-MAS Locker** di kiri atas **5 kali dalam 3 detik**.
+- Ketuk tulisan **SIMAS LOKER** di kiri atas **5 kali dalam 3 detik**.
 - Dengan keyboard: `Ctrl + Shift + Q`.
 
 `Esc` membatalkan layar scan (dan berfungsi seperti Batal/Kembali di layar lain).
