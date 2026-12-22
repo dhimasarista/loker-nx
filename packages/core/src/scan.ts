@@ -5,6 +5,7 @@ import { normalizeBarcode, type RandomIndex } from "./barcode.js";
 import type { CommandIntent } from "@loker/contracts";
 import { enqueueUnlock } from "./commands.js";
 import { transaction, type Database } from "./database.js";
+import { DOOR_OPEN_MESSAGE, listDoorWarnings } from "./door-warning.js";
 import { getPlcStatus } from "./plc-status.js";
 import { RATE_LIMITS, hitRateLimit } from "./rate-limit.js";
 import { fail, iso, ok, type Result } from "./result.js";
@@ -83,6 +84,9 @@ export function scanBarcode(
   options: ScanOptions = {},
 ): Result<ScanOutcome> {
   return transaction(db, () => {
+    if (listDoorWarnings(db, now).length > 0) {
+      return fail("door_open", DOOR_OPEN_MESSAGE);
+    }
     // Per code, so one barcode cannot be hammered; the web also limits per IP.
     const key =
       normalizeBarcode(code) ?? code.trim().slice(0, 32).toUpperCase();

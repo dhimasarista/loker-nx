@@ -34,6 +34,7 @@ export const API_ERROR_CODES = [
   "conflict",
   "rate_limited",
   "device_offline",
+  "door_open",
   "internal",
 ] as const;
 

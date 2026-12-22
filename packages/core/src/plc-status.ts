@@ -1,4 +1,5 @@
 import { onDoorClosed } from "./door-close.js";
+import { noteDoorReading } from "./door-warning.js";
 import { appendEvent } from "./events.js";
 import { transaction, type Database } from "./database.js";
 import type { DoorState } from "./lockers.js";
@@ -186,6 +187,7 @@ export function applyDoorStates(
           "UPDATE lockers SET door = ?, last_door = ? WHERE id = ?",
         ).run(reading.door, reading.door, reading.lockerId);
       }
+      noteDoorReading(db, reading.lockerId, reading.door, now);
       const known = row.last_door;
       if (known === reading.door) continue;
       if (known === "open" && reading.door === "closed") {

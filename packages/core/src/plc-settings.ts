@@ -25,6 +25,8 @@ export const PLC_SETTING_KEYS = [
   "S7_HEARTBEAT_TIMEOUT_S",
   "S7_DONE_TIMEOUT_MS",
   "POLL_MS",
+  "DOOR_OPEN_WARN_S",
+  "DOOR_CLEAR_HOLD_S",
 ] as const;
 
 /**
@@ -42,7 +44,11 @@ export const LEGACY_PLC_SETTING_KEYS = [
  * Settings the Sistem form does not show. A save that does not mention them
  * leaves what is stored untouched (a blank value still removes it).
  */
-const KEPT_WHEN_ABSENT: ReadonlySet<string> = new Set(["S7_DOOR_OPEN_LEVEL"]);
+const KEPT_WHEN_ABSENT: ReadonlySet<string> = new Set([
+  "S7_DOOR_OPEN_LEVEL",
+  "DOOR_OPEN_WARN_S",
+  "DOOR_CLEAR_HOLD_S",
+]);
 
 export type PlcSettingKey = (typeof PLC_SETTING_KEYS)[number];
 export type PlcSettings = Readonly<Partial<Record<PlcSettingKey, string>>>;

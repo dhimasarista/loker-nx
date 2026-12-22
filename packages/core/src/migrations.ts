@@ -270,4 +270,11 @@ export const MIGRATIONS: readonly string[] = [
     door = CASE door WHEN 'open' THEN 'closed' WHEN 'closed' THEN 'open' ELSE door END,
     last_door = CASE last_door WHEN 'open' THEN 'closed' WHEN 'closed' THEN 'open' ELSE last_door END;
   `,
+  // Door open warning (2026-12-22): since when a door is open and when it was
+  // shut again. Empty on existing rows: a door seen open starts counting at
+  // its first reading, never from before. No events are written for this.
+  `
+  ALTER TABLE lockers ADD COLUMN door_open_at TEXT;
+  ALTER TABLE lockers ADD COLUMN door_closed_at TEXT;
+  `,
 ];
