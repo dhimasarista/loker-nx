@@ -77,8 +77,7 @@ export function noteDoorReading(
   const row = db
     .prepare("SELECT door_open_at, door_closed_at FROM lockers WHERE id = ?")
     .get(lockerId) as
-    | { door_open_at: string | null; door_closed_at: string | null }
-    | undefined;
+    { door_open_at: string | null; door_closed_at: string | null } | undefined;
   if (!row) return;
   const at = iso(now);
   if (door === "closed") {

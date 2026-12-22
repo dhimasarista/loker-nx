@@ -33,7 +33,7 @@ Semua variabel server dibaca dari `apps/web/.env` (contoh di `apps/web/.env.exam
 
 ## HTTP API (apps/web)
 
-Semua error memakai `apiErrorSchema` dari contracts: `{ "error": { "code", "message" } }`. Status: validation_failed 400, unauthorized 401, forbidden 403, not_found 404, conflict 409, rate_limited 429, device_offline 503, internal 500.
+Semua error memakai `apiErrorSchema` dari contracts: `{ "error": { "code", "message" } }`. Status: validation_failed 400, unauthorized 401, forbidden 403, not_found 404, conflict 409, rate_limited 429, device_offline 503, door_open 423, internal 500.
 
 Pengguna (cookie sesi `loker_session`, httpOnly, SameSite=Lax):
 - `POST /api/lockers/{id}/unlock`: tombol Buka di tabel loker admin. Wajib sesi (tanpa password sementara), Origin sama dengan host, dan role admin (ditolak `core` untuk yang lain). Jawaban 202 `unlockResponseSchema`. Pengguna biasa membuka pintunya lewat scan barcode di HMI, bukan dari web.
@@ -56,7 +56,8 @@ Akun (Server Actions):
 - Halaman selain `/app/account` mengalihkan pengguna dengan `must_change_password = 1` ke `/app/account?wajib=1`.
 
 HMI (publik, tanpa login; barcode adalah gerbangnya, rate limit per IP):
-- `GET /api/hmi/lockers` → daftar loker dan status PLC untuk layar HMI.
+- `GET /api/hmi/lockers` → daftar loker dan status PLC untuk layar HMI, ditambah `doorWarning` (label loker yang pintunya terbuka lebih lama dari `DOOR_OPEN_WARN_S`, kosong bila tidak ada). Selama tidak kosong, `POST /api/hmi/scan` dijawab 423 `door_open` tanpa menghitung rate limit.
+- Environment/`plc_settings` tambahan: `DOOR_OPEN_WARN_S` (default 60, 10..3600) dan `DOOR_CLEAR_HOLD_S` (default 3, 0..60).
 - `GET /api/hmi/help` → kontak petugas.
 - `POST /api/hmi/scan` → scan barcode untuk Simpan atau Ambil (body maksimal 1024 byte).
 

@@ -104,11 +104,14 @@ curl http://192.168.1.10:3000/api/hmi/lockers
     { "id": "A01", "label": "LOKER-01", "state": "used" },
     { "id": "A02", "label": "LOKER-02", "state": "available" },
     { "id": "A05", "label": "LOKER-05", "state": "disabled" }
-  ]
+  ],
+  "doorWarning": []
 }
 ```
 
 `state`: `available` (kosong, bisa diberikan server saat Simpan), `used` (sedang dipakai, atau pintunya terbuka), `disabled` (dimatikan admin). Layar `/hmi` memanggilnya setiap 1 detik.
+
+`doorWarning`: daftar label loker yang pintunya terbuka terlalu lama, kosong bila tidak ada. Klien lama yang tidak membaca field ini tetap jalan. Selama tidak kosong, tampilkan layar peringatan dan jangan terima scan (lihat bagian Pintu belum tertutup di bawah).
 
 ### `GET /api/hmi/help`
 
@@ -183,8 +186,19 @@ Tampilkan `message`, lalu `hint` kalau tidak null. `chooseAgain: true` hanya bis
 | 409    | `conflict`          | "Semua loker sedang dipakai", "Loker itu baru saja dipakai orang lain. Pilih loker lain." (`chooseAgain: true`), "Kamu sudah menyimpan barang di LOKER-01. Pilih Ambil." |
 | 429    | `rate_limited`      | "Terlalu banyak percobaan, coba lagi sebentar lagi" (hanya untuk IP publik; dengan `Retry-After` kalau limit per IP)                                                                             |
 | 503    | `device_offline`    | "Perangkat loker sedang offline, coba lagi sebentar lagi"                                                                                                                 |
+| 423    | `door_open`         | "Ada pintu yang belum tertutup, mohon tutup dulu" (selama ada peringatan pintu; tidak menghabiskan rate limit)                                                           |
 
 Endpoint ini tidak punya proteksi CSRF karena memang publik dan tanpa cookie. Yang melindungi loker adalah barcode, jadi aturan "jangan expose ke internet publik" di atas berlaku juga untuk klien custom.
+
+## Pintu belum tertutup
+
+Pintu yang terbuka lebih lama dari `DOOR_OPEN_WARN_S` (default 60 detik, 10 sampai 3600) membuat layar HMI menampilkan "Ada pintu yang belum tertutup, mohon ditutup" dengan label lokernya. Selama itu HMI tidak bisa dipakai dan scan ditolak. Layar kembali normal setelah semua pintu terbaca tertutup, ditambah masa tahan `DOOR_CLEAR_HOLD_S` (default 3 detik, 0 sampai 60) supaya tidak berkedip.
+
+- Server: waktu pintu mulai terbuka disimpan per loker (`door_open_at`, `door_closed_at`), dihitung dari bacaan PLC yang sudah lolos filter `S7_DOOR_DEBOUNCE_MS`. Pintu yang pertama kali terbaca terbuka mulai dihitung saat itu, tidak dari waktu sebelumnya, dan tidak ada event palsu. Pintu `?` (PLC offline) tidak dihitung; pakai badge Offline yang sudah ada.
+- Pintu yang terbuka karena proses sah (Simpan, Ambil, Buka dari admin, Uji PLC) juga dihitung bila melewati batas.
+- Pintu yang ditutup lalu dibuka lagi dalam 60 detik, setelah terbuka minimal 10 detik, dihitung sebagai satu pembukaan yang sama.
+- Web `/hmi` dan HMI VB memakai field `doorWarning` yang sama. Saat peringatan mulai, layar yang sedang dipakai (scan, Bantuan) ditutup dan setelah peringatan hilang layar kembali ke Home.
+- Setelan `DOOR_OPEN_WARN_S` dan `DOOR_CLEAR_HOLD_S` dibaca dari tabel `plc_settings`, lalu environment, lalu default; nilai di luar rentang dianggap kosong. Tidak ada isian di halaman Sistem, dan perubahan berlaku tanpa restart.
 
 ## Troubleshooting
 

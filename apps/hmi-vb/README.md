@@ -95,6 +95,10 @@ Scanner harus bekerja sebagai **keyboard wedge**: mengetik kode lalu menekan **E
 
 Kalau server tidak bisa dijangkau, badge kuning **Offline, mencoba lagi** muncul di kanan atas. Tombol tetap bisa dipakai, tapi scan akan menampilkan "Koneksi ke sistem terputus, mencoba lagi". Badge hilang sendiri saat koneksi kembali.
 
+## Pintu belum tertutup
+
+Kalau satu pintu terbuka terlalu lama, server mengisi `doorWarning` di `GET /api/hmi/lockers`. HMI lalu menampilkan layar penuh "Ada pintu yang belum tertutup, mohon ditutup" dengan label loker (misalnya LOKER-03). Selama itu tombol, Bantuan, dan scanner tidak bekerja (server juga menolak scan dengan 423 `door_open`). Layar kembali ke Home sendiri setelah `doorWarning` kosong, yaitu setelah semua pintu tertutup dan masa tahan singkat di server. Kalau server tidak terjangkau, badge Offline muncul dan layar peringatan yang sedang tampil tetap tampil. Mock server: `--mode doorwarn` (atau `/__mode?set=doorwarn`).
+
 ## Troubleshooting
 
 **Badge Offline tidak pernah hilang.** Cek alamat di `hmi.ini` atau `--server`, cek web Loker jalan di PC server, lalu buka `http://<server>:3000/api/hmi/lockers` di browser PC HMI. Harus keluar JSON `{"lockers":[...]}`. Cek juga Windows Firewall di PC server untuk port 3000.
@@ -118,15 +122,15 @@ node apps\hmi-vb\tests\mock-server.mjs --port 3015
 apps\hmi-vb\bin\LokerHmi.exe --server http://127.0.0.1:3015 --windowed 800x480
 ```
 
-Barcode uji: `LKGOODSTORE1` (Simpan berhasil, server memberi A03), `LKGOODTAKE01` (Ambil berhasil), `LKUNKNOWN001` (tidak dikenal), `LKSLOW000001` (jawaban 3 detik). Ganti mode lewat `http://127.0.0.1:3015/__mode?set=full` (semua terpakai; scan Simpan dijawab 409 "Semua loker sedang dipakai"), `empty`, `down` (server seolah mati), atau `normal`.
+Barcode uji: `LKGOODSTORE1` (Simpan berhasil, server memberi A03), `LKGOODTAKE01` (Ambil berhasil), `LKUNKNOWN001` (tidak dikenal), `LKSLOW000001` (jawaban 3 detik). Ganti mode lewat `http://127.0.0.1:3015/__mode?set=full` (semua terpakai; scan Simpan dijawab 409 "Semua loker sedang dipakai"), `empty`, `down` (server seolah mati), `doorwarn` (layar peringatan pintu, semua scan dijawab 423), atau `normal`.
 
 ## API yang dipakai
 
-| Request                               | Jawaban                                                                                                                           |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/hmi/lockers`                | `{"lockers":[{"id","label","state":"available"\|"used"\|"disabled"}]}`, opsional `help` di dalamnya                               |
-| `GET /api/hmi/help`                   | `{"title","lines":[{"label","value","large"}]}`                                                                                   |
-| `POST /api/hmi/scan` `{code, intent}` | 200 `{"ok":true,"action","lockerId","lockerLabel","firstName","instruction"}` atau 4xx/5xx `{"ok":false,"code","message","hint"}` |
+| Request                               | Jawaban                                                                                                                              |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/hmi/lockers`                | `{"lockers":[{"id","label","state":"available"\|"used"\|"disabled"}]}`, opsional `help` dan `doorWarning` (daftar label) di dalamnya |
+| `GET /api/hmi/help`                   | `{"title","lines":[{"label","value","large"}]}`                                                                                      |
+| `POST /api/hmi/scan` `{code, intent}` | 200 `{"ok":true,"action","lockerId","lockerLabel","firstName","instruction"}` atau 4xx/5xx `{"ok":false,"code","message","hint"}`    |
 
 Timeout: 5 detik untuk status dan Bantuan, 10 detik untuk scan (sama dengan web). Bantuan diperbarui setiap 30 detik.
 

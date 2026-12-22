@@ -54,6 +54,10 @@ Aturannya:
 
 Hanya transisi nyata **terbuka lalu tertutup** yang dihitung. Pintu yang tidak pernah dibuka, atau pembacaan status "tidak diketahui", tidak mengubah apa pun. Pantulan saklar yang lebih pendek dari waktu filter (`S7_DOOR_DEBOUNCE_MS`, default 500 ms) disaring, dan setelah koneksi PLC putus, keadaan pintu dibandingkan dengan keadaan terakhir yang diketahui: terbuka sebelum putus dan tertutup sesudahnya tetap dihitung satu kali, pintu yang tidak berubah tidak menulis event. Kalau scan Simpan diulang saat tahap `depositing` (pintu macet), loker dibuka lagi. Kalau scan Ambil dilakukan saat `depositing`, diperlakukan sebagai Ambil.
 
+### Pintu terbuka terlalu lama
+
+Pintu yang terbuka lebih lama dari `DOOR_OPEN_WARN_S` (default 60 detik, 10 sampai 3600) membuat layar HMI menampilkan "Ada pintu yang belum tertutup, mohon ditutup" dengan label lokernya. Selama itu HMI tidak bisa dipakai dan scan ditolak. Layar kembali normal setelah semua pintu terbaca tertutup, ditambah masa tahan `DOOR_CLEAR_HOLD_S` (default 3 detik, 0 sampai 60) supaya tidak berkedip. Sumber waktunya kolom `lockers.door_open_at` dan `door_closed_at`; detail di [hmi.md](hmi.md).
+
 ## 5. Yang terjadi di dalam
 
 1. HMI mengirim `POST /api/hmi/scan` dengan `{code, intent}` (`store` atau `retrieve`).

@@ -198,6 +198,8 @@ Di halaman Sistem (kartu PLC connection, Save and restart) atau di `apps\web\.en
 | `S7_PULSE_MS` | `500` | Lama bit perintah ditahan 1 (50 sampai 10000) |
 | `S7_DOOR_DEBOUNCE_MS` | `500` | Perubahan pintu dihitung setelah dibaca sama selama ini, supaya pantulan saklar tidak jadi event palsu (0 sampai 5000, 0 = mati) |
 | `S7_TIMEOUT_MS` | `2000` | Batas waktu tiap connect, baca, dan tulis |
+| `DOOR_OPEN_WARN_S` | `60` | Pintu terbuka selama ini membuat HMI menampilkan peringatan dan menolak scan (10 sampai 3600). Dibaca langsung, tanpa restart; tidak ada di halaman Sistem |
+| `DOOR_CLEAR_HOLD_S` | `3` | Peringatan hilang setelah semua pintu tertutup selama ini (0 sampai 60) |
 | `POLL_MS` | `200` | Interval satu pertukaran (baca `MB20` dan `MB21`) |
 
 Keempat nomor byte harus berbeda (0 sampai 65534). Pengaturan lama `S7_DB`, `S7_CMD_OFFSET`, `S7_FB_OFFSET` (protokol data block) tidak dibaca lagi: baris yang tersimpan di halaman Sistem diabaikan dan dihapus saat Save berikutnya, variabel di `.env` boleh dihapus.
@@ -249,6 +251,7 @@ Slot s = kolom slot loker (0 sampai 5, loker n = s + 1).
 | Disk penuh | SQLite gagal menulis, web menjawab error. | Hapus backup lama dan log di `data\`. |
 | SMTP mati | Lupa password menampilkan "Email gagal dikirim", alert PLC hanya tercatat di log. Fungsi loker tidak terpengaruh. | Cek server SMTP dan isian `SMTP_*`. |
 | Pintu tidak pernah tertutup, atau sensor pintu rusak | Tahap tertahan di Menyimpan atau Mengambil; monitor menampilkan loker itu di Perlu perhatian. Tidak ada batas waktu yang melepasnya. | Tutup pintunya. Kalau sensor rusak atau pengguna sudah pergi: Lepas di Kelola, lalu Nonaktifkan sampai diperbaiki. |
+| Pintu terbuka lebih dari `DOOR_OPEN_WARN_S` | Layar HMI (web dan VB) menampilkan "Ada pintu yang belum tertutup, mohon ditutup" dengan label loker, scan ditolak (423 `door_open`), dan tabel Kelola menandai "Pintu belum tertutup". Hilang sendiri setelah semua pintu tertutup stabil. | Tutup pintunya. Kalau sensor rusak: Nonaktifkan loker itu tidak menghilangkan peringatan, perbaiki sensornya atau atur ulang alamat pintu. |
 | Barcode pengguna hilang atau dipakai orang lain | Siapa pun yang memegang barcode itu bisa scan Ambil. | Barcode baru di tab Pengguna; yang lama langsung mati. |
 | Jam PC salah | Sesi habis terlalu cepat atau lambat, waktu di audit dan monitor salah. | Cek `w32tm /query /status`. |
 
