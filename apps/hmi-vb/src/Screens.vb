@@ -82,6 +82,8 @@ Public NotInheritable Class ScreenPainter
                 PaintResult(content, state.Outcome)
             Case ScreenName.Fault
                 PaintFault(content, state.Message, state.Hint)
+            Case ScreenName.DoorOpen
+                PaintDoorOpen(content, state.DoorWarning)
         End Select
     End Sub
 
@@ -221,6 +223,34 @@ Public NotInheritable Class ScreenPainter
     Private Sub PaintFault(content As RectangleF, message As String, hint As String)
         TextColumn(content, Nothing, message, hint, "Kembali", ButtonKind.Primary, ActCancel, "Bantuan", True,
                    Sz(MinTouch, 11))
+    End Sub
+
+    ''' <summary>A door stayed open: icon, the sentence and the locker labels, centred, no buttons.</summary>
+    Private Sub PaintDoorOpen(content As RectangleF, labels As IList(Of String))
+        Const Sentence As String = "Ada pintu yang belum tertutup, mohon ditutup"
+        Dim names = String.Join(", ", labels)
+        Dim scale = 1.0F
+        Dim headF, nameF As Font
+        Dim icon, hh, nh, total As Single
+        Do
+            icon = Sz(56, 16) * scale
+            headF = GetFont(Palette.FontBody, HeadlinePx * scale, FontStyle.Bold)
+            nameF = FitFont(names, Palette.FontBlack, HeroPx * scale, FontStyle.Regular,
+                            New SizeF(content.Width, content.Height), True)
+            hh = TextHeight(Sentence, headF, content.Width)
+            nh = TextHeight(names, nameF, content.Width)
+            total = icon + Gap + hh + Gap + nh
+            If total <= content.Height OrElse scale < 0.4F Then Exit Do
+            scale *= 0.92F
+        Loop
+        Dim y = content.Top + Math.Max(0, (content.Height - total) / 2)
+        DrawWarning(New RectangleF(content.Left + (content.Width - icon) / 2, y, icon, icon))
+        y += icon + Gap
+        DrawText(Sentence, headF, Palette.Foreground, New RectangleF(content.Left, y, content.Width, hh + 2),
+                 StringAlignment.Center, StringAlignment.Near, True)
+        y += hh + Gap
+        DrawText(names, nameF, Palette.Foreground, New RectangleF(content.Left, y, content.Width, nh + 2),
+                 StringAlignment.Center, StringAlignment.Near, True)
     End Sub
 
     ''' <summary>

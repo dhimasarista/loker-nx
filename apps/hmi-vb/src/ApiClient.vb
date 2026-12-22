@@ -1,7 +1,7 @@
 ' HTTP client of the public HMI API. Calls are blocking and meant to run on a
 ' background thread; the parsers are shared so the tests can feed them JSON.
 '
-'   GET  /api/hmi/lockers -> {lockers:[{id,label,state}], help?}
+'   GET  /api/hmi/lockers -> {lockers:[{id,label,state}], doorWarning?:[label], help?}
 '   GET  /api/hmi/help    -> {title, lines:[{label,value,large}]}
 '   POST /api/hmi/scan    {code, intent}  (Simpan: the server picks a random free locker)
 '        200 {ok:true, action, lockerId, lockerLabel, firstName, instruction}
@@ -17,10 +17,13 @@ Public NotInheritable Class LockersResult
     Public ReadOnly Lockers As List(Of LockerCell)
     ''' <summary>Help block sent along with the lockers, or Nothing.</summary>
     Public ReadOnly Help As HelpInfo
+    ''' <summary>Labels of lockers whose door stays open; empty when the field is absent.</summary>
+    Public ReadOnly DoorWarning As List(Of String)
 
-    Public Sub New(lockers As List(Of LockerCell), help As HelpInfo)
+    Public Sub New(lockers As List(Of LockerCell), help As HelpInfo, Optional doorWarning As List(Of String) = Nothing)
         Me.Lockers = lockers
         Me.Help = help
+        Me.DoorWarning = If(doorWarning, New List(Of String)())
     End Sub
 End Class
 
@@ -172,7 +175,15 @@ Public NotInheritable Class ApiClient
             Dim label = If(Text(item, "label"), id)
             cells.Add(New LockerCell(id, label, ParseState(Text(item, "state"))))
         Next
-        Return New LockersResult(cells, ParseHelp(Field(root, "help")))
+        Dim warned As New List(Of String)()
+        Dim warnItems = TryCast(Field(root, "doorWarning"), Object())
+        If warnItems IsNot Nothing Then
+            For Each item In warnItems
+                Dim label = TryCast(item, String)
+                If Not String.IsNullOrWhiteSpace(label) Then warned.Add(label.Trim())
+            Next
+        End If
+        Return New LockersResult(cells, ParseHelp(Field(root, "help")), warned)
     End Function
 
     Public Shared Function ParseHelp(obj As Object) As HelpInfo

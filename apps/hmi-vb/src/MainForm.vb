@@ -249,7 +249,7 @@ Public NotInheritable Class MainForm
             ElseIf result Is Nothing Then
                 _flow.Offline()
             Else
-                _flow.Lockers(result.Lockers)
+                _flow.Lockers(result.Lockers, result.DoorWarning)
                 If result.Help IsNot Nothing Then SetHelp(result.Help)
             End If
         Catch ex As Exception

@@ -1,5 +1,5 @@
 // Mock of the public HMI API for testing LokerHmi.exe without the web app.
-// Run: node tests/mock-server.mjs [--port 3015] [--mode normal|full|empty|down]
+// Run: node tests/mock-server.mjs [--port 3015] [--mode normal|full|empty|down|doorwarn]
 // The HMI never sends a locker: on store the server picks one (here always A03).
 // Scenarios by barcode:
 //   LKGOODSTORE1  store -> assigns A03
@@ -7,7 +7,9 @@
 //   LKUNKNOWN001  404 "Barcode tidak dikenal"
 //   LKSLOW000001  answers after 3 s (shows "Memeriksa...")
 // In mode full a store scan answers 409 "Semua loker sedang dipakai".
-// Mode can be switched at runtime: GET /__mode?set=full (or normal, empty, down).
+// In mode doorwarn the lockers carry doorWarning ["LOKER-03"] and every scan
+// answers 423 door_open, as the server does while a door stays open.
+// Mode can be switched at runtime: GET /__mode?set=full (or normal, empty, down, doorwarn).
 import { createServer } from "node:http";
 
 const args = process.argv.slice(2);
@@ -88,6 +90,14 @@ function allFull(res) {
 }
 
 function scan(res, body) {
+  if (mode === "doorwarn") {
+    return fail(
+      res,
+      423,
+      "door_open",
+      "Ada pintu yang belum tertutup, mohon tutup dulu",
+    );
+  }
   const { code, intent } = body ?? {};
   if (typeof code !== "string" || code.trim() === "") {
     return fail(res, 400, "validation_failed", "Barcode tidak terbaca");
@@ -138,7 +148,10 @@ const server = createServer((req, res) => {
     return;
   }
   if (req.method === "GET" && url.pathname === "/api/hmi/lockers") {
-    return send(res, 200, { lockers: lockers() });
+    return send(res, 200, {
+      lockers: lockers(),
+      doorWarning: mode === "doorwarn" ? ["LOKER-03"] : [],
+    });
   }
   if (req.method === "GET" && url.pathname === "/api/hmi/help") {
     return send(res, 200, HELP);

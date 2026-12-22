@@ -15,6 +15,8 @@ Public Enum ScreenName
     Scan
     Result
     Fault
+    ''' <summary>A door stayed open: nothing else works until every door is shut.</summary>
+    DoorOpen
 End Enum
 
 Public Enum ScanIntent
@@ -42,6 +44,7 @@ Public NotInheritable Class HmiState
     Private _help As Boolean
     Private _helpSince As Long
     Private _lockers As ReadOnlyCollection(Of LockerCell)
+    Private _doorWarning As ReadOnlyCollection(Of String) = New ReadOnlyCollection(Of String)(New List(Of String)())
     Private _online As Boolean = True
 
     Public Sub New(lockers As IEnumerable(Of LockerCell), now As Long)
@@ -101,6 +104,12 @@ Public NotInheritable Class HmiState
             Return _lockers
         End Get
     End Property
+    ''' <summary>Labels of the lockers whose door stays open; empty = no warning.</summary>
+    Public ReadOnly Property DoorWarning As ReadOnlyCollection(Of String)
+        Get
+            Return _doorWarning
+        End Get
+    End Property
     ''' <summary>False after a failed status poll, until the next one succeeds.</summary>
     Public ReadOnly Property Online As Boolean
         Get
@@ -119,6 +128,8 @@ Public NotInheritable Class HmiState
     ''' <summary>How long the current screen may stay; Nothing = forever.</summary>
     Public Function TimeoutMs() As Integer?
         Select Case _screen
+            Case ScreenName.DoorOpen
+                Return Nothing
             Case ScreenName.Scan
                 If _pending Then Return Nothing
                 Return ScanIdleMs
@@ -158,10 +169,23 @@ Public NotInheritable Class HmiState
 
     ' ---- transitions ----------------------------------------------------------
 
-    Friend Function OnLockers(lockers As IEnumerable(Of LockerCell)) As HmiState
+    ''' <summary>
+    ''' A poll answer. A warning that starts drops whatever was on screen (Bantuan
+    ''' too) for the warning screen; when it is gone the screen is Home again.
+    ''' </summary>
+    Friend Function OnLockers(lockers As IEnumerable(Of LockerCell), doorWarning As IEnumerable(Of String),
+                              now As Long) As HmiState
         Dim s = Copy()
         s._lockers = Freeze(lockers)
+        s._doorWarning = New ReadOnlyCollection(Of String)(
+            If(doorWarning, New List(Of String)()).Where(Function(l) Not String.IsNullOrWhiteSpace(l)).ToList())
         s._online = True
+        If s._doorWarning.Count > 0 Then
+            If _screen = ScreenName.DoorOpen Then Return s
+            s._help = False
+            Return s.Go(ScreenName.DoorOpen, now)
+        End If
+        If _screen = ScreenName.DoorOpen Then Return s.Go(ScreenName.Home, now)
         Return s
     End Function
 
@@ -189,7 +213,7 @@ Public NotInheritable Class HmiState
     End Function
 
     Friend Function OnCancel(now As Long) As HmiState
-        If _screen = ScreenName.Home Then Return Me
+        If _screen = ScreenName.Home OrElse _screen = ScreenName.DoorOpen Then Return Me
         If _screen = ScreenName.Scan AndAlso _pending Then Return Me
         Return Go(ScreenName.Home, now)
     End Function
@@ -231,6 +255,7 @@ Public NotInheritable Class HmiState
 
     Friend Function OnHelp(open As Boolean, now As Long) As HmiState
         If _help = open Then Return Me
+        If open AndAlso _screen = ScreenName.DoorOpen Then Return Me
         Dim s = Copy()
         s._help = open
         If open Then s._helpSince = now
@@ -262,8 +287,8 @@ Public NotInheritable Class HmiFlow
         RaiseEvent StateChanged(Me, EventArgs.Empty)
     End Sub
 
-    Public Sub Lockers(list As IEnumerable(Of LockerCell))
-        Apply(_state.OnLockers(list))
+    Public Sub Lockers(list As IEnumerable(Of LockerCell), Optional doorWarning As IEnumerable(Of String) = Nothing)
+        Apply(_state.OnLockers(list, doorWarning, _clock()))
     End Sub
 
     Public Sub Offline()
