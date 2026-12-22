@@ -34,7 +34,7 @@ Domain publik: `simas-loker.web.id`. Tunnel dipasang sebagai service `Cloudflare
 .\install-guard.ps1    # terapkan lagi delayed start, restart actions, dependency; nama service tetap Cloudflared
 ```
 
-`service install` membuat ulang service dan menimpa `C:\ProgramData\cloudflared	oken`, jadi pengaturan layer 1 hilang dan harus dipasang lagi dengan `install-guard.ps1`. Nama service tetap `Cloudflared`, jadi guard tidak perlu diubah.
+`service install` membuat ulang service dan menimpa `C:\ProgramData\cloudflared\token`, jadi pengaturan layer 1 hilang dan harus dipasang lagi dengan `install-guard.ps1`. Nama service tetap `Cloudflared`, jadi guard tidak perlu diubah.
 
 Langkah di dashboard Cloudflare (dilakukan pemilik akun, tidak bisa lewat server): Zero Trust > Networks > Tunnels > pilih tunnel > Public Hostname > Add: hostname `simas-loker.web.id`, Service type `HTTP`, URL `localhost:3000`. Pastikan zona `simas-loker.web.id` aktif di Cloudflare; hostname itu otomatis membuat record DNS CNAME ke tunnel.
 
