@@ -215,7 +215,7 @@ Public Module FlowTests
             flow.Store()
             flow.Submit()
             flow.Reply(ScanReply.NoAnswer())
-            Check(flow.State.Screen = ScreenName.Fault AndAlso flow.State.Message = "Belum ada jawaban dari server", "timeout error")
+            Check(flow.State.Screen = ScreenName.Fault AndAlso flow.State.Message = "Belum ada jawaban dari sistem", "timeout error")
         End Sub)
 
         Test("other failures show the error screen with message and hint", Sub()
@@ -239,7 +239,7 @@ Public Module FlowTests
             flow.Submit()
             flow.Reply(ScanReply.Offline())
             Check(flow.State.Screen = ScreenName.Fault, "error screen")
-            Check(flow.State.Message = "Perangkat loker sedang offline, coba lagi sebentar lagi", "offline message")
+            Check(flow.State.Message = "Koneksi ke sistem terputus, mencoba lagi", "offline message")
             flow.Lockers(SixLockers())
             Check(flow.State.Online, "recovered")
         End Sub)

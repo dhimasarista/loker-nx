@@ -133,13 +133,13 @@ Public NotInheritable Class ScanReply
     ''' time, so the locker may already be open: say so instead of "offline".
     ''' </summary>
     Public Shared Function NoAnswer() As ScanReply
-        Return Failure("timeout", "Belum ada jawaban dari server",
+        Return Failure("timeout", "Belum ada jawaban dari sistem",
                        "Cek loker dulu sebelum scan lagi. Kalau masih gagal, tekan Bantuan.")
     End Function
 
     ''' <summary>The server could not be reached at all.</summary>
     Public Shared Function Offline() As ScanReply
-        Return Failure("offline", "Perangkat loker sedang offline, coba lagi sebentar lagi",
+        Return Failure("offline", "Koneksi ke sistem terputus, mencoba lagi",
                        "Kalau masih gagal, tekan Bantuan.")
     End Function
 End Class

@@ -93,7 +93,7 @@ Scanner harus bekerja sebagai **keyboard wedge**: mengetik kode lalu menekan **E
 
 ## Offline
 
-Kalau server tidak bisa dijangkau, badge kuning **Offline, mencoba lagi** muncul di kanan atas. Tombol tetap bisa dipakai, tapi scan akan menampilkan "Perangkat loker sedang offline, coba lagi sebentar lagi". Badge hilang sendiri saat koneksi kembali.
+Kalau server tidak bisa dijangkau, badge kuning **Offline, mencoba lagi** muncul di kanan atas. Tombol tetap bisa dipakai, tapi scan akan menampilkan "Koneksi ke sistem terputus, mencoba lagi". Badge hilang sendiri saat koneksi kembali.
 
 ## Troubleshooting
 

@@ -61,7 +61,7 @@ const full: HmiScanReply = {
 const offline: HmiScanReply = {
   ok: false,
   code: "internal",
-  message: "Tidak terhubung ke server",
+  message: "Koneksi ke sistem terputus, mencoba lagi",
   hint: "Coba lagi sebentar lagi. Kalau masih gagal, tekan Bantuan.",
   chooseAgain: false,
 };

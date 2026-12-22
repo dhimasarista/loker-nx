@@ -39,7 +39,7 @@ const HELP_POLL_MS = 30_000;
 const NO_CONNECTION: HmiScanReply = {
   ok: false,
   code: "internal",
-  message: "Tidak terhubung ke server",
+  message: "Koneksi ke sistem terputus, mencoba lagi",
   hint: "Coba lagi sebentar lagi. Kalau masih gagal, tekan Bantuan.",
   chooseAgain: false,
 };
