@@ -251,4 +251,4 @@ sungguhan, termasuk penolakan scan saat PLC offline.
 - Layar HMI & scanner: [hmi.md](hmi.md)
 - Spesifikasi PLC untuk programmer: [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) + program [plc/](plc/)
 - Panduan deploy: [deploy-pm2.md](deploy-pm2.md), [deploy-windows-pm2.md](deploy-windows-pm2.md)
-- Kontrak runtime: [superpowers/specs/2026-12-05-runtime-contract.md](superpowers/specs/2026-12-05-runtime-contract.md)
+- Kontrak runtime: [runtime-contract.md](runtime-contract.md)

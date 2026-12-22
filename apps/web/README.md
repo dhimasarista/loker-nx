@@ -2,7 +2,7 @@
 
 Web fullstack loker-nx: UI pengguna dan admin, API, auth. Berasal dari starter `archmage-blackcorp-next-starter` (Next.js 16, React 19, Tailwind v4, shadcn/ui).
 
-Halaman utama: `/login` (masuk dan daftar), `/app/dashboard` (Status untuk pengguna: barcode Code 128, cara pakai, loker dan tahapnya; monitor untuk admin), `/app/account`, `/app/admin` (Kelola) dan `/app/system` (Sistem). Layar HMI di lokasi ada di `/hmi` (lihat `docs/hmi.md`). Kontrak HTTP, cookie, dan SSE ada di `docs/superpowers/specs/2026-12-05-runtime-contract.md`.
+Halaman utama: `/login` (masuk dan daftar), `/app/dashboard` (Status untuk pengguna: barcode Code 128, cara pakai, loker dan tahapnya; monitor untuk admin), `/app/account`, `/app/admin` (Kelola) dan `/app/system` (Sistem). Layar HMI di lokasi ada di `/hmi` (lihat `docs/hmi.md`). Kontrak HTTP, cookie, dan SSE ada di `docs/runtime-contract.md`.
 
 ## Menjalankan
 

@@ -473,6 +473,6 @@ Ambil identik: intent `retrieve` → `retrieving`, bit MB11, penutupan pintu ber
 
 ## Tautan dokumen lanjutan
 
-- Kontrak runtime formal: [superpowers/specs/2026-12-05-runtime-contract.md](superpowers/specs/2026-12-05-runtime-contract.md)
+- Kontrak runtime formal: [runtime-contract.md](runtime-contract.md)
 - Register PLC untuk programmer: [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md), program [plc/](plc/)
 - Operasional & commissioning: [operasional.md](operasional.md) · HMI & scanner: [hmi.md](hmi.md)

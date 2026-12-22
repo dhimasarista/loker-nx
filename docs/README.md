@@ -7,7 +7,7 @@ Indeks singkat. Semua dokumen berbahasa Indonesia.
 - [ringkasan-untuk-klien.md](ringkasan-untuk-klien.md): ringkasan non-teknis untuk klien (fungsi, peran, keamanan, status).
 - [cara-kerja.md](cara-kerja.md): komponen, alur pengguna, tahap penyimpanan, komunikasi PLC.
 - [cara-kerja-kode.md](cara-kerja-kode.md): logika kode untuk developer (boot, request, state machine, loop PLC, realtime).
-- [superpowers/specs/2026-12-05-runtime-contract.md](superpowers/specs/2026-12-05-runtime-contract.md): kontrak runtime (database, environment, proses). Path tetap karena dirujuk dari kode.
+- [runtime-contract.md](runtime-contract.md): kontrak runtime (database, environment, proses).
 
 ## PLC
 
