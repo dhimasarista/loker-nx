@@ -4,8 +4,6 @@ import {
   Cpu,
   LayoutGrid,
   Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
   SlidersHorizontal,
   Sun,
   UserRound,
@@ -14,11 +12,10 @@ import {
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
 import { Logo } from "@/components/logo";
+import { useRail } from "@/components/rail-context";
 import { useWallMode } from "@/components/use-wall-mode";
 import type { Identity } from "@/lib/identity";
-import { RAIL_COOKIE } from "@/lib/rail";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
@@ -50,7 +47,7 @@ const RAIL_FOCUS =
   "outline-none focus-visible:ring-2 focus-visible:ring-hero-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-hero";
 
 /** Users land on their barcode and locker status; admins on the monitor. */
-function itemsFor(role: Identity["role"]): readonly NavItem[] {
+export function itemsFor(role: Identity["role"]): readonly NavItem[] {
   return MENU.filter((item) => !item.adminOnly || role === "admin").map(
     (item) =>
       role !== "admin" && item.url === "/app/dashboard"
@@ -59,30 +56,31 @@ function itemsFor(role: Identity["role"]): readonly NavItem[] {
   );
 }
 
-function isActive(pathname: string, url: string): boolean {
+export function isActive(pathname: string, url: string): boolean {
   return pathname === url || pathname.startsWith(`${url}/`);
 }
-
-const YEAR_SECONDS = 60 * 60 * 24 * 365;
 
 /**
  * Icon over label (collapsed rail, bottom bar) or icon beside label
  * (expanded rail); the active item is a filled light block on the dark rail.
  */
-function NavLink({
+export function NavLink({
   item,
   active,
   row = false,
   className,
+  onNavigate,
 }: {
   item: NavItem;
   active: boolean;
   row?: boolean;
   className?: string;
+  onNavigate?: () => void;
 }) {
   return (
     <Link
       href={item.url}
+      onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
         "flex items-center justify-center rounded-lg font-medium transition-colors",
@@ -100,7 +98,7 @@ function NavLink({
   );
 }
 
-function ThemeButton({ row }: { row: boolean }) {
+export function ThemeButton({ row }: { row: boolean }) {
   const { theme, resolvedTheme, setTheme } = useTheme();
   const current = theme === "system" ? resolvedTheme : theme;
   const dark = current === "dark";
@@ -131,28 +129,15 @@ function ThemeButton({ row }: { row: boolean }) {
 
 /**
  * Desktop navigation on md and up: a dark rail the user can collapse to icons
- * (5.5rem) or expand to icons with labels (15rem). The choice is kept in a
- * cookie so a reload does not flip it.
+ * (5.5rem) or expand to icons with labels (15rem). The button for it lives in
+ * the header; the choice is kept by RailProvider.
  */
-export function AppSidebar({
-  user,
-  initialOpen,
-}: {
-  user: Identity;
-  initialOpen: boolean;
-}) {
+export function AppSidebar({ user }: { user: Identity }) {
   const pathname = usePathname();
   const wall = useWallMode(user.role);
-  const [open, setOpen] = useState(initialOpen);
+  const { open } = useRail();
   if (wall) return null;
 
-  function toggle() {
-    const next = !open;
-    setOpen(next);
-    document.cookie = `${RAIL_COOKIE}=${next ? "open" : "closed"}; path=/; max-age=${YEAR_SECONDS}; samesite=lax`;
-  }
-
-  const ToggleIcon = open ? PanelLeftClose : PanelLeftOpen;
   return (
     <div
       className={cn(
@@ -168,10 +153,7 @@ export function AppSidebar({
         )}
       >
         <div
-          className={cn(
-            "flex items-center",
-            open ? "justify-between pl-2" : "flex-col gap-3",
-          )}
+          className={cn("flex items-center", open ? "pl-2" : "justify-center")}
         >
           <Link
             href="/app/dashboard"
@@ -187,18 +169,6 @@ export function AppSidebar({
               className={open ? "text-2xl" : "text-4xl"}
             />
           </Link>
-          <button
-            type="button"
-            onClick={toggle}
-            aria-expanded={open}
-            aria-label={open ? "Ciutkan menu" : "Lebarkan menu"}
-            className={cn(
-              "flex size-11 items-center justify-center rounded-lg text-hero-muted transition-colors hover:bg-hero-raised hover:text-hero-foreground",
-              RAIL_FOCUS,
-            )}
-          >
-            <ToggleIcon aria-hidden className="size-5" strokeWidth={2.25} />
-          </button>
         </div>
         <ul className={cn("flex flex-col gap-1.5", open && "w-full")}>
           {itemsFor(user.role).map((item) => (

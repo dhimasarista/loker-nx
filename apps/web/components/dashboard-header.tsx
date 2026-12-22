@@ -4,6 +4,7 @@ import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { ModeToggle } from "@/components/mode-toggle";
 import { Logo } from "@/components/logo";
+import { MobileMenu, RailToggle } from "@/components/rail-toggle";
 import { Button } from "@/components/ui/button";
 import { useWallMode } from "@/components/use-wall-mode";
 import { logoutAction } from "@/lib/actions/auth-actions";
@@ -11,24 +12,29 @@ import { initials, type Identity } from "@/lib/identity";
 import { ROLE_LABEL } from "@/lib/labels";
 
 /**
- * Utility bar: the compact profile and Keluar. On phones it also carries the
- * logo and the theme button, which live in the rail on
- * wider screens.
+ * Top bar: the menu button on the left (narrows the rail, or opens the drawer
+ * on a phone), the compact profile and Keluar on the right. On phones it also
+ * carries the logo and the theme button, which live in the rail on wider
+ * screens.
  */
 export function DashboardHeader({ user }: { user: Identity }) {
   const wall = useWallMode(user.role);
   if (wall) return null;
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b bg-background px-4 sm:px-6 md:justify-end lg:px-10">
-      <Link
-        href="/app/dashboard"
-        className="flex min-h-11 items-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none md:hidden"
-      >
-        <Logo className="text-2xl" />
-      </Link>
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b bg-background px-3 sm:gap-3 sm:px-6 lg:px-10">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+        <RailToggle />
+        <Link
+          href="/app/dashboard"
+          className="flex min-h-11 items-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none md:hidden"
+        >
+          <Logo className="text-xl whitespace-nowrap min-[400px]:text-2xl" />
+        </Link>
+      </div>
+      <MobileMenu role={user.role} />
 
-      <div className="flex items-center gap-2 sm:gap-4">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-4">
         <div className="flex items-center gap-2 md:hidden">
           <ModeToggle />
         </div>
@@ -52,7 +58,7 @@ export function DashboardHeader({ user }: { user: Identity }) {
           </span>
         </div>
         <form action={logoutAction}>
-          <Button type="submit" variant="outline" className="h-10">
+          <Button type="submit" variant="outline" className="h-10 px-3">
             <LogOut aria-hidden />
             <span>Keluar</span>
           </Button>
