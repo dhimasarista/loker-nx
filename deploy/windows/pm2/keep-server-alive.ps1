@@ -89,7 +89,8 @@ function Get-Pm2Status([string]$JlistOutput, [string]$Name) {
         # Skip banner lines such as '[PM2] Spawning ...': the JSON starts at '[{' or '[]'.
         $m = [regex]::Match($JlistOutput, '\[\s*[\{\]]')
         if (-not $m.Success) { return '' }
-        $text = $JlistOutput.Substring($m.Index)
+        # Also drop a trailing '[PM2] ...' banner printed after the JSON.
+        $text = [regex]::Replace($JlistOutput.Substring($m.Index), '(\r?\n\s*\[PM2\][^\r\n]*)+\s*$', '')
         if ($PSVersionTable.PSVersion.Major -ge 6) {
             $list = $text | ConvertFrom-Json -AsHashtable
         } else {
@@ -159,6 +160,12 @@ function Invoke-SelfTest {
     Assert-Eq 'stopped' (Get-Pm2Status (& $mk 'loker-web' 'stopped') 'loker-web') 'stopped, duplicate-case env keys'
     Assert-Eq ''        (Get-Pm2Status (& $mk 'other' 'online') 'loker-web')      'other process only'
     Assert-Eq 'online'  (Get-Pm2Status ("[PM2] Spawning daemon`n" + (& $mk 'loker-web' 'online')) 'loker-web') 'banner before the JSON'
+    # Realistic jlist: two processes, Windows paths with escaped backslashes, unicode, Path/PATH, a trailing banner.
+    $real = '[{"pid":4120,"name":"loker-web","pm2_env":{"PATH":"C:\\Windows","Path":"C:\\Program Files\\nodejs","pm_cwd":"C:\\loker-app\\current\\apps\\web","NAME":"Dh\u00edmas","status":"online","restart_time":2,"env":{"Path":"x","PATH":"y"}}},{"pid":0,"name":"other","pm2_env":{"status":"stopped"}}]' + "`n[PM2] done"
+    Assert-Eq 'online'  (Get-Pm2Status $real 'loker-web')                         'realistic jlist, Windows paths and trailing banner'
+    Assert-Eq 'stopped' (Get-Pm2Status $real 'other')                             'realistic jlist, second process'
+    $big = '[{"pid":1,"name":"loker-web","pm2_env":{"blob":"' + ('x' * 400000) + '","status":"online"}}]'
+    Assert-Eq 'online'  (Get-Pm2Status $big 'loker-web')                          'large output (400 KB)'
     Assert-Eq ''        (Get-Pm2Status '[]' 'loker-web')                          'empty list'
     Assert-Eq ''        (Get-Pm2Status 'garbage' 'loker-web')                     'not JSON'
     Assert-Eq ''        (Get-Pm2Status '[{"name":"loker-web"}' 'loker-web')       'truncated JSON'
