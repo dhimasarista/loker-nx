@@ -51,7 +51,7 @@ export function RewireDialog({
           </Button>
         </DialogTrigger>
         <DialogContent>
-          <form action={formAction} className="grid gap-4">
+          <form action={formAction} className="grid gap-4" noValidate>
             <DialogHeader>
               <DialogTitle>Slot {lockerLabel}</DialogTitle>
             </DialogHeader>

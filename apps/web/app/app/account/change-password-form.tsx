@@ -25,6 +25,7 @@ export function ChangePasswordForm() {
     <form
       ref={form}
       action={formAction}
+      noValidate
       aria-labelledby="password-title"
       className="overflow-hidden rounded-xl border bg-card"
     >

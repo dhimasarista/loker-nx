@@ -31,7 +31,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   }
 
   return (
-    <form action={formAction} className="grid gap-3">
+    <form action={formAction} className="grid gap-3" noValidate>
       <input type="hidden" name="token" value={token} />
       <AuthField
         id="reset-password"

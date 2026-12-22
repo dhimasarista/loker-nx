@@ -18,7 +18,7 @@ export function ForgotPasswordForm() {
   );
 
   return (
-    <form action={formAction} className="grid gap-3">
+    <form action={formAction} className="grid gap-3" noValidate>
       <AuthField
         id="forgot-email"
         name="email"
