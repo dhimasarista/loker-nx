@@ -18,7 +18,7 @@ Semua variabel server dibaca dari `apps/web/.env` (contoh di `apps/web/.env.exam
 | `LOKER_DB_PATH` | web, PLC runtime | Lokasi file SQLite |
 | `PUBLIC_BASE_URL` | web | URL yang dibuka HP, mis. `http://192.168.1.10:3000` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | web | Admin awal, dibuat saat start bila belum ada |
-| `SEED_LOCKERS` | web | Jumlah loker A01..An (coil dan door input 0..n-1) untuk database yang belum punya loker (default 6). Database yang sudah berisi tidak disentuh |
+| `SEED_LOCKERS` | web | Jumlah loker A01..An (nomor slot 0..n-1, dipakai untuk bit perintah dan bit pintu) untuk database yang belum punya loker (default 6). Database yang sudah berisi tidak disentuh |
 | `DRIVER` | PLC runtime | `simulated` (default) atau `s7` (loker-nx = S7 client, menyambung ke PLC Siemens di port 102 dan memakai bit Merker, tanpa data block). Tidak ada mode yang membuka port TCP |
 | `POLL_MS` | PLC runtime | Interval polling, default 200 |
 | `SIM_AUTO_CLOSE_MS` | PLC runtime | Simulator menutup pintu otomatis setelah N ms (default 5000, 0 = tidak) |
@@ -42,7 +42,7 @@ Pengguna (cookie sesi `loker_session`, httpOnly, SameSite=Lax):
 - Form login, daftar, pakai, lepas, keluar, dan aksi admin memakai Server Actions.
 
 Admin, halaman `/app/system` (sesi dengan role admin):
-- `POST /api/system/io` dengan body `{ "kind": "write_coil", "address": n }` atau `{ "kind": "read_inputs", "address": n, "count": 1..64 }`. Wajib Origin sama dengan host dan PLC loop berjalan (heartbeat segar). Jawaban 202 `{ "id" }`. Permintaan disimpan di tabel `io_requests` dengan TTL 10 detik. Hanya `write_coil` yang dicatat di audit (`io_write_coil`).
+- `POST /api/system/io` dengan body `{ "kind": "write_coil", "address": n }` atau `{ "kind": "read_inputs", "address": n, "count": 1..64 }`. Wajib Origin sama dengan host dan PLC loop berjalan (heartbeat segar). Jawaban 202 `{ "id" }`. Permintaan disimpan di tabel `io_requests` dengan TTL 10 detik. Hanya `write_coil` yang dicatat di audit (`io_write_coil`). Nama `write_coil` dan `read_inputs` adalah nama lama yang dipertahankan; di S7 artinya pulse bit Merker perintah slot dan baca bit Merker pintu slot (bukan coil Modbus), dan `address` adalah nomor slot.
 - `GET /api/system/io/{id}` → `{ id, kind, address, count, status: pending|done|failed|expired, values: boolean[] | null, error }`.
 - Ubah alamat loker (`updateLockerAddress`, audit `locker_rewire`) memakai Server Action.
 
@@ -103,7 +103,7 @@ Loop tiap `POLL_MS`:
 4. `takePendingIoRequests` → jalankan per slot register (`write_coil` = satu pulse perintah slot itu (simpan bila kosong, ambil bila terisi), `read_inputs` = bit pintu slot dari `MB20` terakhir; di simulator: buka loker slot itu dan baca pintu simulasi), lalu `finishIoRequest`. Nama kind adalah nilai tersimpan dari versi pertama. Dijalankan paling akhir supaya tidak menunda pintu pengguna. Permintaan yang sudah selesai dihapus setelah 10 menit.
 Mode `s7`: driver `S7Driver` memakai bit Merker ([spesifikasi-s7-plc.md](spesifikasi-s7-plc.md)). Tiap `POLL_MS` satu pertukaran: baca `MB20` dan `MB21` dalam satu request dan pecah menjadi bit per loker. `unlock` memilih bit perintah dari `MB21` (kosong = simpan, `MB10`; terisi = ambil, `MB11`), menulis bit 1, menahannya `S7_PULSE_MS` (500 ms), menulis 0, dan baru selesai saat bit kembali 0 (tanpa ack dari PLC). Menulis 0 yang gagal diulang 3 kali dan berakhir sebagai error keras (`io_error`, lalu dicek lewat status pintu seperti di atas); semua bit perintah ditulis 0 saat menyambung dan saat berhenti. Driver ini menandai `waitsForAck` (unlock butuh sedikit waktu) dan loop menjalankan tiap unlock di samping loop.
 
-Saat start: `failInterruptedCommands`, lalu baca state (rekonsiliasi), lalu `recordPlcLinkInfo` (driver, alamat koneksi `s7 host:port rack r slot s`, byte Merker dan lama pulse, interval, jumlah loker dimuat, pertukaran terakhir). Info ditulis ulang saat PLC berganti online/offline (dengan error terakhir), saat alasan offline berubah, saat jumlah loker berubah, dan paling sering tiap 5 detik bila waktu pertukaran terakhir bergerak. Peta loker (coil, input pintu) dibaca dari tabel `lockers` dan dimuat ulang tiap 5 detik.
+Saat start: `failInterruptedCommands`, lalu baca state (rekonsiliasi), lalu `recordPlcLinkInfo` (driver, alamat koneksi `s7 host:port rack r slot s`, byte Merker dan lama pulse, interval, jumlah loker dimuat, pertukaran terakhir). Info ditulis ulang saat PLC berganti online/offline (dengan error terakhir), saat alasan offline berubah, saat jumlah loker berubah, dan paling sering tiap 5 detik bila waktu pertukaran terakhir bergerak. Peta loker (nomor slot perintah dan slot pintu; kolom database `coil` dan `door_input`) dibaca dari tabel `lockers` dan dimuat ulang tiap 5 detik.
 
 Alert PLC (hanya bila `SMTP_HOST` diisi): PLC offline lebih dari `ALERT_AFTER_MS` = satu email ke semua admin, lalu satu lagi saat PLC kembali online. Kegagalan kirim hanya dicatat di log dan tidak menghentikan loop.
 
