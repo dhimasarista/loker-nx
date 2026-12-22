@@ -135,8 +135,9 @@ Isi `SMTP_*` dan `MAIL_FROM` di `apps\web\.env`, lalu `Restart-Service loker-web
 
 ### Mengelola loker dan pengguna
 
-Masuk sebagai admin. Loker baru ditambahkan di halaman Sistem; melepas, membuka, dan menonaktifkan loker serta mengelola pengguna ada di halaman Kelola. Loker tidak bisa ditetapkan dari web: pemakaian selalu dimulai dengan scan Simpan di HMI.
-- Tambah loker (halaman Sistem, di bawah peta register): isi ID, label, dan slot (0 sampai 5) sesuai peta register PLC. PLC loop memuat peta baru dalam 5 detik. Maksimal 6 loker; setelah itu form diganti tulisan "Maksimal 6 loker".
+Masuk sebagai admin. Jumlah loker tetap 6 (tidak ada form tambah loker); melepas, membuka, dan menonaktifkan loker serta mengelola pengguna ada di halaman Kelola. Halaman Sistem dibagi menjadi tab: Koneksi PLC, Loker, Uji PLC, Bantuan HMI; tab aktif ada di URL (`?tab=`). Loker tidak bisa ditetapkan dari web: pemakaian selalu dimulai dengan scan Simpan di HMI.
+- Tombol di tabel Kelola: **Buka pintu** hanya menggerakkan solenoid (tidak mengubah pemakai, tahap, atau status loker); **Lepas loker** mengakhiri pemakaian; **Nonaktifkan** mematikan loker.
+- Tab **Uji PLC** (halaman Sistem): per loker, bacaan langsung pintu (M20) dan lampu (M21), tombol Buka pintu, Hidupkan lampu, Matikan lampu, dan **Uji semua** (loker kosong: buka, cek lampu menyala, matikan, cek lampu mati; loker yang sedang dipakai dilewati). Perintah uji tidak mengubah data loker. Di PLC, lampu hanya mengikuti perintah simpan (M10, sama dengan buka pintu) dan ambil (M11), dan keduanya ikut menggerakkan solenoid, jadi lampu tidak bisa dinyalakan atau dimatikan tanpa pintu terbuka sebentar.
 - Ganti loker rusak: Nonaktifkan (harus dilepas dulu bila sedang dipakai). Aktifkan lagi setelah diperbaiki.
 - Lepas paksa atau buka pintu: tombol Lepas dan Buka di tabel loker (halaman Kelola). Kolom Tahap menunjukkan Menyimpan, Tersimpan, atau Mengambil.
 - Barcode hilang atau tersebar: tab Pengguna, **Barcode baru** (ada konfirmasi). Barcode lama langsung tidak berlaku, loker yang sedang dipakai tetap milik pengguna itu. Tabel pengguna bisa dicari dengan nama, email, atau barcode.
@@ -164,7 +165,8 @@ Tab Audit menampilkan 100 kejadian terakhir: siapa, aksi, loker, hasil. Aksi pen
 | `unlock_done`, `unlock_failed` | Hasil dari PLC loop |
 | `unlock_expired` | PLC loop tidak mengambil perintah dalam 15 detik |
 | `locker_rewire` | Slot (coil) loker diubah |
-| `io_write_coil` | Admin mengirim satu pulse perintah untuk satu slot dari halaman Sistem (nama aksi tetap dari versi pertama) |
+| `io_write_coil` | Admin mengirim satu pulse perintah simpan/buka untuk satu slot dari halaman Sistem (nama aksi tetap dari versi pertama) |
+| `io_pulse_take` | Admin mengirim satu pulse perintah ambil (matikan lampu) untuk satu slot dari tab Uji PLC |
 | `password_reset_request` ok / denied | Permintaan tautan lupa password (denied = email tidak terdaftar) |
 | `password_reset` | Password diganti lewat tautan, semua sesi pengguna itu keluar |
 | `password_change` ok / denied | Pengguna mengganti password sendiri (denied = password lama salah) |

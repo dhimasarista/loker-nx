@@ -33,16 +33,11 @@ test("an open request for a slot opens its door, seen on its door bit", async ({
   await expect(slot1).toContainText("A02");
 });
 
-test("six lockers: the add form is replaced by the cap", async ({ page }) => {
-  await expect(page.getByText("Maksimal 6 loker")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Add", exact: true }),
-  ).toHaveCount(0);
-});
-
 test("admin keeps a locker on its slot and cannot take another's", async ({
   page,
 }) => {
+  await page.getByRole("tab", { name: "Loker" }).click();
+  await expect(page).toHaveURL(/tab=lockers/);
   const row = page.getByRole("row").filter({ hasText: "A06" });
   await expect(row).toContainText("LOKER-06");
   await expect(row.getByRole("cell").nth(1)).toHaveText("5");

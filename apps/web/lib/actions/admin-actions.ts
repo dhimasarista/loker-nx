@@ -4,7 +4,6 @@ import type { User } from "@loker/core";
 import { revalidatePath } from "next/cache";
 import { errorState, type ActionState } from "@/lib/action-state";
 import {
-  adminCreateLocker,
   adminRegenerateBarcode,
   adminRelease,
   adminRewire,
@@ -72,25 +71,6 @@ export async function regenerateBarcodeAction(
 ): Promise<ActionState> {
   return runAsAdmin(formData, (user, data, now) =>
     adminRegenerateBarcode(getDb(), user, formText(data, "userId"), now),
-  );
-}
-
-export async function createLockerAction(
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  return runAsAdmin(formData, (user, data, now) =>
-    adminCreateLocker(
-      getDb(),
-      user,
-      {
-        id: formText(data, "id"),
-        label: formText(data, "label"),
-        coil: formInt(data, "coil"),
-        doorInput: formInt(data, "doorInput"),
-      },
-      now,
-    ),
   );
 }
 

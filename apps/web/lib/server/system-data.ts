@@ -8,7 +8,6 @@ import {
   type PlcLinkInfo,
   type PlcStatus,
 } from "@loker/core";
-import { lockerCapReached } from "./admin-service";
 import {
   connectionFormValues,
   effectivePlcConfig,
@@ -18,8 +17,6 @@ export type SystemData = {
   readonly plc: PlcStatus;
   readonly info: PlcLinkInfo | null;
   readonly lockers: readonly LockerView[];
-  /** MAX_LOCKERS reached: the add-locker form is replaced by a note. */
-  readonly lockerCapReached: boolean;
   readonly warnings: readonly string[];
   /** What the connection form starts with: saved settings over .env over defaults. */
   readonly connection: Readonly<Record<string, string>>;
@@ -32,7 +29,7 @@ export function mappingWarnings(
 ): string[] {
   const warnings: string[] = [];
   if (lockers.length === 0) {
-    warnings.push("Belum ada loker. Tambah di bawah.");
+    warnings.push("Belum ada loker.");
     return warnings;
   }
   if (info?.driver === "s7") {
@@ -68,7 +65,6 @@ export function loadSystem(db: Database, now: Date): SystemData {
     plc: getPlcStatus(db, now),
     info,
     lockers,
-    lockerCapReached: lockerCapReached(db),
     warnings: mappingWarnings(lockers, info),
     connection: loadConnectionValues(db),
   };

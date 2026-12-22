@@ -1,8 +1,5 @@
-import { MAX_LOCKERS } from "@loker/contracts";
 import {
   appendAudit,
-  countLockers,
-  createLocker,
   regenerateBarcode,
   releaseLockerByAdmin,
   setLockerDisabled,
@@ -68,48 +65,9 @@ export function adminRegenerateBarcode(
     : errorState(result.message);
 }
 
-export type CreateLockerInput = {
-  readonly id: string;
-  readonly label: string;
-  /** Register slot 0..5 (A01 = 0); the column keeps its old name. */
-  readonly coil: number;
-  /** Not used by register map v2; missing or not a number = the slot. */
-  readonly doorInput?: number;
-};
-
 /** The forms no longer send a door input: it follows the slot. */
 function doorInputOr(coil: number, doorInput: number | undefined): number {
   return doorInput === undefined || Number.isNaN(doorInput) ? coil : doorInput;
-}
-
-/** The Sistem page hides the add-locker form once the cabinet is full. */
-export function lockerCapReached(db: Database): boolean {
-  return countLockers(db) >= MAX_LOCKERS;
-}
-
-export function adminCreateLocker(
-  db: Database,
-  admin: Admin,
-  input: CreateLockerInput,
-  now: Date,
-): ActionState {
-  if (!isAdmin(admin)) return FORBIDDEN;
-  const result = createLocker(
-    db,
-    {
-      id: input.id.trim(),
-      label: input.label,
-      plcAddress: {
-        coil: input.coil,
-        doorInput: doorInputOr(input.coil, input.doorInput),
-      },
-    },
-    admin.id,
-    now,
-  );
-  return result.ok
-    ? okState(`Loker ${result.value.id} dibuat`)
-    : errorState(result.message);
 }
 
 function isRole(value: string): value is Role {

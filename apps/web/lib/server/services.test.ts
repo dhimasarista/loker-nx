@@ -1,7 +1,6 @@
 import {
   findUserById,
   listAudit,
-  listLockers,
   scanBarcode,
   type Database,
 } from "@loker/core";
@@ -14,12 +13,10 @@ import {
   type TestUser,
 } from "@/test/helpers";
 import {
-  adminCreateLocker,
   adminRegenerateBarcode,
   adminRelease,
   adminSetDisabled,
   adminSetRole,
-  lockerCapReached,
 } from "./admin-service";
 import { loadUserStatus } from "./dashboard-data";
 import { setDb } from "./db";
@@ -43,7 +40,6 @@ describe("admin-service", () => {
       adminSetDisabled(db, u, "A01", true, now()),
       adminRelease(db, u, "A01", now()),
       adminRegenerateBarcode(db, u, u.id, now()),
-      adminCreateLocker(db, u, { id: "B1", label: "B1", coil: 4 }, now()),
       adminSetRole(db, u, { userId: u.id, role: "admin" }, now()),
     ];
     expect(results.every((r) => r.status === "error")).toBe(true);
@@ -90,60 +86,6 @@ describe("admin-service", () => {
     expect(
       adminRegenerateBarcode(db, admin.user, "missing", now()).status,
     ).toBe("error");
-  });
-
-  it("creates a locker and rejects a clashing or out-of-range slot", () => {
-    const a = admin.user;
-    expect(
-      adminCreateLocker(
-        db,
-        a,
-        { id: " B01 ", label: "Loker B01", coil: 3 },
-        now(),
-      ).status,
-    ).toBe("ok");
-    expect(listLockers(db).find((l) => l.id === "B01")?.plcAddress).toEqual({
-      coil: 3,
-      doorInput: 3,
-    });
-    expect(
-      adminCreateLocker(
-        db,
-        a,
-        { id: "B02", label: "B02", coil: 3, doorInput: 51 },
-        now(),
-      ).status,
-    ).toBe("error");
-    expect(
-      adminCreateLocker(db, a, { id: "B03", label: "B03", coil: 6 }, now()),
-    ).toEqual({ status: "error", message: "Slot PLC (coil) harus 0 sampai 5" });
-  });
-
-  it("reports the six-locker cap and refuses a seventh", () => {
-    const a = admin.user;
-    expect(lockerCapReached(db)).toBe(false);
-    for (let i = 4; i <= 6; i++) {
-      const created = adminCreateLocker(
-        db,
-        a,
-        {
-          id: `A0${i}`,
-          label: `LOKER-0${i}`,
-          coil: i - 1,
-        },
-        now(),
-      );
-      expect(created.status).toBe("ok");
-    }
-    expect(lockerCapReached(db)).toBe(true);
-    expect(
-      adminCreateLocker(
-        db,
-        a,
-        { id: "A07", label: "LOKER-07", coil: 5 },
-        now(),
-      ),
-    ).toEqual({ status: "error", message: "Maksimal 6 loker" });
   });
 
   it("changes roles, audits it, and protects the last admin", () => {

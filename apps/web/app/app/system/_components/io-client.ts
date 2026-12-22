@@ -13,9 +13,9 @@ const viewSchema = z.object({
 });
 
 export type IoInput =
-  | { readonly kind: "write_coil"; readonly address: number }
+  | { readonly kind: "write_coil" | "pulse_take"; readonly address: number }
   | {
-      readonly kind: "read_inputs";
+      readonly kind: "read_inputs" | "read_live";
       readonly address: number;
       readonly count: number;
     };
