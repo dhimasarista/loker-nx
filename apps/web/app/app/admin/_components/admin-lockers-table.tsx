@@ -22,7 +22,20 @@ const STATUS_TONE: Readonly<Record<LockerView["status"], StatusTone>> = {
   disabled: "off",
 };
 
-function DoorCell({ door }: { door: LockerView["door"] }) {
+function DoorCell({
+  door,
+  warned,
+}: {
+  door: LockerView["door"];
+  warned: boolean;
+}) {
+  if (warned) {
+    return (
+      <StatusChip tone="alert" icon={DoorOpen}>
+        Pintu belum tertutup
+      </StatusChip>
+    );
+  }
   if (door === "open") {
     return (
       <StatusChip tone="alert" icon={DoorOpen}>
@@ -77,9 +90,12 @@ function LockerActions({ locker }: { locker: LockerView }) {
 export function AdminLockersTable({
   lockers,
   page,
+  doorWarning,
 }: {
   lockers: readonly LockerView[];
   page: DataTablePage;
+  /** Labels of lockers whose door stayed open too long. */
+  doorWarning: readonly string[];
 }) {
   const columns: DataTableColumn<LockerView>[] = [
     {
@@ -107,7 +123,13 @@ export function AdminLockersTable({
         </StatusChip>
       ),
     },
-    { id: "door", header: "Pintu", cell: (l) => <DoorCell door={l.door} /> },
+    {
+      id: "door",
+      header: "Pintu",
+      cell: (l) => (
+        <DoorCell door={l.door} warned={doorWarning.includes(l.label)} />
+      ),
+    },
     { id: "holder", header: "Pemegang", cell: (l) => l.holder ?? "-" },
     {
       id: "phase",

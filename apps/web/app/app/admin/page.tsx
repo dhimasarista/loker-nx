@@ -1,3 +1,4 @@
+import { listDoorWarnings } from "@loker/core";
 import { PageHeader } from "@/components/app/page-header";
 import { parseAdminTab } from "@/lib/admin-tabs";
 import { loadAdminTab } from "@/lib/server/admin-data";
@@ -40,7 +41,11 @@ export default async function AdminPage({
         description="Atur loker, kelola akun pengguna, dan baca catatan audit."
       />
       {assignment ? <LockerStatusCard assignment={assignment} /> : null}
-      <AdminPanel data={data} currentUserId={user.id} />
+      <AdminPanel
+        data={data}
+        currentUserId={user.id}
+        doorWarning={listDoorWarnings(db, new Date())}
+      />
     </div>
   );
 }

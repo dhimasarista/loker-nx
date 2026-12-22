@@ -9,15 +9,21 @@ const CARD = "min-w-0 overflow-hidden rounded-xl border bg-card";
 function ActiveTable({
   data,
   currentUserId,
+  doorWarning,
 }: {
   data: AdminTabData;
   currentUserId: string;
+  doorWarning: readonly string[];
 }) {
   switch (data.tab) {
     case "lockers":
       return (
         <div className={CARD}>
-          <AdminLockersTable lockers={data.page.items} page={data.page} />
+          <AdminLockersTable
+            lockers={data.page.items}
+            page={data.page}
+            doorWarning={doorWarning}
+          />
         </div>
       );
     case "users":
@@ -42,14 +48,20 @@ function ActiveTable({
 export function AdminPanel({
   data,
   currentUserId,
+  doorWarning,
 }: {
   data: AdminTabData;
   currentUserId: string;
+  doorWarning: readonly string[];
 }) {
   return (
     <section aria-label="Data loker, pengguna, dan audit">
       <AdminTabs active={data.tab}>
-        <ActiveTable data={data} currentUserId={currentUserId} />
+        <ActiveTable
+          data={data}
+          currentUserId={currentUserId}
+          doorWarning={doorWarning}
+        />
       </AdminTabs>
     </section>
   );
