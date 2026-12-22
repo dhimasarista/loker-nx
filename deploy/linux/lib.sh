@@ -102,12 +102,50 @@ list_releases() {
   ls -1dt "$RELEASES"/*/ 2>/dev/null | sed 's:/$::'
 }
 
+# A release counts toward KEEP_RELEASES only when it was built (BUILD_ID exists) and
+# is not a *.failed leftover; husks of aborted builds never push a good one out.
+is_good_release() {
+  [[ "$1" != *.failed && -f "$1/apps/web/.next/BUILD_ID" ]]
+}
+
+# Pure selection (no deletion): release dirs that may be removed, one per line.
+#  - the newest KEEP good releases stay, plus `current` and the good release right
+#    below it; every other good release goes;
+#  - a non-good dir goes once older than HUSK_MINUTES, except the newest *.failed
+#    (kept for diagnosis).
+releases_to_remove() {
+  local keep="${KEEP_RELEASES}" husk="${HUSK_MINUTES:-10}" cur="${1:-}"
+  local -a all=() good=()
+  local d n=0 prev_cur="" newest_failed="" seen_cur=0
+  declare -A protect=()
+  while IFS= read -r d; do [[ -n "$d" ]] && all+=("$d"); done     < <(ls -1d "$RELEASES"/*/ 2>/dev/null | sed 's:/$::' | sort -r)
+  for d in "${all[@]}"; do
+    is_good_release "$d" && good+=("$d")
+    [[ -z "$newest_failed" && "$d" == *.failed ]] && newest_failed="$d"
+  done
+  for d in "${good[@]}"; do
+    ((n < keep)) && protect["$d"]=1
+    n=$((n + 1))
+    if ((seen_cur)) && [[ -z "$prev_cur" ]]; then prev_cur="$d"; fi
+    [[ -n "$cur" && "$d" == "$cur" ]] && seen_cur=1
+  done
+  [[ -n "$cur" ]] && protect["$cur"]=1
+  [[ -n "$prev_cur" ]] && protect["$prev_cur"]=1
+  for d in "${all[@]}"; do
+    [[ -n "${protect[$d]:-}" ]] && continue
+    if is_good_release "$d"; then echo "$d"; continue; fi
+    [[ "$d" == "$newest_failed" ]] && continue
+    [[ -n "$(find "$d" -maxdepth 0 -mmin "+$husk" 2>/dev/null)" ]] && echo "$d"
+  done
+  return 0
+}
+
 prune_releases() {
-  local keep="$KEEP_RELEASES" cur prev
+  local cur dir
   cur="$(readlink -f "$CURRENT" 2>/dev/null || true)"
-  list_releases | tail -n +"$((keep + 1))" | while read -r dir; do
-    [[ "$(readlink -f "$dir")" == "$cur" ]] && continue
+  while IFS= read -r dir; do
+    [[ -n "$dir" ]] || continue
     rm -rf "$dir"
     log "removed old release $(basename "$dir")"
-  done
+  done < <(releases_to_remove "$cur")
 }
