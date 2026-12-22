@@ -37,7 +37,7 @@ export default async function AdminPage({
       <LiveUpdates />
       <PageHeader
         title="Kelola"
-        description="Atur loker, kelola akun pengguna, dan baca catatan audit. Loker baru ditambahkan di halaman Sistem."
+        description="Atur loker, kelola akun pengguna, dan baca catatan audit."
       />
       {assignment ? <LockerStatusCard assignment={assignment} /> : null}
       <AdminPanel data={data} currentUserId={user.id} />

@@ -21,7 +21,7 @@ type UnlockButtonProps = {
 export function UnlockButton({
   lockerId,
   size = "default",
-  label = "Buka",
+  label = "Buka pintu",
 }: UnlockButtonProps) {
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
 

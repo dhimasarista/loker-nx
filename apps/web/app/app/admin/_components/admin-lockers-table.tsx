@@ -47,12 +47,12 @@ function LockerActions({ locker }: { locker: LockerView }) {
       {locker.status === "assigned" ? (
         <ActionButton
           action={adminReleaseAction}
-          label="Lepas"
+          label="Lepas loker"
           fields={fields}
           confirm={{
             title: `Lepas ${locker.label}?`,
             description: `Pemakaian oleh ${locker.holder ?? "pengguna"} diakhiri sekarang. Barang yang masih di dalam menjadi tanggung jawab admin.`,
-            confirmLabel: "Lepas loker",
+            confirmLabel: "Lepas",
           }}
         />
       ) : null}
