@@ -50,6 +50,8 @@ export function createDriverManager(
   }
   let driver: LockerDriver | null = null;
   let lockersInMap: readonly MappedLocker[] = [];
+  /** Lamps the simulator's Sistem tests lit; kept across SimulatedRawIo instances. */
+  const lamps = new Set<number>();
   let key: string | null = null;
   let loadedAt = Number.NEGATIVE_INFINITY;
 
@@ -105,7 +107,7 @@ export function createDriverManager(
     getDriver: current,
     async getRawIo() {
       if (options.s7) return options.s7;
-      return new SimulatedRawIo(await current(), lockersInMap);
+      return new SimulatedRawIo(await current(), lockersInMap, lamps);
     },
     lockersLoaded: () => lockersInMap.length,
     close() {

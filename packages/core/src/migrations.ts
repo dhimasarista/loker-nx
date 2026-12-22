@@ -229,4 +229,32 @@ export const MIGRATIONS: readonly string[] = [
     CHECK (last_door IN ('open', 'closed'));
   UPDATE lockers SET last_door = door WHERE door IN ('open', 'closed');
   `,
+  // Test panel (2026-12-22): the Sistem page can also pulse the take bit of a
+  // slot (pulse_take) and read the door and lamp bits together (read_live).
+  // SQLite cannot change a CHECK, so the table is rebuilt; its rows are only
+  // short-lived diagnostic requests.
+  `
+  CREATE TABLE io_requests_next (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL
+      CHECK (kind IN ('write_coil', 'read_inputs', 'pulse_take', 'read_live')),
+    address INTEGER NOT NULL,
+    count INTEGER NOT NULL,
+    requested_by TEXT NOT NULL,
+    status TEXT NOT NULL
+      CHECK (status IN ('pending', 'done', 'failed', 'expired')),
+    result TEXT,
+    error TEXT,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  INSERT INTO io_requests_next
+    (id, kind, address, count, requested_by, status, result, error, created_at, expires_at, updated_at)
+  SELECT id, kind, address, count, requested_by, status, result, error, created_at, expires_at, updated_at
+  FROM io_requests;
+  DROP TABLE io_requests;
+  ALTER TABLE io_requests_next RENAME TO io_requests;
+  CREATE INDEX io_requests_status ON io_requests (status, created_at);
+  `,
 ];

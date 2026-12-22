@@ -1,9 +1,11 @@
 import path from "node:path";
 import {
   getPlcLinkInfo,
+  getIoRequest,
   getPlcStatus,
   listLockers,
   releaseLockerByAdmin,
+  requestIo,
   requestAdminUnlock,
   scanBarcode,
 } from "@loker/core";
@@ -215,6 +217,44 @@ describe(
         status: "assigned",
         phase: "stored",
       });
+    });
+
+    it("Sistem test panel: open lights the lamp, take clears it, live read shows both, database untouched", async () => {
+      const t = await system(100, true);
+      const admin = { id: t.adminId, role: "admin" } as const;
+      const snapshot = () =>
+        JSON.stringify([
+          t.db.prepare("SELECT id, status FROM lockers ORDER BY id").all(),
+          t.db.prepare("SELECT * FROM assignments").all(),
+          t.db.prepare("SELECT id FROM commands").all(),
+        ]);
+      const before = snapshot();
+      const ask = async (input: Parameters<typeof requestIo>[2]) => {
+        const r = requestIo(t.db, admin, input, new Date());
+        if (!r.ok) throw new Error(r.message);
+        await vi.waitFor(
+          () =>
+            expect(getIoRequest(t.db, r.value.id, new Date())?.status).toBe(
+              "done",
+            ),
+          WAIT,
+        );
+        return getIoRequest(t.db, r.value.id, new Date());
+      };
+      await ask({ kind: "write_coil", address: 2 });
+      expect(t.plc.stores[2]).toBe(1);
+      await vi.waitFor(() => expect(t.plc.led(2)).toBe(true), WAIT);
+      await new Promise((r) => setTimeout(r, 300));
+      const live = await ask({ kind: "read_live", address: 0, count: 6 });
+      // Doors first (all closed), then lamps: only slot 2 is lit.
+      expect(live?.values).toEqual([
+        ...[false, false, false, false, false, false],
+        ...[false, false, true, false, false, false],
+      ]);
+      await ask({ kind: "pulse_take", address: 2 });
+      expect(t.plc.takes[2]).toBe(1);
+      await vi.waitFor(() => expect(t.plc.led(2)).toBe(false), WAIT);
+      expect(snapshot()).toBe(before);
     });
 
     it("clears command bits a crashed run left at 1 when it connects", async () => {

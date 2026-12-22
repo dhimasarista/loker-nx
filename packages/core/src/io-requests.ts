@@ -16,7 +16,12 @@ export const IO_REQUEST_TTL_MS = 10_000;
 export const MAX_IO_READ_COUNT = 64;
 const MAX_ADDRESS = 65_535;
 
-export type IoKind = "write_coil" | "read_inputs";
+/**
+ * write_coil pulses the store (open) bit of a slot, pulse_take the take bit.
+ * read_inputs reads the door bits; read_live reads door bits then lamp bits
+ * of the same range (values = doors followed by lamps).
+ */
+export type IoKind = "write_coil" | "read_inputs" | "pulse_take" | "read_live";
 export type IoStatus = "pending" | "done" | "failed" | "expired";
 
 export type IoRequest = {
@@ -74,7 +79,7 @@ function toRequest(r: IoRow): IoRequest {
 export type NewIoRequest = {
   readonly kind: IoKind;
   readonly address: number;
-  /** Ignored for write_coil (always 1). */
+  /** Ignored for write_coil and pulse_take (always 1). */
   readonly count?: number;
 };
 
@@ -85,7 +90,7 @@ function validate(input: NewIoRequest): Failure | number {
     input.address <= MAX_ADDRESS;
   if (!isAddress)
     return fail("validation_failed", "Alamat harus 0 sampai 65535");
-  if (input.kind === "write_coil") return 1;
+  if (input.kind === "write_coil" || input.kind === "pulse_take") return 1;
   const count = input.count ?? 1;
   if (!Number.isInteger(count) || count < 1 || count > MAX_IO_READ_COUNT) {
     return fail(
@@ -99,6 +104,13 @@ function validate(input: NewIoRequest): Failure | number {
   return count;
 }
 
+const IO_ACTION: Readonly<Record<IoKind, string>> = {
+  write_coil: "io_write_coil",
+  pulse_take: "io_pulse_take",
+  read_inputs: "io_read_inputs",
+  read_live: "io_read_live",
+};
+
 export function requestIo(
   db: Database,
   user: Pick<User, "id" | "role">,
@@ -111,12 +123,11 @@ export function requestIo(
   const count = validate(input);
   if (typeof count !== "number") return count;
   return transaction(db, () => {
-    const action =
-      input.kind === "write_coil" ? "io_write_coil" : "io_read_inputs";
-    const detail =
-      input.kind === "write_coil"
-        ? `coil ${input.address}`
-        : `input ${input.address}+${count}`;
+    const moves = input.kind === "write_coil" || input.kind === "pulse_take";
+    const action = IO_ACTION[input.kind];
+    const detail = moves
+      ? `${input.kind === "write_coil" ? "coil" : "take"} ${input.address}`
+      : `input ${input.address}+${count}`;
     if (!getPlcStatus(db, now).loopRunning) {
       appendAudit(
         db,
@@ -145,9 +156,9 @@ export function requestIo(
       iso(new Date(now.getTime() + IO_REQUEST_TTL_MS)),
       iso(now),
     );
-    // Reads are polled every second while watching inputs; only writes move
+    // Reads are polled every second while watching inputs; only pulses move
     // hardware, so only writes go to the audit log.
-    if (input.kind === "write_coil") {
+    if (moves) {
       appendAudit(db, { actor: user.id, action, result: "ok", detail }, now);
     }
     return ok({ id });

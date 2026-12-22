@@ -356,6 +356,34 @@ export class S7Driver implements LockerDriver {
   }
 
   /**
+   * Sistem page: pulses the take bit of a slot. The PLC clears its occupied
+   * latch (lamp) and also pulses the solenoid.
+   */
+  async requestTake(slot: number): Promise<void> {
+    const locker = this.map.bySlot.get(slot);
+    if (!locker) throw new Error(`register slot ${slot} has no locker`);
+    const result = await this.unlock(locker.id, undefined, "take");
+    if (!result.ok) throw new Error(`${result.code}: ${result.message}`);
+  }
+
+  /**
+   * Sistem page: entry i is the occupied bit (1 = lamp lit) of slot `slot + i`
+   * from the last read. Throws while the PLC is offline or nothing was read.
+   */
+  async readLampBits(slot: number, count: number): Promise<boolean[]> {
+    const down = this.offlineReason();
+    if (down) throw new Error(`offline: ${down}`);
+    const occupied = this.occupied;
+    if (occupied === null) {
+      throw new Error("the occupied byte has not been read from the PLC yet");
+    }
+    return Array.from({ length: count }, (_, i) => {
+      const s = slot + i;
+      return isSlot(s) && bitOf(occupied, s);
+    });
+  }
+
+  /**
    * Sistem page: entry i is the door bit (1 = open) of slot `slot + i` from
    * the last read. Throws while the PLC is offline or nothing was read yet.
    */

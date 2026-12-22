@@ -20,15 +20,26 @@ import { captureLog, fakeClock, fixture } from "./test-support.js";
 
 const ADMIN = { id: "admin-1", role: "admin" as const };
 
-function fakeIo(doors: boolean[] = []): RawIo & { opened: number[] } {
+function fakeIo(
+  doors: boolean[] = [],
+  lamps: boolean[] = [],
+): RawIo & { opened: number[]; taken: number[] } {
   const opened: number[] = [];
+  const taken: number[] = [];
   return {
     opened,
+    taken,
     async requestOpen(slot) {
       opened.push(slot);
     },
+    async requestTake(slot) {
+      taken.push(slot);
+    },
     async readDoorBits(slot, count) {
       return doors.slice(slot, slot + count);
+    },
+    async readLampBits(slot, count) {
+      return lamps.slice(slot, slot + count);
     },
   };
 }
@@ -85,7 +96,7 @@ function setup(
 function queue(
   db: Database,
   now: Date,
-  kind: "write_coil" | "read_inputs",
+  kind: "write_coil" | "read_inputs" | "pulse_take" | "read_live",
   address: number,
   count?: number,
 ) {
@@ -127,12 +138,43 @@ describe("loop io requests", () => {
     expect(getIoRequest(t.db, read, t.clock.now())?.values).toEqual([true]);
   });
 
+  it("pulses take and reads doors and lamps together, without touching the lockers", async () => {
+    const io = fakeIo([false, true, false], [true, false, true]);
+    const t = setup({ io });
+    const before = JSON.stringify([
+      t.db.prepare("SELECT id, status FROM lockers ORDER BY id").all(),
+      t.db.prepare("SELECT * FROM assignments").all(),
+      t.db.prepare("SELECT * FROM commands").all(),
+    ]);
+    const take = queue(t.db, t.clock.now(), "pulse_take", 2);
+    const live = queue(t.db, t.clock.now(), "read_live", 0, 3);
+    await t.loop.tick();
+    expect(io.taken).toEqual([2]);
+    expect(getIoRequest(t.db, take, t.clock.now())?.status).toBe("done");
+    expect(getIoRequest(t.db, live, t.clock.now())?.values).toEqual([
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+    ]);
+    const after = JSON.stringify([
+      t.db.prepare("SELECT id, status FROM lockers ORDER BY id").all(),
+      t.db.prepare("SELECT * FROM assignments").all(),
+      t.db.prepare("SELECT * FROM commands").all(),
+    ]);
+    expect(after).toBe(before);
+  });
+
   it("stores the error when a request fails", async () => {
     const io: RawIo = {
       requestOpen: async () => {
         throw new Error("register slot 5 has no locker");
       },
+      requestTake: async () => undefined,
       readDoorBits: async () => [],
+      readLampBits: async () => [],
     };
     const t = setup({ io });
     const pulse = queue(t.db, t.clock.now(), "write_coil", 5);
@@ -278,6 +320,16 @@ describe("SimulatedRawIo", () => {
     await io.requestOpen(1);
     await io.requestOpen(5);
     expect(await io.readDoorBits(0, 4)).toEqual([false, true, false, false]);
+  });
+
+  it("lights the lamp on open and clears it on take, shared across instances", async () => {
+    const driver = new SimulatedDriver({ lockerIds: ["A01", "A02"] });
+    const lamps = new Set<number>();
+    await new SimulatedRawIo(driver, lockers, lamps).requestOpen(1);
+    const io = new SimulatedRawIo(driver, lockers, lamps);
+    expect(await io.readLampBits(0, 3)).toEqual([false, true, false]);
+    await io.requestTake(1);
+    expect(await io.readLampBits(0, 3)).toEqual([false, false, false]);
   });
 
   it("reads false everywhere without a driver and surfaces driver errors", async () => {

@@ -7,8 +7,9 @@ import { MUST_CHANGE_MESSAGE, userFromCookies } from "./session";
 
 const ioBodySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("write_coil"), address: z.int() }),
+  z.object({ kind: z.literal("pulse_take"), address: z.int() }),
   z.object({
-    kind: z.literal("read_inputs"),
+    kind: z.enum(["read_inputs", "read_live"]),
     address: z.int(),
     count: z.int(),
   }),
@@ -32,7 +33,7 @@ export function adminFrom(
   return { id: user.id, role: "admin" };
 }
 
-/** POST /api/system/io: queue a raw coil pulse or input read for the PLC loop. */
+/** POST /api/system/io: queue a raw store/take pulse or a door/lamp read for the PLC loop. */
 export async function handleCreateIo(request: NextRequest): Promise<Response> {
   const admin = adminFrom(request);
   if (admin instanceof Response) return admin;

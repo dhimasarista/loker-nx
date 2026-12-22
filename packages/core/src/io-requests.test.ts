@@ -44,6 +44,37 @@ describe("io requests", () => {
     });
   });
 
+  it("audits a take pulse, but not the live read, and leaves lockers alone", () => {
+    const db = freshDb(2);
+    plcUp(db);
+    const lockersBefore = JSON.stringify(listLockers(db));
+    const take = queued(
+      requestIo(db, ADMIN, { kind: "pulse_take", address: 1 }, T0),
+    );
+    const live = queued(
+      requestIo(db, ADMIN, { kind: "read_live", address: 0, count: 6 }, T0),
+    );
+    expect(getIoRequest(db, take, T0)).toMatchObject({
+      kind: "pulse_take",
+      count: 1,
+    });
+    expect(getIoRequest(db, live, T0)?.count).toBe(6);
+    expect(
+      listAudit(db, 50)
+        .map((e) => e.action)
+        .filter((a) => a.startsWith("io_")),
+    ).toEqual(["io_pulse_take"]);
+    expect(JSON.stringify(listLockers(db))).toBe(lockersBefore);
+    expect(
+      requestIo(
+        db,
+        ADMIN,
+        { kind: "read_live", address: 0, count: MAX_IO_READ_COUNT + 1 },
+        T0,
+      ).ok,
+    ).toBe(false);
+  });
+
   it("does not audit reads", () => {
     const db = freshDb(1);
     plcUp(db);

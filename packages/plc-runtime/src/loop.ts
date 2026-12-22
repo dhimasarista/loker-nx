@@ -331,6 +331,15 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
         await io.requestOpen(request.address);
         return { ok: true };
       }
+      if (request.kind === "pulse_take") {
+        await io.requestTake(request.address);
+        return { ok: true };
+      }
+      if (request.kind === "read_live") {
+        const doors = await io.readDoorBits(request.address, request.count);
+        const lamps = await io.readLampBits(request.address, request.count);
+        return { ok: true, values: [...doors, ...lamps] };
+      }
       const values = await io.readDoorBits(request.address, request.count);
       return { ok: true, values };
     } catch (error) {
@@ -347,11 +356,16 @@ export function createPlcLoop(options: PlcLoopOptions): PlcLoop {
       for (const request of pending) {
         const outcome = await ioOutcome(io, request);
         finishIoRequest(db, request.id, outcome, now());
-        if (request.kind === "write_coil") {
-          log.info("open requested from Sistem page", {
-            slot: request.address,
-            ...(outcome.ok ? {} : { error: outcome.error }),
-          });
+        if (request.kind === "write_coil" || request.kind === "pulse_take") {
+          log.info(
+            request.kind === "write_coil"
+              ? "open requested from Sistem page"
+              : "take requested from Sistem page",
+            {
+              slot: request.address,
+              ...(outcome.ok ? {} : { error: outcome.error }),
+            },
+          );
         }
       }
     }
