@@ -21,6 +21,8 @@ param(
 $ErrorActionPreference = 'Continue'
 $code = 99
 $writer = $null
+# The build starves the app on a slow disk: lower this process, children inherit it.
+try { (Get-Process -Id $PID).PriorityClass = 'BelowNormal' } catch { }
 try {
     New-Item -ItemType Directory -Force -Path (Split-Path $Log) | Out-Null
     $stream = [System.IO.File]::Open($Log, 'Append', 'Write', 'ReadWrite')
