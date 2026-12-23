@@ -51,3 +51,11 @@ data/
 
 # WinSW binaries downloaded by deploy/windows/install.ps1
 deploy/windows/*.exe
+
+# Local tool folders and runtime leftovers
+.qoder/
+.claude/settings.local.json
+*.db
+*.db-wal
+*.db-shm
+*.log
