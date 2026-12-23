@@ -1,6 +1,6 @@
 # Cara kerja loker-nx
 
-Dokumen ini menjelaskan bagaimana sistem bekerja dari awal sampai akhir: komponen, alur pengguna, apa yang terjadi di dalam, dan batasannya. Untuk pemasangan dan pengoperasian lihat [operasional.md](operasional.md), untuk layar HMI lihat [hmi.md](hmi.md), untuk programmer PLC lihat [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) dan folder [plc/](plc/).
+Dokumen ini menjelaskan bagaimana sistem bekerja dari awal sampai akhir: komponen, alur pengguna, apa yang terjadi di dalam, dan batasannya. Struktur teknis (monorepo, satu proses, SSE, data, deploy, keamanan) ada di [arsitektur.md](arsitektur.md). Untuk pemasangan dan pengoperasian lihat [operasional.md](operasional.md), untuk layar HMI lihat [hmi.md](hmi.md), untuk programmer PLC lihat [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) dan folder [plc/](plc/).
 
 Status per 2026-12-23: komunikasi dengan PLC memakai protokol Siemens S7 (bit Merker, PUT/GET). Pembacaan pintu dan status terisi sudah dicek pada PLC sungguhan (hanya baca, 2026-12-22). Pulse perintah dan program SCL belum diuji pada PLC sungguhan. Diagram alur ada di [flowchart.md](flowchart.md).
 
@@ -103,12 +103,16 @@ Semua perubahan penting tercatat di audit.
 
 ## 9. Keamanan dan batasannya
 
+Ringkasan keamanan menyeluruh ada di [arsitektur.md](arsitektur.md) bagian 9. Yang khusus alur loker:
+
 - Kata sandi di-hash dengan scrypt, sesi memakai cookie, ada batas laju untuk login dan akun, serta batas laju scan per IP dan per barcode khusus akses dari internet (kiosk, jaringan lokasi, dan perintah admin loker tidak pernah dibatasi), dan kueri database berparameter.
 - `/hmi` dan aksi scan sengaja **publik tanpa login**; pengamannya adalah barcode itu sendiri. Barcode statis bisa difoto atau dilihat orang lain, sehingga situs sebaiknya hanya bisa dijangkau dari jaringan lokasi, bukan dari internet.
 - S7 PUT/GET tidak punya autentikasi yang berarti. Jaringan PLC harus terpisah (VLAN atau switch sendiri) dan hanya PC loker-nx yang boleh menjangkau port 102 PLC.
 - HTTP di Wi-Fi lokasi tidak terenkripsi. Nyalakan client isolation di access point.
 
 ## 10. Cara menjalankan
+
+Perintah lokal dan deploy lengkap ada di [arsitektur.md](arsitektur.md) bagian 6 dan 8.
 
 - **PC lokasi (Windows):** `loker-web` berjalan di pm2 dan dijaga task Windows (Loker Server dan Loker HMI), tersambung ke PLC lewat jaringan lokal. Skrip di `deploy/windows`, dokumen di [deploy-windows-pm2.md](deploy-windows-pm2.md) dan [deploy-windows-kiosk.md](deploy-windows-kiosk.md).
 - **Preview lewat internet:** VPS dengan simulator, dibuka lewat Cloudflare Tunnel (service HTTP ke port 3000). `PUBLIC_BASE_URL` berisi alamat `https://` supaya cookie sesi bertanda `Secure`.
