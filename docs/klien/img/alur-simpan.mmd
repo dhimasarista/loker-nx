@@ -1,9 +1,9 @@
 sequenceDiagram
     actor P as Pengguna
     participant H as HMI
-    participant A as loker-web (API)
+    participant A as Web + Server
     participant D as SQLite
-    participant R as PLC runtime
+    participant R as Server ke PLC
     participant L as PLC dan loker
 
     P->>H: tekan Simpan, scan barcode

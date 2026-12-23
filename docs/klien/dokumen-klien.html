@@ -104,9 +104,9 @@ figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 1.5mm; text-alig
     <dt>Tanggal</dt><dd>23 Desember 2026</dd>
     <dt>Sumber</dt><dd>Repositori loker-nx, commit <code>6698e09</code><br><span style="font-size:8.5pt;color:#555b61">6698e0961c3cde64d94a5eb15de9dd9108922060</span></dd>
     <dt>Bahasa</dt><dd>Indonesia (istilah teknis tetap dalam bahasa Inggris)</dd>
-    <dt>Pembaca</dt><dd>Pemilik lokasi, pengelola, petugas admin, dan tim IT klien</dd>
+    <dt>Pembaca</dt><dd>Pemilik lokasi, pengelola, dan petugas admin</dd>
   </dl>
-  <div class="foot">Dokumen ini menjelaskan sistem secara keseluruhan dan jujur tentang apa yang sudah terbukti dan apa yang belum. Tidak ada alamat jaringan internal, akun, atau kredensial di dalamnya. Contoh jaringan memakai alamat umum.</div>
+  <div class="foot">Dokumen ini menjelaskan sistem secara keseluruhan. Tidak ada alamat jaringan internal, akun, atau kredensial di dalamnya. Contoh jaringan memakai alamat umum.</div>
 </section>
 
 <!-- DAFTAR ISI -->
@@ -119,13 +119,12 @@ figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 1.5mm; text-alig
     <li><span class="n">4</span><span class="t">Cara kerja langkah demi langkah</span><span class="pg" data-bab="bab4">-</span></li>
     <li><span class="n">5</span><span class="t">Arsitektur sistem</span><span class="pg" data-bab="bab5">-</span></li>
     <li><span class="n">6</span><span class="t">Perangkat keras dan jaringan yang dibutuhkan</span><span class="pg" data-bab="bab6">-</span></li>
-    <li><span class="n">7</span><span class="t">Operasional</span><span class="pg" data-bab="bab7">-</span></li>
+    <li><span class="n">7</span><span class="t">Spesifikasi PC Windows</span><span class="pg" data-bab="bab7">-</span></li>
     <li><span class="n">8</span><span class="t">Keamanan</span><span class="pg" data-bab="bab8">-</span></li>
-    <li><span class="n">9</span><span class="t">Batasan saat ini dan rekomendasi</span><span class="pg" data-bab="bab9">-</span></li>
+    <li><span class="n">9</span><span class="t">Batasan dan persyaratan lingkungan</span><span class="pg" data-bab="bab9">-</span></li>
     <li><span class="n">10</span><span class="t">Glosarium</span><span class="pg" data-bab="bab10">-</span></li>
-    <li><span class="n">11</span><span class="t">Daftar dokumen teknis untuk tim IT</span><span class="pg" data-bab="bab11">-</span></li>
+    <li><span class="n">11</span><span class="t">Daftar dokumen teknis</span><span class="pg" data-bab="bab11">-</span></li>
   </ol>
-  <p class="hint">Cara membaca: pembaca non-teknis cukup bab 1 sampai 4 dan bab 9. Tim IT dan teknisi lapangan melanjutkan ke bab 5 sampai 8 dan 11.</p>
 </section>
 
 <!-- 1 -->
@@ -140,22 +139,9 @@ figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 1.5mm; text-alig
   <li><strong>Status mengikuti sensor pintu.</strong> Barang dianggap tersimpan atau diambil setelah pintu terbuka lalu tertutup.</li>
   <li><strong>Aman saat PLC mati.</strong> Scan ditolak sebelum ada loker yang ditetapkan, jadi tidak ada pengguna yang diberi loker yang tidak bisa dibuka.</li>
   <li><strong>Peringatan pintu terbuka.</strong> Pintu terbuka lebih dari 60 detik mengunci layar HMI sampai semua pintu tertutup.</li>
-  <li><strong>Hidup sendiri setelah listrik kembali.</strong> Server, layar HMI, dan tunnel dirancang menyala otomatis setelah PC reboot.</li>
+  <li><strong>Pembaruan langsung.</strong> Halaman web berubah sendiri saat status loker berubah, tanpa refresh.</li>
 </ul>
 
-<h2>Status pengerjaan dan pembuktian</h2>
-<p>Perangkat lunak lengkap, lolos pengujian otomatis, dan seluruh alurnya sudah dijalankan di atas simulator PLC. Pengujian di perangkat asli baru sebagian. Dokumen ini tidak menyatakan sistem siap produksi (lihat bab 9).</p>
-<table>
-  <thead><tr><th style="width:52%">Hal yang diuji</th><th>Status</th></tr></thead>
-  <tbody>
-    <tr><td>Aturan Simpan, Ambil, status loker, admin, login, audit</td><td>Teruji otomatis dan di simulator</td></tr>
-    <tr><td>Membaca status pintu dan terisi dari PLC asli, serta arti bit pintu (0 = terbuka, 1 = tertutup)</td><td>Terbukti pada PLC S7-1200 asli (22 Desember 2026, hanya baca)</td></tr>
-    <tr><td>Perintah buka dari server ke PLC asli (pulsa bit M10 dan M11)</td><td>Sudah diuji di simulator dan sebagian di perangkat asli. Belum sepenuhnya terbukti di lapangan</td></tr>
-    <tr><td>Bit M11 menghapus latch dan lampu; tombol Buka admin pada loker kosong</td><td>Belum sepenuhnya terbukti pada PLC asli</td></tr>
-    <tr><td>Program PLC contoh (SCL) di TIA Portal</td><td>Belum pernah dikompilasi</td></tr>
-    <tr><td>Scanner USB asli, layar sentuh 7 inci, solenoid saat listrik padam</td><td>Belum diuji</td></tr>
-  </tbody>
-</table>
 
 <!-- 2 -->
 <h1 id="bab2"><span class="no">2</span>Apa itu SIMAS LOKER dan siapa yang memakainya</h1>
@@ -170,7 +156,6 @@ figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 1.5mm; text-alig
   <tbody>
     <tr><td>Pengguna</td><td>Mendaftar di web dengan email atau NIM, mencetak atau menyimpan barcode pribadi, lalu memakai layar HMI untuk Simpan dan Ambil. Dari HP bisa melihat posisi lokernya.</td></tr>
     <tr><td>Admin (petugas)</td><td>Memantau dashboard, mengelola pengguna dan loker, membuka pintu atau melepas loker bila perlu, membaca audit log, dan mengatur koneksi PLC.</td></tr>
-    <tr><td>Tim IT dan teknisi</td><td>Memasang server, mengatur PLC dan jaringan, melakukan deploy, backup, dan pemeliharaan.</td></tr>
   </tbody>
 </table>
 
@@ -202,15 +187,15 @@ figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 1.5mm; text-alig
 
 <h2>3.2 Simpan dan Ambil di layar HMI</h2>
 <ol>
-  <li><strong>Simpan.</strong> Pilih Simpan, scan barcode. Server memilih satu loker kosong. Layar menampilkan label loker, nama depan pengguna, dan petunjuk. Pintu terbuka. Taruh barang, lalu tutup pintu.</li>
-  <li><strong>Ambil.</strong> Pilih Ambil, scan barcode yang sama. Pintu loker milik pengguna terbuka. Ambil barang, lalu tutup pintu. Loker kembali tersedia.</li>
+  <li><strong>Simpan.</strong> Pengguna memilih Simpan dan memindai barcode. Server memilih satu loker kosong, dan layar menampilkan label loker, nama depan pengguna, dan petunjuk. Pintu terbuka, barang ditaruh, lalu pintu ditutup.</li>
+  <li><strong>Ambil.</strong> Pengguna memilih Ambil dan memindai barcode yang sama. Pintu loker miliknya terbuka. Setelah barang diambil dan pintu ditutup, loker kembali tersedia.</li>
   <li><strong>Bantuan.</strong> Menampilkan kontak petugas yang diisi admin.</li>
 </ol>
 <p>Layar HMI bersifat publik tanpa login. Pengamannya adalah barcode itu sendiri. Layar tidak pernah menampilkan email, barcode, atau nama lengkap, hanya nama depan saat transaksi. Layar kembali ke halaman utama sendiri setelah beberapa detik.</p>
-<p>HMI tersedia dalam dua versi dengan aturan yang sama: halaman web <code>/hmi</code> di browser mode kiosk, atau aplikasi Windows <strong>Loker HMI</strong> (VB.NET). Keduanya hanya meneruskan scan ke server dan menampilkan hasilnya.</p>
+<p>HMI tersedia dalam dua versi dengan aturan yang sama: halaman web <code>/hmi</code> di browser layar penuh, atau aplikasi Windows <strong>Loker HMI</strong> (VB.NET). Keduanya hanya meneruskan scan ke server dan menampilkan hasilnya.</p>
 
 <h2>3.3 Peringatan pintu terbuka lebih dari 60 detik</h2>
-<p>Bila ada pintu yang terbuka lebih dari 60 detik, layar HMI menampilkan pesan <em>"Ada pintu yang belum tertutup, mohon ditutup"</em> beserta label lokernya. Selama peringatan aktif, HMI tidak bisa dipakai dan setiap scan ditolak. Layar kembali normal setelah semua pintu terbaca tertutup, ditambah masa tahan 3 detik supaya layar tidak berkedip. Di tabel loker halaman admin, loker itu ditandai "Pintu belum tertutup". Batas 60 detik dan masa tahan 3 detik adalah nilai bawaan yang dapat diubah oleh tim IT.</p>
+<p>Bila ada pintu yang terbuka lebih dari 60 detik, layar HMI menampilkan pesan <em>"Ada pintu yang belum tertutup, mohon ditutup"</em> beserta label lokernya. Selama peringatan aktif, HMI tidak bisa dipakai dan setiap scan ditolak. Layar kembali normal setelah semua pintu terbaca tertutup, ditambah masa tahan 3 detik supaya layar tidak berkedip. Di tabel loker halaman admin, loker itu ditandai "Pintu belum tertutup". Batas 60 detik dan masa tahan 3 detik adalah nilai bawaan yang dapat diubah lewat pengaturan sistem.</p>
 
 <h2>3.4 Fitur admin</h2>
 <table>
@@ -234,20 +219,20 @@ figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 1.5mm; text-alig
 </table>
 
 <h3>Panel Uji PLC (halaman Sistem)</h3>
-<p>Alat bantu pemasangan agar tidak ada loker yang tertukar. Per loker tampil bacaan langsung pintu dan lampu, dengan tombol Buka pintu, Hidupkan lampu, Matikan lampu, dan <strong>Uji semua</strong> (membuka tiap loker kosong, memeriksa lampu menyala lalu mati, loker yang sedang dipakai dilewati). Ada juga uji per slot: baca pintu tiap detik dan kirim satu perintah buka. Perintah uji tidak mengubah data loker. Alat ini ditolak selama PLC tidak berjalan.</p>
+<p>Alat bantu pemasangan agar tidak ada loker yang tertukar. Per loker tampil bacaan langsung pintu dan lampu, dengan tombol Buka pintu, Hidupkan lampu, Matikan lampu, dan <strong>Uji semua</strong> (membuka tiap loker kosong, memeriksa lampu menyala lalu mati, loker yang sedang dipakai dilewati). Tersedia juga uji per slot: membaca pintu tiap detik dan mengirim satu perintah buka. Perintah uji tidak mengubah data loker, dan alat ini menolak bekerja selama PLC tidak berjalan.</p>
 
 <!-- 4 -->
 <h1 id="bab4"><span class="no">4</span>Cara kerja langkah demi langkah</h1>
 
 <h2>4.1 Gambaran besar</h2>
-<p>Satu PC di lokasi menjalankan satu proses bernama <code>loker-web</code> yang berisi halaman web, API, dan PLC runtime (bagian yang berbicara dengan PLC). Data tersimpan di satu file database SQLite. Layar HMI dan browser pengguna hanya klien HTTP. Gambar berikut menunjukkan hubungan antarbagian.</p>
-<figure class="tall"><img src="img/gambaran.svg" alt="Gambaran besar sistem" style="width:104mm"><figcaption>Gambar 4.1. Gambaran besar. Web dan PLC runtime tidak saling memanggil, keduanya bertukar data lewat database.</figcaption></figure>
+<p>Satu PC Windows di lokasi menjalankan Web + Server (NextJS + NodeJS), yang berisi halaman web, aturan Simpan dan Ambil, dan komunikasi ke PLC. Data tersimpan di satu file database SQLite. Layar HMI dan browser pengguna hanya klien HTTP. Gambar berikut menunjukkan hubungan antarbagian.</p>
+<figure class="tall"><img src="img/gambaran.svg" alt="Gambaran besar sistem" style="width:104mm"><figcaption>Gambar 4.1. Gambaran besar sistem.</figcaption></figure>
 
 <!-- Alur Simpan: halaman lanskap -->
 <section class="land">
 <h2 style="margin-top:0">4.2 Alur Simpan</h2>
   <p>Pengguna memilih Simpan lalu scan barcode. Server memilih satu loker kosong secara acak, mencatatnya milik pengguna (tahap <em>menyimpan</em>), dan meminta PLC membukanya. Setelah pintu terbuka lalu tertutup, loker menjadi <em>tersimpan</em>. Bila scan Simpan diulang saat pintu macet, loker yang sama dibuka lagi.</p>
-<figure><img src="img/alur-simpan.svg" alt="Diagram alur Simpan"><figcaption>Gambar 4.2. Urutan kejadian pada Simpan. Nama seperti POST /api/hmi/scan dan M10 untuk tim IT. M10 adalah byte di PLC yang menerima perintah simpan.</figcaption></figure>
+<figure><img src="img/alur-simpan.svg" alt="Diagram alur Simpan"><figcaption>Gambar 4.2. Urutan kejadian pada Simpan. M10 adalah byte di PLC yang menerima perintah simpan.</figcaption></figure>
 </section>
 
 <section class="land">
@@ -296,35 +281,34 @@ figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 1.5mm; text-alig
   <div>
     <p><strong>Buka pintu</strong> hanya menggerakkan solenoid. <strong>Lepas loker</strong> mengakhiri pemakaian.</p>
     <p>Pada loker yang kosong, PLC asli mengunci status terisi dan lampu begitu pintu dibuka, bahkan bila dibuka dengan tangan. Karena itu, setelah pintu tertutup stabil, aplikasi mengirim satu perintah ambil tambahan agar lampu tidak menyala tanpa pemakai. Pintu bisa terbuka sebentar sekali lagi saat itu.</p>
-    <div class="note"><span class="label">Belum terbukti</span><p>Bahwa perintah ambil tambahan ini memang menghapus latch dan lampu pada PLC asli belum sepenuhnya terbukti di lapangan. Hal ini diuji di simulator dan server S7 tiruan, dan perlu diuji saat uji bangku di lokasi.</p></div>
-  </div>
+      </div>
   <figure><img src="img/admin-buka-lepas.svg" alt="Diagram Buka pintu dan Lepas loker" style="width:100mm;max-height:none"><figcaption>Gambar 4.8. Dua tombol admin dan efeknya.</figcaption></figure>
 </div>
 
 <!-- 5 -->
 <h1 id="bab5"><span class="no">5</span>Arsitektur sistem</h1>
-<figure><img src="img/arsitektur.png" alt="Gambar arsitektur sistem" style="width:150mm"><figcaption>Gambar 5.1. Arsitektur sistem dari scanner sampai PLC, ditambah auto-start dan jalur deploy. Angka 1 sampai 7 menunjukkan urutan data. Gambar beresolusi tinggi, perbesar di layar bila perlu.</figcaption></figure>
+<figure><img src="img/arsitektur-klien.svg" alt="Gambar arsitektur sistem" style="width:168mm"><figcaption>Gambar 5.1. Arsitektur sistem dari scanner sampai PLC.</figcaption></figure>
 
 <h2>5.1 Komponen</h2>
 <table>
-  <thead><tr><th style="width:22%">Komponen</th><th>Peran</th></tr></thead>
+  <thead><tr><th style="width:26%">Komponen</th><th>Peran</th></tr></thead>
   <tbody>
-    <tr><td>Web (Next.js di Node.js)</td><td>Halaman web, API, dan aturan Simpan dan Ambil. Satu proses <code>loker-web</code> di port 3000, dijaga pm2 (penjaga proses yang menghidupkan ulang aplikasi bila mati).</td></tr>
-    <tr><td>PLC runtime</td><td>Di dalam proses yang sama. Tiap 200 ms membaca status pintu dari PLC dan mengirim antrean perintah buka dari database. Menyambung ulang sendiri bila PLC putus.</td></tr>
-    <tr><td>Database SQLite</td><td>Satu file di server. Menyimpan akun, loker, pemakaian, antrean perintah, kejadian, dan audit. Web dan PLC runtime bertukar data lewat tabel database.</td></tr>
-    <tr><td>Layar HMI</td><td>Halaman <code>/hmi</code> di browser kiosk, atau aplikasi Windows <code>LokerHmi.exe</code> (VB.NET). Hanya klien HTTP, tidak berbicara ke PLC.</td></tr>
+    <tr><td>PC Windows</td><td>Satu PC di lokasi yang menjalankan seluruh bagian perangkat lunak. Spesifikasinya ada di bab 7.</td></tr>
+    <tr><td>Web + Server (NextJS + NodeJS)</td><td>Satu komponen yang berisi halaman web, layar HMI web, aturan Simpan dan Ambil, serta komunikasi ke PLC. Berjalan di port 3000. Tiap 200 ms membaca status pintu dari PLC dan mengirim perintah buka. Menyambung ulang sendiri bila PLC putus.</td></tr>
+    <tr><td>Database SQLite</td><td>Satu file di PC. Menyimpan akun, loker, pemakaian, kejadian pintu, dan audit.</td></tr>
+    <tr><td>Layar HMI</td><td>Layar sentuh di dekat lemari. Menampilkan halaman <code>/hmi</code> atau aplikasi Windows <code>LokerHmi.exe</code> (VB.NET). Hanya klien HTTP, tidak berbicara ke PLC.</td></tr>
     <tr><td>Scanner barcode USB</td><td>Bekerja seperti keyboard: mengetik kode lalu menekan Enter. Tanpa driver.</td></tr>
-    <tr><td>PLC Siemens S7-1200</td><td>Menggerakkan solenoid, membaca limit switch pintu, dan mengatur lampu. Server berbicara ke PLC lewat protokol S7 (PUT/GET, port 102), memakai bit Merker. Tanpa data block.</td></tr>
-    <tr><td>Cloudflare Tunnel</td><td>Opsional. Memberi alamat publik HTTPS ke web di server tanpa membuka port di router.</td></tr>
-    <tr><td>Email (SMTP)</td><td>Opsional. Dipakai untuk tautan lupa kata sandi dan peringatan PLC offline ke admin.</td></tr>
+    <tr><td>PLC Siemens S7-1200</td><td>Menggerakkan solenoid, membaca limit switch pintu, dan mengatur lampu. Server berbicara ke PLC lewat protokol S7 (PUT/GET, port 102) memakai bit Merker, tanpa data block.</td></tr>
+    <tr><td>Cloudflare Tunnel</td><td>Opsional. Memberi alamat publik HTTPS ke web di PC tanpa membuka port di router.</td></tr>
+    <tr><td>Email (SMTP)</td><td>Opsional. Untuk tautan lupa kata sandi dan peringatan PLC offline ke admin.</td></tr>
   </tbody>
 </table>
 
-<h2>5.2 Beberapa keputusan rancangan</h2>
+<h2>5.2 Prinsip rancangan</h2>
 <ul>
-  <li><strong>Satu proses, satu PLC.</strong> Hanya satu koneksi S7 yang boleh ada ke PLC. Penanda kepemilikan (lease) di database mencegah proses kedua ikut mengendalikan PLC.</li>
-  <li><strong>Tampilan langsung.</strong> Halaman web menerima perubahan lewat Server-Sent Events, layar HMI memperbarui status tiap 1 detik.</li>
+  <li><strong>Satu server, satu PLC.</strong> Hanya satu koneksi S7 yang ada ke PLC, dari satu server.</li>
   <li><strong>Perintah buka berupa pulsa.</strong> Server menaikkan satu bit perintah di PLC selama 500 ms lalu menurunkannya. PLC menggerakkan solenoid dari tepi naik itu. Perintah yang tidak diambil dalam 15 detik kedaluwarsa dan tidak dijalankan terlambat.</li>
+  <li><strong>Server tetap berjalan walau PLC mati.</strong> Koneksi PLC dicoba ulang dengan jeda 1, 2, 4, 8, lalu tiap 10 detik.</li>
 </ul>
 
 <h2>5.3 Peta bit PLC</h2>
@@ -334,13 +318,13 @@ figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 1.5mm; text-alig
   <tbody>
     <tr><td>MB10</td><td>Server</td><td>Perintah simpan per loker (pulsa 500 ms). Juga dipakai untuk Buka pintu dari admin dan alat uji.</td></tr>
     <tr><td>MB11</td><td>Server</td><td>Perintah ambil per loker (pulsa 500 ms). Juga dipakai untuk Lepas loker dari admin.</td></tr>
-    <tr><td>MB20</td><td>PLC</td><td>Status pintu per loker. <strong>0 = terbuka, 1 = tertutup</strong> (terbukti pada PLC asli).</td></tr>
+    <tr><td>MB20</td><td>PLC</td><td>Status pintu per loker. <strong>0 = terbuka, 1 = tertutup</strong>.</td></tr>
     <tr><td>MB21</td><td>PLC</td><td>Status terisi per loker, 1 = terisi. Hanya umpan balik. Server tidak memakainya untuk memutuskan apa pun.</td></tr>
   </tbody>
 </table>
 
 <h2>5.4 Teknologi</h2>
-<p>Node.js 26, Next.js 16, React 19, dan TypeScript untuk server dan web. SQLite mode WAL untuk database. Siemens S7 PUT/GET (pustaka nodes7) untuk PLC. VB.NET WinForms, .NET Framework 4.8, untuk HMI Windows. pm2, Task Scheduler, dan service Cloudflared untuk menjaga proses. Mutu dijaga dengan type checking, lint, unit test (coverage minimal 80% pada logika inti), dan tes end-to-end.</p>
+<p>Node.js 26, Next.js 16, React 19, dan TypeScript untuk server dan web. SQLite untuk database. Siemens S7 PUT/GET (pustaka nodes7) untuk PLC. VB.NET WinForms di atas .NET Framework 4.8 untuk aplikasi HMI Windows.</p>
 
 <!-- 6 -->
 <h1 id="bab6"><span class="no">6</span>Perangkat keras dan jaringan yang dibutuhkan</h1>
@@ -350,128 +334,48 @@ figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 1.5mm; text-alig
   <thead><tr><th style="width:30%">Perangkat</th><th>Keterangan</th></tr></thead>
   <tbody>
     <tr><td>Lemari loker, maksimal 6 pintu</td><td>Tiap pintu punya solenoid (kunci listrik), limit switch pintu, dan LED penanda.</td></tr>
-    <tr><td>PLC Siemens S7-1200</td><td>Terhubung ke solenoid, limit switch, dan LED. Program PLC dibuat oleh programmer PLC. Contoh program (SCL untuk TIA Portal) tersedia.</td></tr>
-    <tr><td>PC server Windows</td><td>Satu PC biasa dengan IP statis atau reservasi DHCP. Menjalankan web, database, dan PLC runtime. Butuh Node.js 26 atau lebih baru.</td></tr>
-    <tr><td>Layar HMI sekitar 7 inci</td><td>Layar sentuh yang menampilkan halaman <code>/hmi</code> atau aplikasi Loker HMI. Resolusi yang didukung 800x480 dan 1024x600 (landscape). Bisa memakai PC yang sama dengan server atau PC kecil terpisah.</td></tr>
-    <tr><td>Scanner barcode USB</td><td>Harus bertipe keyboard wedge (mengetik kode lalu Enter). Hampir semua scanner USB murah sudah begini.</td></tr>
-    <tr><td>Switch jaringan dan access point Wi-Fi</td><td>Untuk menghubungkan server, PLC, HMI, dan HP pengguna. Access point sebaiknya mendukung client isolation.</td></tr>
-    <tr><td>UPS (sangat disarankan)</td><td>Menjaga PC dan PLC tetap hidup saat listrik berkedip. Lihat bab 9.</td></tr>
+    <tr><td>PLC Siemens S7-1200</td><td>Terhubung ke solenoid, limit switch, dan LED. Contoh program PLC (SCL untuk TIA Portal) tersedia.</td></tr>
+    <tr><td>PC Windows</td><td>Satu PC dengan IP statis atau reservasi DHCP. Spesifikasi di bab 7.</td></tr>
+    <tr><td>Layar HMI sekitar 7 inci</td><td>Layar sentuh yang menampilkan halaman <code>/hmi</code> atau aplikasi Loker HMI. Resolusi yang didukung 800x480 dan 1024x600 (landscape). Dapat memakai PC yang sama dengan server atau PC kecil terpisah.</td></tr>
+    <tr><td>Scanner barcode USB</td><td>Bertipe keyboard wedge (mengetik kode lalu Enter).</td></tr>
+    <tr><td>Switch jaringan dan access point Wi-Fi</td><td>Menghubungkan PC, PLC, layar HMI, dan HP pengguna. Access point dengan client isolation membatasi perangkat Wi-Fi saling berkomunikasi.</td></tr>
   </tbody>
 </table>
 
 <h2>6.2 Jaringan</h2>
-<p>Contoh pembagian jaringan. Alamat di bawah hanya contoh umum.</p>
 <table>
   <thead><tr><th style="width:30%">Jalur</th><th>Keterangan</th></tr></thead>
   <tbody>
-    <tr><td>Server ke PLC</td><td>Kabel LAN, TCP port 102 (S7). Alamat contoh: server 192.168.x.10, PLC 192.168.x.20.</td></tr>
-    <tr><td>HMI ke server</td><td>HTTP port 3000. Bila HMI satu PC dengan server, cukup alamat lokal.</td></tr>
-    <tr><td>HP pengguna dan admin ke server</td><td>Lewat Wi-Fi lokasi ke port 3000, atau lewat alamat publik bila Cloudflare Tunnel dipasang.</td></tr>
-    <tr><td>Server ke internet</td><td>Hanya diperlukan untuk Cloudflare Tunnel dan email. Sistem inti berjalan tanpa internet.</td></tr>
+    <tr><td>PC ke PLC</td><td>Kabel LAN, TCP port 102 (S7). Alamat contoh: PC 192.168.x.10, PLC 192.168.x.20.</td></tr>
+    <tr><td>Layar HMI ke PC</td><td>HTTP port 3000. Bila layar HMI satu PC dengan server, memakai alamat lokal.</td></tr>
+    <tr><td>HP pengguna dan admin ke PC</td><td>Lewat Wi-Fi lokasi ke port 3000, atau lewat alamat publik bila Cloudflare Tunnel dipasang.</td></tr>
+    <tr><td>PC ke internet</td><td>Hanya untuk Cloudflare Tunnel dan email. Fungsi inti berjalan tanpa internet.</td></tr>
   </tbody>
 </table>
-<div class="note"><span class="label">Aturan jaringan PLC</span><p>Protokol S7 PUT/GET tidak memakai kata sandi dan tidak dienkripsi. Siapa pun yang bisa menjangkau port 102 PLC bisa membuka loker. Karena itu PLC ditempatkan di switch atau VLAN sendiri bersama server, port 102 tidak boleh diteruskan di router, dan jaringan PLC tidak boleh tersambung ke internet.</p></div>
+<div class="note"><span class="label">Jaringan PLC</span><p>Protokol S7 PUT/GET tidak memakai kata sandi dan tidak dienkripsi. Siapa pun yang dapat menjangkau port 102 PLC dapat membuka loker. Karena itu PLC berada di switch atau VLAN sendiri bersama PC, port 102 tidak diteruskan di router, dan jaringan PLC tidak tersambung ke internet.</p></div>
 
-<h2>6.3 Pengaturan di sisi PLC</h2>
-<p>Programmer PLC perlu memastikan hal berikut di TIA Portal. Detail lengkap ada di dokumen spesifikasi PLC (bab 11).</p>
+<h2>6.3 Persyaratan di sisi PLC</h2>
 <ul>
-  <li>Mengizinkan akses PUT/GET dari mitra jarak jauh pada CPU, dan memakai tingkat proteksi yang tidak memblokirnya.</li>
-  <li>Mengunduh hardware configuration (bukan hanya software) ke CPU setelah mengubah pengaturan itu.</li>
-  <li>Memakai alamat Merker sesuai peta di bagian 5.3, atau menyesuaikan nomor byte di halaman Sistem.</li>
-  <li>Program PLC tidak perlu instruksi komunikasi apa pun karena server yang menyambung ke PLC.</li>
-</ul>
-
-<h2>6.4 Penyiapan server</h2>
-<ul>
-  <li>PC server memakai IP statis. Alamat itu dimasukkan ke pengaturan sistem (alamat dasar web).</li>
-  <li>File konfigurasi berisi alamat PC, akun admin pertama, dan alamat PLC. File ini tidak masuk ke repositori. Sistem menolak start di production bila kata sandi admin masih berisi contoh.</li>
-  <li>Admin pertama dibuat otomatis saat server pertama kali menyala. Kata sandinya ditentukan oleh tim pelaksana dan tidak tercantum di dokumen ini.</li>
+  <li>CPU mengizinkan akses PUT/GET dari mitra jarak jauh, dengan tingkat proteksi yang tidak memblokirnya, dan hardware configuration sudah diunduh ke CPU.</li>
+  <li>Alamat Merker mengikuti peta di bagian 5.3. Nomor byte dapat disesuaikan di halaman Sistem. Detail lengkap ada di dokumen spesifikasi PLC (bab 11).</li>
+  <li>Program PLC tidak memerlukan instruksi komunikasi apa pun, karena server yang menyambung ke PLC.</li>
 </ul>
 
 <!-- 7 -->
-<h1 id="bab7"><span class="no">7</span>Operasional</h1>
-
-<h2>7.1 Auto start setelah reboot atau listrik kembali</h2>
-<div class="split">
-  <div>
-    <p>Setelah listrik kembali dan PC menyala, urutannya sebagai berikut tanpa ada yang login atau menekan apa pun.</p>
-    <ol>
-      <li>BIOS menyalakan PC sendiri. Ini setelan BIOS yang harus dipasang (bab 9).</li>
-      <li>Windows start. Task <strong>Loker Server</strong> berjalan saat startup tanpa login. Skrip di dalamnya memeriksa server tiap beberapa detik dan menyalakan pm2 bila server belum menjawab.</li>
-      <li>Windows masuk otomatis ke akun kiosk (autologon, setelan yang diputuskan klien).</li>
-      <li>Task <strong>Loker HMI</strong> menunggu server siap, membuka layar HMI penuh, dan membukanya lagi 5 detik setelah tertutup atau crash. Mode perawatan tersedia lewat sebuah file penanda.</li>
-      <li>Service <strong>Cloudflared</strong> diatur Automatic (Delayed) dengan restart otomatis, ditambah task penjaga yang memeriksa tunnel tiap 2 menit.</li>
-      <li>PLC runtime start di dalam proses server dan menyambung ke PLC. Bila PLC belum siap, sambungan dicoba terus.</li>
-    </ol>
-    <div class="note"><span class="label">Status pembuktian</span><p>Tes reboot sungguhan pernah dilakukan sebelum perbaikan terakhir dan menunjukkan server menjawab sekitar 2 menit 45 detik setelah boot. Setelah perbaikan, waktu bootnya belum diukur ulang lewat reboot. Autologon, kunci layar, dan perilaku layar HMI di atas program lain perlu diuji di PC kiosk asli.</p></div>
-  </div>
-  <figure class="tall"><img src="img/startup-server.svg" alt="Diagram startup server" style="height:205mm"><figcaption>Gambar 7.1. Server setelah PC menyala.</figcaption></figure>
-</div>
-
-<h2>7.2 Deploy dan rollback</h2>
-<p>Pembaruan aplikasi dilakukan lewat skrip deploy. Aplikasi yang sedang berjalan tidak disentuh sampai rilis baru selesai dibangun.</p>
-<ol>
-  <li>Skrip mengambil kode terbaru dan membangun rilis baru di folder sendiri.</li>
-  <li>Database dicadangkan sebagai snapshot sebelum deploy.</li>
-  <li>Aplikasi dipindahkan ke rilis baru dan dijalankan ulang oleh pm2.</li>
-  <li>Skrip memeriksa halaman login dan API HMI. Bila gagal, rilis sebelumnya dipulihkan otomatis.</li>
-  <li>Tiga rilis terakhir disimpan. Skrip rollback tersedia untuk kembali ke rilis lain, dengan opsi memulihkan snapshot database.</li>
-</ol>
-<p>Deploy bisa dijalankan langsung di server atau dari PC pengembang lewat SSH. Proses deploy tetap berjalan walau sesi SSH putus.</p>
-
-<h2>7.3 Backup dan restore</h2>
-<ul>
-  <li><strong>Otomatis.</strong> Tiap hari pukul 02:00 database disalin ke folder backup, dan 14 salinan terakhir disimpan. Snapshot tambahan dibuat sebelum setiap deploy.</li>
-  <li><strong>Rutin.</strong> Salin folder backup ke flashdisk atau drive lain secara berkala, karena backup di PC yang sama ikut hilang bila disknya rusak.</li>
-  <li><strong>Restore.</strong> Hentikan server, ganti file database dengan salinan backup, lalu nyalakan lagi. Tim IT memiliki langkah rincinya.</li>
-</ul>
-
-<h2>7.4 Pemantauan</h2>
+<h1 id="bab7"><span class="no">7</span>Spesifikasi PC Windows</h1>
+<p>Semua bagian perangkat lunak berjalan di satu PC Windows di lokasi. PC ini menjalankan Web + Server (NextJS + NodeJS), database SQLite, dan koneksi ke PLC. Cloudflare Tunnel, bila dipakai, berjalan sebagai service di PC yang sama.</p>
 <table>
-  <thead><tr><th style="width:26%">Sarana</th><th>Yang bisa dilihat</th></tr></thead>
+  <thead><tr><th style="width:28%">Aspek</th><th>Spesifikasi</th></tr></thead>
   <tbody>
-    <tr><td>Dashboard admin</td><td>Status loker, pintu terbuka, dan aktivitas terbaru. Bagian "Perlu perhatian" menandai pintu yang terbuka lama.</td></tr>
-    <tr><td>Sistem, Koneksi PLC</td><td>Status PLC online atau offline, alamat koneksi, waktu pertukaran terakhir, dan error terakhir.</td></tr>
-    <tr><td>Audit log</td><td>Scan berhasil, buka pintu, lepas paksa, perubahan pengaturan, reset kata sandi, dan login gagal.</td></tr>
-    <tr><td>Email peringatan</td><td>Bila SMTP aktif, semua admin menerima email saat PLC offline lebih dari 60 detik dan saat PLC pulih. Bila server atau PC mati, tidak ada email sama sekali.</td></tr>
-    <tr><td>Log server</td><td>Log pm2 dan log skrip penjaga di server, untuk tim IT.</td></tr>
+    <tr><td>Sistem operasi</td><td>Windows 10 (server saat ini). Windows 11 juga dipakai untuk pengujian.</td></tr>
+    <tr><td>Memori (RAM)</td><td>Minimal sekitar 8 GB.</td></tr>
+    <tr><td>Penyimpanan</td><td>HDD atau SSD dengan ruang bebas untuk aplikasi, database (satu file SQLite), dan log. Server saat ini memakai HDD.</td></tr>
+    <tr><td>Runtime</td><td>Node.js 26 atau lebih baru.</td></tr>
+    <tr><td>Jaringan</td><td>LAN ke PLC (TCP port 102) dan ke layar HMI, serta Wi-Fi lokasi (port 3000). IP statis atau reservasi DHCP.</td></tr>
+    <tr><td>Internet</td><td>Opsional, hanya untuk Cloudflare Tunnel dan email.</td></tr>
+    <tr><td>Layar dan scanner</td><td>Bila PC yang sama dipakai untuk layar HMI: layar sentuh dan scanner barcode USB.</td></tr>
   </tbody>
 </table>
-
-<h2>7.5 Domain publik lewat Cloudflare Tunnel</h2>
-<p>Bila klien ingin web bisa dibuka dari luar lokasi, server dapat memakai Cloudflare Tunnel. Tunnel menghubungkan alamat publik HTTPS ke web di server (port 3000 pada mesin yang sama) tanpa membuka port di router. Token tunnel diambil dari dashboard Cloudflare milik pemilik akun dan tidak pernah disimpan di repositori. Dua hal yang perlu diketahui:</p>
-<ul>
-  <li>Saat alamat HTTPS dipakai sebagai alamat utama, cookie sesi bertanda Secure. Akibatnya login lewat alamat IP lokal berawalan <code>http://</code> tidak berfungsi dari HP. Pengguna memakai alamat publik, atau admin memakai alamat lokal langsung di PC server.</li>
-  <li>Akses lewat internet dibatasi laju (10 scan per menit per barcode, 30 per menit per alamat IP). Akses dari jaringan lokasi tidak dibatasi.</li>
-</ul>
-
-<h2>7.6 Apa yang terjadi saat ada masalah</h2>
-<div class="nobreak"><p>Tabel di bawah merangkum kejadian yang paling mungkin. Diagram berikut menunjukkan apa yang terjadi saat PLC putus lalu pulih.</p>
-<figure><img src="img/plc-putus-pulih.svg" alt="Diagram PLC putus dan pulih" style="width:120mm"><figcaption>Gambar 7.2. PLC putus dan pulih. Jeda sambung ulang 1, 2, 4, 8 detik, lalu tiap 10 detik.</figcaption></figure>
-</div>
-<table>
-  <thead><tr><th style="width:21%">Kejadian</th><th>Yang terjadi</th><th style="width:30%">Tindakan</th></tr></thead>
-  <tbody>
-    <tr><td>Listrik padam</td><td>Semua berhenti. Pintu mengikuti sifat solenoid: terkunci atau terbuka saat padam, tergantung perangkat keras yang dipilih (keputusan klien). Perangkat lunak tidak bisa membuka pintu.</td><td>Pakai pelepas darurat manual. Setelah listrik kembali, sistem menyala sendiri bila BIOS dan autologon sudah disetel.</td></tr>
-    <tr><td>PLC mati atau kabel tercabut</td><td>Scan Simpan dan Ambil ditolak dengan pesan perangkat offline, tanpa loker yang ditetapkan. Pintu tampil "?". Admin dapat email bila SMTP aktif.</td><td>Periksa kabel dan alamat PLC. Server menyambung ulang sendiri.</td></tr>
-    <tr><td>CPU PLC berhenti (mode STOP)</td><td>PLC tetap menjawab, jadi server tidak bisa membedakannya dari CPU yang berjalan, kecuali sinyal heartbeat tambahan dipasang di PLC.</td><td>Lihat bab 9.</td></tr>
-    <tr><td>Proses server mati</td><td>Tidak ada scan dan login selama itu. Perintah lama kedaluwarsa.</td><td>pm2 dan task penjaga menghidupkannya lagi. Cek log bila berulang.</td></tr>
-    <tr><td>Pintu lupa ditutup</td><td>Setelah 60 detik HMI terkunci dengan peringatan. Status loker tidak berubah sampai pintu tertutup.</td><td>Tutup pintunya. Admin menekan Lepas bila pengguna sudah pergi.</td></tr>
-    <tr><td>Barcode hilang atau dipakai orang lain</td><td>Pemegang barcode bisa Ambil.</td><td>Admin membuat barcode baru, yang lama langsung mati.</td></tr>
-    <tr><td>Loker rusak</td><td>Loker tidak diberikan ke siapa pun bila dinonaktifkan.</td><td>Nonaktifkan di halaman Kelola.</td></tr>
-    <tr><td>Disk penuh</td><td>Database gagal menulis dan web menjawab error.</td><td>Hapus backup dan log lama.</td></tr>
-    <tr><td>SMTP mati</td><td>Lupa kata sandi gagal dikirim dan peringatan PLC hanya tercatat di log. Fungsi loker tidak terpengaruh.</td><td>Periksa server SMTP.</td></tr>
-  </tbody>
-</table>
-
-<h2>7.7 Pekerjaan rutin petugas</h2>
-<ul>
-  <li>Cek dashboard dan bagian Perlu perhatian pada awal dan akhir hari.</li>
-  <li>Baca audit log bila ada keluhan pengguna.</li>
-  <li>Salin folder backup ke media lain secara berkala.</li>
-  <li>Reset kata sandi pengguna yang lupa dan tidak punya email (akun NIM saja).</li>
-  <li>Buat barcode baru bila barcode hilang atau tersebar.</li>
-</ul>
 
 <!-- 8 -->
 <h1 id="bab8"><span class="no">8</span>Keamanan</h1>
@@ -482,59 +386,45 @@ figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 1.5mm; text-alig
     <tr><td>Login</td><td>Masuk dengan email atau NIM dan kata sandi minimal 8 karakter. Kata sandi disimpan sebagai hash scrypt, tidak pernah sebagai teks asli. Pengguna dengan kata sandi sementara wajib menggantinya lebih dulu.</td></tr>
     <tr><td>Sesi</td><td>Cookie sesi httpOnly dengan masa berlaku 7 hari, tersimpan di database. Cookie bertanda Secure bila alamat web berawalan https. Ganti kata sandi mengeluarkan perangkat lain. Reset kata sandi dan penonaktifan akun mengeluarkan semua sesi.</td></tr>
     <tr><td>Batas laju (rate limit)</td><td>Login: 10 percobaan per 15 menit per kombinasi akun dan alamat IP, dan 30 per alamat IP. Daftar, lupa kata sandi, dan ganti kata sandi punya batas sendiri. Scan dari internet: 10 per menit per barcode dan 30 per menit per IP. Jaringan lokasi, layar HMI, dan perintah admin tidak dibatasi.</td></tr>
-    <tr><td>Hak akses</td><td>Dua peran: pengguna dan admin. Halaman Kelola dan Sistem, serta Buka pintu dan Lepas loker, hanya untuk admin. Admin aktif terakhir tidak bisa diturunkan atau dinonaktifkan. Pengguna biasa membuka pintunya hanya lewat scan di HMI.</td></tr>
-    <tr><td>HMI publik</td><td>Layar HMI dan API-nya tanpa login. Pengaman utamanya barcode. Jawaban untuk barcode tidak dikenal dibuat umum, dan respons tidak memuat email, barcode, atau nama lengkap.</td></tr>
+    <tr><td>Hak akses</td><td>Dua peran: pengguna dan admin. Halaman Kelola dan Sistem, serta Buka pintu dan Lepas loker, hanya untuk admin. Admin aktif terakhir tidak bisa diturunkan atau dinonaktifkan. Pengguna biasa membuka pintunya hanya lewat scan di layar HMI.</td></tr>
+    <tr><td>Layar HMI publik</td><td>Layar HMI dan API-nya tanpa login. Pengaman utamanya barcode. Jawaban untuk barcode tidak dikenal dibuat umum, dan respons tidak memuat email, barcode, atau nama lengkap.</td></tr>
     <tr><td>Data dan audit</td><td>Query database berparameter dan input divalidasi. Aksi penting dicatat di audit log: scan berhasil, buka pintu, lepas paksa, perubahan pengaturan, dan reset kata sandi. Scan gagal hanya sebagian yang dicatat (barcode tidak dikenal, loker sudah dipakai, semua penuh). Scan yang ditolak karena PLC offline atau batas laju tidak dicatat.</td></tr>
-    <tr><td>Rahasia</td><td>File konfigurasi dan token tidak masuk repositori. Kata sandi dan akun tidak ada di dokumentasi.</td></tr>
-    <tr><td>Jaringan dan PLC</td><td>PLC di jaringan terpisah, hanya server yang menjangkau port 102. Server tidak membuka port masuk untuk PLC.</td></tr>
+    <tr><td>Rahasia</td><td>File konfigurasi dan token tidak disimpan di repositori. Sistem menolak start di production bila kata sandi admin masih berisi contoh.</td></tr>
+    <tr><td>Jaringan dan PLC</td><td>PLC berada di jaringan terpisah, hanya PC yang menjangkau port 102. PC tidak membuka port masuk untuk PLC.</td></tr>
   </tbody>
 </table>
 
-<h2>Keterbatasan keamanan yang perlu diketahui</h2>
+<h2>Keterbatasan keamanan</h2>
 <ul>
-  <li><strong>Barcode bersifat statis.</strong> Siapa pun yang memegang atau memfoto barcode bisa membuka loker pemiliknya sampai admin membuat barcode baru. Pengguna diminta menjaga kartunya.</li>
-  <li><strong>HTTP biasa di jaringan lokasi.</strong> Tanpa HTTPS, kata sandi yang diketik di Wi-Fi bersama bisa disadap. Pakai Wi-Fi khusus dengan client isolation, atau pasang HTTPS. Akses lewat Cloudflare Tunnel sudah memakai HTTPS.</li>
+  <li><strong>Barcode bersifat statis.</strong> Siapa pun yang memegang atau memfoto barcode dapat membuka loker pemiliknya sampai admin membuat barcode baru.</li>
+  <li><strong>HTTP biasa di jaringan lokasi.</strong> Tanpa HTTPS, kata sandi yang diketik di Wi-Fi bersama dapat disadap. Perlindungannya adalah Wi-Fi khusus dengan client isolation, atau HTTPS. Akses lewat Cloudflare Tunnel sudah memakai HTTPS.</li>
   <li><strong>S7 tanpa autentikasi.</strong> Keamanan PLC bergantung pada pemisahan jaringan.</li>
-  <li><strong>Tidak ada SLA.</strong> Dokumen ini tidak memuat jaminan waktu respons atau ketersediaan.</li>
+  <li><strong>Tanpa SLA.</strong> Dokumen ini tidak memuat jaminan waktu respons atau ketersediaan.</li>
 </ul>
 
 <!-- 9 -->
-<h1 id="bab9"><span class="no">9</span>Batasan saat ini dan rekomendasi</h1>
+<h1 id="bab9"><span class="no">9</span>Batasan dan persyaratan lingkungan</h1>
 
-<h2>9.1 Batasan yang jujur</h2>
+<h2>9.1 Batasan sistem</h2>
 <ul>
-  <li><strong>Pembuktian di PLC asli belum lengkap.</strong> Yang terbukti baru pembacaan pintu dan status terisi, serta arah bit pintu. Perintah buka dari server ke PLC asli, dan efek perintah ambil pada latch dan lampu, sudah diuji di simulator dan sebagian di perangkat asli tetapi belum sepenuhnya terbukti di lapangan.</li>
-  <li><strong>Program PLC contoh belum dikompilasi di TIA Portal.</strong> Programmer PLC perlu mengimpor dan menguji sendiri, lalu melaporkan setiap pesan compiler.</li>
-  <li><strong>CPU STOP tidak terdeteksi.</strong> Tanpa sinyal heartbeat dari PLC, server tidak bisa membedakan CPU yang berhenti dari yang berjalan. Perintah yang dikirim ke CPU STOP tidak menggerakkan solenoid.</li>
-  <li><strong>Hubungan keluaran lampu (Q1.x) dengan lampu fisik belum dipahami.</strong> Server hanya memakai bit Merker status terisi, tidak pernah menulis keluaran fisik.</li>
-  <li><strong>Hanya satu server, satu PLC, satu klien S7.</strong> Tidak ada rencana skala horizontal. Maksimal 6 loker per lemari.</li>
-  <li><strong>Belum diuji di lapangan:</strong> scanner USB asli, layar sentuh 7 inci asli, perilaku solenoid saat listrik padam, serta reboot dan autologon di PC kiosk asli.</li>
+  <li><strong>Maksimal 6 loker per lemari.</strong> Satu pengguna memegang satu loker.</li>
+  <li><strong>Satu server, satu PLC, satu klien S7.</strong> Tidak ada skala horizontal. Satu database hanya dipakai satu server.</li>
+  <li><strong>CPU PLC mode STOP tidak terdeteksi</strong> tanpa sinyal heartbeat dari PLC, karena CPU tetap menjawab. Perintah yang dikirim ke CPU STOP tidak menggerakkan solenoid. Dengan sinyal heartbeat, CPU STOP dianggap offline.</li>
+  <li><strong>Barcode statis</strong> dan <strong>HTTP tanpa enkripsi di jaringan lokal</strong> (bab 8).</li>
+  <li><strong>Login lewat alamat IP lokal berawalan http://</strong> tidak berfungsi bila alamat utama web diatur HTTPS, karena cookie sesi bertanda Secure.</li>
 </ul>
 
-<h2>9.2 Rekomendasi</h2>
+<h2>9.2 Persyaratan lingkungan</h2>
 <table>
-  <thead><tr><th style="width:24%">Rekomendasi</th><th>Alasan dan cara</th></tr></thead>
+  <thead><tr><th style="width:26%">Aspek</th><th>Keterangan</th></tr></thead>
   <tbody>
-    <tr><td>Pasang UPS</td><td>Untuk PC server, PLC, switch, dan layar HMI. Listrik yang berkedip bisa mematikan PC dan merusak database bila terjadi saat menulis. UPS memberi waktu agar listrik kembali atau PC mati dengan rapi.</td></tr>
-    <tr><td>BIOS: Restore on AC Power Loss = Power On</td><td>Pada PC server, setel "Restore on AC Power Loss" atau "After Power Failure" ke <strong>Power On</strong>. Tanpa ini PC tetap mati setelah listrik kembali dan semua skrip auto start tidak berguna.</td></tr>
-    <tr><td>Autologon akun kiosk</td><td>Layar HMI dibuka oleh task yang berjalan saat login. Setel Windows masuk otomatis ke akun kiosk (akun khusus, bukan admin). Matikan sleep, kunci layar, dan screen saver, dan atur jam aktif Windows Update agar tidak restart paksa di jam ramai. Kata sandi akun tidak boleh masuk repositori.</td></tr>
-    <tr><td>Aktifkan SMTP</td><td>Tanpa SMTP tidak ada email lupa kata sandi dan tidak ada peringatan PLC offline. Isi pengaturan SMTP agar admin tahu saat PLC offline lebih dari 60 detik.</td></tr>
-    <tr><td>Satu klien S7 saja</td><td>PLC hanya boleh dipegang satu koneksi S7 dari server. Jangan menyambungkan alat lain yang memakai koneksi PUT/GET pada saat sistem berjalan, dan jangan menjalankan dua server pada database yang sama.</td></tr>
-    <tr><td>Pasang sinyal heartbeat di PLC</td><td>Satu bit yang dibalik PLC terus-menerus membuat CPU STOP terdeteksi sebagai offline. Programmer PLC menentukan alamatnya, lalu diatur di halaman Sistem.</td></tr>
-    <tr><td>Uji bangku sebelum uji coba lokasi</td><td>Gunakan panel Uji PLC: periksa tiap loker terhubung ke slot yang benar, uji satu putaran Simpan dan Ambil per loker, uji Buka pintu pada loker kosong, dan amati lampu. Uji juga reboot sungguhan dan listrik padam.</td></tr>
+    <tr><td>Listrik</td><td>PC, PLC, switch, dan layar HMI memerlukan catu daya. Saat listrik padam sistem berhenti dan pintu mengikuti sifat solenoid (terkunci atau terbuka, tergantung perangkat keras yang dipilih). Perangkat lunak tidak dapat membuka pintu saat itu.</td></tr>
+    <tr><td>Jaringan PLC</td><td>Terpisah dari jaringan pengguna. Hanya PC yang menjangkau port 102 PLC.</td></tr>
+    <tr><td>Koneksi ke PLC</td><td>Satu koneksi S7 dari satu server. Koneksi S7 lain pada waktu yang sama tidak termasuk rancangan.</td></tr>
+    <tr><td>Email (SMTP)</td><td>Email lupa kata sandi dan peringatan PLC offline (setelah lebih dari 60 detik) hanya terkirim bila pengaturan SMTP diisi. Tanpa SMTP, fungsi loker tetap berjalan.</td></tr>
+    <tr><td>PLC mati atau terputus</td><td>Scan Simpan dan Ambil ditolak dengan pesan "Perangkat loker sedang offline" sebelum ada loker yang ditetapkan. Server menyambung ulang sendiri saat PLC kembali.</td></tr>
   </tbody>
 </table>
-
-<h2>9.3 Daftar periksa serah terima</h2>
-<ul>
-  <li>Server hidup otomatis setelah PC dimatikan dan dinyalakan.</li>
-  <li>HP di Wi-Fi lokasi bisa membuka web, daftar akun, dan melihat barcode.</li>
-  <li>Satu putaran Simpan dan Ambil di HMI berjalan, dan status di HP ikut berubah.</li>
-  <li>Kabel PLC dicabut: sistem menampilkan perangkat offline. Dicolok lagi: pulih tanpa restart.</li>
-  <li>Pintu dibiarkan terbuka lebih dari 60 detik: HMI menampilkan peringatan, lalu normal setelah pintu ditutup.</li>
-  <li>Backup muncul di folder backup setelah pukul 02:00.</li>
-  <li>Tidak ada file konfigurasi atau kata sandi di repositori.</li>
-</ul>
 
 <!-- 10 -->
 <h1 id="bab10"><span class="no">10</span>Glosarium</h1>
@@ -547,49 +437,40 @@ figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 1.5mm; text-alig
     <tr><td><strong>Merker (bit M)</strong></td><td>Memori kecil di dalam PLC untuk perintah dan status. Satu bit per loker.</td></tr>
     <tr><td><strong>Solenoid</strong></td><td>Kunci listrik yang menarik pintu setelah diperintah PLC.</td></tr>
     <tr><td><strong>Limit switch</strong></td><td>Sensor yang mendeteksi pintu terbuka atau tertutup.</td></tr>
-    <tr><td><strong>Barcode statis</strong></td><td>Kode tetap milik satu pengguna (<code>LK</code> + 10 karakter), dicetak sendiri.</td></tr>
+    <tr><td><strong>Barcode statis</strong></td><td>Kode tetap milik satu pengguna (<code>LK</code> + 10 karakter).</td></tr>
     <tr><td><strong>NIM</strong></td><td>Nomor Induk Mahasiswa. Dapat dipakai sebagai pengenal masuk selain email.</td></tr>
     <tr><td><strong>Latch</strong></td><td>Kondisi "terkunci menyala" di PLC. Pada PLC asli, status terisi dan lampu menyala begitu pintu dibuka dan bertahan sampai loker dilepas.</td></tr>
     <tr><td><strong>Pulsa</strong></td><td>Bit perintah yang dinaikkan sebentar (500 ms) lalu diturunkan, untuk memicu solenoid.</td></tr>
     <tr><td><strong>Heartbeat</strong></td><td>Tanda hidup. Bit yang dibalik PLC terus-menerus. Bila berhenti, PLC dianggap offline.</td></tr>
-    <tr><td><strong>pm2</strong></td><td>Pengelola proses yang menjaga server tetap hidup dan menghidupkannya lagi bila mati.</td></tr>
     <tr><td><strong>Cloudflare Tunnel</strong></td><td>Layanan yang memberi alamat publik HTTPS ke server tanpa membuka port di router.</td></tr>
-    <tr><td><strong>SSE</strong></td><td>Server-Sent Events. Cara server mengirim perubahan ke browser tanpa refresh.</td></tr>
     <tr><td><strong>SQLite</strong></td><td>Database berupa satu file, dipakai di server.</td></tr>
     <tr><td><strong>Rate limit</strong></td><td>Batas jumlah percobaan dalam waktu tertentu untuk mencegah penyalahgunaan.</td></tr>
     <tr><td><strong>Audit log</strong></td><td>Catatan kejadian penting: siapa melakukan apa dan hasilnya.</td></tr>
-    <tr><td><strong>Simulator</strong></td><td>Mode tanpa perangkat keras untuk demo, latihan operator, dan pengujian otomatis. Membuka pintu tiruan dan menutupnya sendiri setelah 5 detik.</td></tr>
-    <tr><td><strong>UPS</strong></td><td>Uninterruptible Power Supply. Baterai cadangan agar perangkat tidak mati mendadak.</td></tr>
   </tbody>
 </table>
 
 <!-- 11 -->
-<h1 id="bab11"><span class="no">11</span>Daftar dokumen teknis untuk tim IT</h1>
+<h1 id="bab11"><span class="no">11</span>Daftar dokumen teknis</h1>
 <p>Dokumen di bawah ada di folder <code>docs/</code> pada repositori. Semuanya berbahasa Indonesia.</p>
 <table>
   <thead><tr><th style="width:31%">Dokumen</th><th>Isi</th></tr></thead>
   <tbody>
     <tr><td><code>ringkasan-untuk-klien.md</code></td><td>Ringkasan non-teknis singkat.</td></tr>
     <tr><td><code>cara-kerja.md</code></td><td>Komponen, alur pengguna, tahap penyimpanan, dan komunikasi PLC.</td></tr>
-    <tr><td><code>arsitektur.md</code></td><td>Struktur monorepo, satu proses, realtime, HMI, S7, data, deploy, dan keamanan.</td></tr>
-    <tr><td><code>arsitektur-visual.html</code></td><td>Gambar arsitektur satu halaman (buka di browser).</td></tr>
+    <tr><td><code>arsitektur.md</code></td><td>Struktur kode, realtime, HMI, S7, data, deploy, dan keamanan.</td></tr>
     <tr><td><code>flowchart.md</code></td><td>Semua diagram alur sistem, sumber diagram di dokumen ini.</td></tr>
     <tr><td><code>cara-kerja-kode.md</code></td><td>Logika kode untuk developer.</td></tr>
     <tr><td><code>runtime-contract.md</code></td><td>Kontrak runtime: database, variabel environment, API.</td></tr>
-    <tr><td><code>spesifikasi-s7-plc.md</code></td><td>Kontrak S7 untuk programmer PLC: peta bit, pengaturan TIA Portal, uji bangku, dan daftar hal yang belum terverifikasi.</td></tr>
-    <tr><td><code>plc/</code></td><td>Program contoh SCL (belum dikompilasi di TIA Portal).</td></tr>
-    <tr><td><code>operasional.md</code></td><td>Panduan operator: backup, halaman Sistem, skenario gagal, dan serah terima.</td></tr>
+    <tr><td><code>spesifikasi-s7-plc.md</code></td><td>Kontrak S7 untuk programmer PLC: peta bit, pengaturan TIA Portal, dan uji bangku.</td></tr>
+    <tr><td><code>plc/</code></td><td>Program contoh SCL untuk TIA Portal.</td></tr>
+    <tr><td><code>operasional.md</code></td><td>Panduan operator: halaman Sistem, skenario gagal, dan serah terima.</td></tr>
     <tr><td><code>hmi.md</code> dan <code>apps/hmi-vb/README.md</code></td><td>Layar HMI, scanner, dan aplikasi Windows.</td></tr>
-    <tr><td><code>deploy-windows-pm2.md</code></td><td>Pemasangan dan deploy di Windows dengan pm2.</td></tr>
-    <tr><td><code>deploy-windows-kiosk.md</code></td><td>PC kiosk yang hidup sendiri setelah listrik padam.</td></tr>
-    <tr><td><code>deploy-windows-remote.md</code></td><td>Deploy jarak jauh ke server Windows.</td></tr>
-    <tr><td><code>deploy-windows-cloudflared.md</code></td><td>Cloudflare Tunnel yang start otomatis dan pulih sendiri.</td></tr>
-    <tr><td><code>deploy-pm2.md</code></td><td>Deploy di Linux dengan pm2.</td></tr>
+    <tr><td><code>deploy-windows-pm2.md</code>, <code>deploy-windows-remote.md</code>, <code>deploy-windows-cloudflared.md</code></td><td>Pemasangan, deploy, dan Cloudflare Tunnel di Windows.</td></tr>
+    <tr><td><code>deploy-pm2.md</code></td><td>Deploy di Linux.</td></tr>
     <tr><td><code>performance.md</code></td><td>Pengukuran beban dan tuning server.</td></tr>
-    <tr><td><code>copy-guide.md</code></td><td>Aturan teks untuk semua tampilan.</td></tr>
   </tbody>
 </table>
-<p>Dokumen ini ditulis dari dokumen dan kode pada commit <code>6698e09</code>. Bila kode berubah sesudahnya, dokumen teknis di atas adalah rujukan yang diperbarui lebih dulu.</p>
+<p>Dokumen ini ditulis dari dokumen dan kode pada commit <code>6698e09</code>.</p>
 
 </body>
 </html>

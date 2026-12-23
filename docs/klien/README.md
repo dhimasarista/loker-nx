@@ -1,6 +1,6 @@
 # Dokumen klien SIMAS LOKER
 
-Sumber dokumentasi sistem untuk klien (bahasa Indonesia, A4, sekitar 26 halaman). Isinya ditulis dari dokumen dan kode di repositori ini. Tidak ada alamat jaringan internal, nama domain, akun, atau kredensial di dalamnya.
+Sumber dokumentasi sistem untuk klien (bahasa Indonesia, A4, sekitar 22 halaman). Isinya ditulis dari dokumen dan kode di repositori ini. Tidak ada alamat jaringan internal, nama domain, akun, atau kredensial di dalamnya.
 
 ## Membangun ulang PDF
 
@@ -26,7 +26,7 @@ Skrip membangun dua putaran: putaran pertama mencari halaman tiap bab, putaran k
 | `dokumen-klien.html` | Sumber dokumen (satu berkas HTML dengan CSS cetak) |
 | `build.py` | Pembuat PDF |
 | `img/*.svg`, `img/*.mmd` | Diagram hasil render dan sumber Mermaid-nya |
-| `img/arsitektur.png` | Salinan `docs/img/arsitektur.png` |
+| `img/arsitektur-klien.svg` | Gambar arsitektur yang disederhanakan untuk klien (digambar langsung sebagai SVG) |
 | `img/mermaid-config-*.json` | Konfigurasi render Mermaid |
 
 ## Memperbarui isi
@@ -37,7 +37,7 @@ Skrip membangun dua putaran: putaran pertama mencari halaman tiap bab, putaran k
 
 ## Memperbarui diagram
 
-Diagram berasal dari blok Mermaid di `docs/flowchart.md`. Perubahan dibanding aslinya hanya pada tampilan: baris `autonumber` dihapus dari dua diagram urutan (agar nomor tidak menimpa teks). Render dengan mermaid-cli versi lama:
+Diagram berasal dari blok Mermaid di `docs/flowchart.md`. Perubahan dibanding aslinya: baris `autonumber` dihapus dari dua diagram urutan (agar nomor tidak menimpa teks), dan label diagram `gambaran` disederhanakan ke istilah dokumen klien ("Web + Server (NextJS + NodeJS)"). Render dengan mermaid-cli versi lama:
 
 ```bash
 npx -y @mermaid-js/mermaid-cli@11.4.0 -i docs/klien/img/gambaran.mmd -o docs/klien/img/gambaran.svg -c docs/klien/img/mermaid-config-flow.json -b white
@@ -54,5 +54,3 @@ Diagram urutan (`alur-simpan`, `alur-ambil`) memakai `mermaid-config-sequence.js
 | `status-loker` | bagian 5.1 |
 | `status-pintu` | bagian 5.2 |
 | `pintu-terbuka-lama` | bagian 6.2 |
-| `plc-putus-pulih` | bagian 7.3 |
-| `startup-server` | bagian 8.1 |
