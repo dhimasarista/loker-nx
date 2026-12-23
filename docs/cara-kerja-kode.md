@@ -361,13 +361,18 @@ createEventStream (lib/server/sse.ts)
 
 ## 8. Auth, sesi, dan rate limit
 
-- **Login** (`/login`): email + password; hash **scrypt** (`core/password.ts`),
+- **Login** (`/login`): satu kolom "NIM atau email" + password. Isian yang
+  mengandung `@` dibaca sebagai email, selain itu sebagai NIM (`loginRequestSchema`
+  di `contracts/api.ts`). Daftar memakai email, NIM, atau keduanya; satu akun wajib punya
+  salah satunya (kolom `users.email` boleh kosong, `users.nim` boleh kosong, dengan CHECK
+  salah satu terisi). NIM: hanya angka, 5 sampai 20 digit (`NIM_MIN_LENGTH`,
+  `NIM_MAX_LENGTH`), disimpan sebagai teks sehingga angka nol di depan tetap. Hash **scrypt** (`core/password.ts`),
   dibandingkan constant-time. Sesi = baris `sessions` + cookie HttpOnly.
   Masa berlaku sesi 7 hari (`SESSION_TTL_MS`). Logout menghapus sesi itu; ganti password
   menghapus sesi **lain** milik user (sesi yang sedang dipakai tetap); reset password dan
   penonaktifan akun menghapus **semua** sesi user.
 - **Rate limit berbasis DB** (`core/rate-limit.ts`, tabel `rate_limits`): login per
-  email + IP (10 per 15 menit) dan per IP (30 per 15 menit); Operasi loker
+  NIM atau email + IP (10 per 15 menit) dan per IP (30 per 15 menit); Operasi loker
   tidak dibatasi sama sekali. Perintah admin (Buka, Lepas, uji I/O) tanpa limit. Scan HMI per
   IP (30/menit, dicek web sebelum `scanBarcode`), per barcode (10/menit, di dalam
   `scanBarcode`, lewat opsi `skipRateLimit`) dan baca status HMI per IP (120/menit) hanya
@@ -381,8 +386,10 @@ createEventStream (lib/server/sse.ts)
   IP diambil dari socket. `X-Forwarded-For` hanya dipercaya dari loopback saat
   `TRUST_PROXY=true` (behind nginx/Cloudflare Tunnel), `CF-Connecting-IP` didahulukan.
 - **Alur lupa password**: token sekali-pakai 30 menit (`core/password-resets.ts`) →
-  email via `@loker/mailer` (nodemailer; mati anggun tanpa `SMTP_HOST`). Admin bisa
-  membuat password sementara yang tampil sekali saja.
+  email via `@loker/mailer` (nodemailer; mati anggun tanpa `SMTP_HOST`). Formulir ini
+  hanya untuk email. Akun yang hanya punya NIM tidak punya alamat tujuan, jadi tidak ada
+  yang dikirim (pesan balasan tetap netral); pengguna itu menghubungi admin. Admin bisa
+  membuat password sementara yang tampil sekali saja, dan itu berlaku untuk akun NIM.
 - **HMI publik by design**: `/hmi` + `/api/hmi/*` tanpa login/CSRF. Kuncinya
   barcode, rate limit, dan aturan jangan expose ke internet.
 

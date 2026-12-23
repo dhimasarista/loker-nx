@@ -32,7 +32,7 @@ loker-nx adalah sistem loker yang dibuka dengan barcode. Server web memutuskan s
 
 ## 3. Alur pengguna
 
-1. **Daftar** di web. Sistem membuat **barcode statis** unik per pengguna (`LK` + 10 karakter), tampil di halaman Status dan Akun dan bisa dicetak.
+1. **Daftar** di web, dengan email atau NIM. Sistem membuat **barcode statis** unik per pengguna (`LK` + 10 karakter), tampil di halaman Status dan Akun dan bisa dicetak.
 2. **Simpan** di HMI: pilih Simpan, lalu scan barcode. Server memilih satu loker kosong **secara acak**, mencatatnya milik pengguna (tahap *menyimpan*), dan meminta PLC membukanya.
 3. Pengguna menaruh barang dan menutup pintu. Sensor pintu mendeteksi **terbuka lalu tertutup**: loker menjadi *tersimpan* dan tetap terkunci.
 4. **Ambil**: scan barcode lagi. Loker milik pengguna dibuka (tahap *mengambil*).
@@ -85,7 +85,7 @@ Perintah buka: loker-nx menaikkan bit perintah (bit dipilih dari niat aplikasi, 
 
 | Tabel | Isi |
 |---|---|
-| `users` | Akun, peran (user atau admin), barcode, status nonaktif |
+| `users` | Akun (email, NIM, atau keduanya), peran (user atau admin), barcode, status nonaktif |
 | `lockers` | Enam loker: status (tersedia, terpakai, nonaktif), status pintu, slot register |
 | `assignments` | Siapa memegang loker mana, tahap, kapan dilepas |
 | `commands` | Perintah buka yang diantrekan ke PLC dan hasilnya |

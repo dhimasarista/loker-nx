@@ -15,7 +15,7 @@ PLC adalah satu-satunya perangkat yang dikendalikan. Di lokasi ada juga layar HM
 
 Tidak ada pemesanan dan tidak ada batas waktu. Setiap pengguna punya satu barcode tetap, dan pintu loker hanya dibuka lewat scan di layar HMI di lokasi.
 
-1. **Daftar.** Pengguna mendaftar di web (`/login`, Daftar) dan langsung masuk ke halaman **Status**. Di sana ada barcode Code 128 miliknya (`LK` + 10 karakter, tanpa huruf O/I dan angka 0/1 supaya tidak tertukar) dengan kode tertulis di bawahnya, tombol **Cetak**, dan status lokernya. Barcode yang sama ada di halaman Akun. Barcode tidak berubah kecuali admin membuatkan yang baru.
+1. **Daftar.** Pengguna mendaftar di web (`/login`, Daftar) dengan pilihan **Email** atau **NIM**, lalu langsung masuk ke halaman **Status**. Di sana ada barcode Code 128 miliknya (`LK` + 10 karakter, tanpa huruf O/I dan angka 0/1 supaya tidak tertukar) dengan kode tertulis di bawahnya, tombol **Cetak**, dan status lokernya. Barcode yang sama ada di halaman Akun. Barcode tidak berubah kecuali admin membuatkan yang baru.
 2. **Simpan.** Di layar HMI pengguna memilih Simpan, lalu menscan barcode dengan scanner USB. Server memilih satu loker kosong secara acak, menetapkannya (tahap `depositing`, "Taruh barangmu, lalu tutup pintu") dan membuka pintunya lewat PLC. Saat sensor pintu melaporkan terbuka lalu tertutup, barang dianggap tersimpan (tahap `stored`).
 3. **Ambil.** Pengguna memilih Ambil di HMI dan menscan barcode yang sama. Loker yang sama terbuka (tahap `retrieving`, "Ambil barangmu, lalu tutup pintu"). Saat pintu tertutup lagi, loker dilepas dan kembali Tersedia.
 
@@ -43,7 +43,7 @@ Jalur yang dipakai di server saat ini adalah pm2: first run, redeploy, rollback,
 
 ### Catatan versi lama
 
-Database lama dimigrasi otomatis saat start: pengguna lama mendapat barcode, pemakaian yang masih berjalan menjadi tahap `stored`, dan tabel status lama diganti nama menjadi `plc_status`. Variabel lingkungan yang sudah tidak ada tidak dibaca dan boleh dihapus dari `.env` (`PRESENCE_SECRET`, `QR_SECRET`, `KIOSK_TOKEN`, `WIFI_NAME`, `S7_DB`, `S7_CMD_OFFSET`, `S7_FB_OFFSET`, dan variabel PLC dari transport lama). `DRIVER` selain `simulated` dan `s7` ditolak: PLC runtime tidak start dan log menyebut `DRIVER=s7`. Tabel `plc_clients` tetap ada sebagai riwayat dan tidak dipakai.
+Database lama dimigrasi otomatis saat start: akun lama tetap memakai email dan mendapat kolom NIM kosong (tabel `users` dibangun ulang supaya email boleh kosong, `user_version` naik satu; buat salinan `loker.db` dulu), pengguna lama mendapat barcode, pemakaian yang masih berjalan menjadi tahap `stored`, dan tabel status lama diganti nama menjadi `plc_status`. Variabel lingkungan yang sudah tidak ada tidak dibaca dan boleh dihapus dari `.env` (`PRESENCE_SECRET`, `QR_SECRET`, `KIOSK_TOKEN`, `WIFI_NAME`, `S7_DB`, `S7_CMD_OFFSET`, `S7_FB_OFFSET`, dan variabel PLC dari transport lama). `DRIVER` selain `simulated` dan `s7` ditolak: PLC runtime tidak start dan log menyebut `DRIVER=s7`. Tabel `plc_clients` tetap ada sebagai riwayat dan tidak dipakai.
 
 ### Daftar periksa sebelum serah terima
 
@@ -113,9 +113,9 @@ Masuk sebagai admin. Jumlah loker tetap 6 (tidak ada form tambah loker); melepas
 - Tab **Uji PLC** (halaman Sistem): per loker, bacaan langsung pintu (M20) dan lampu (M21), tombol Buka pintu, Hidupkan lampu, Matikan lampu, dan **Uji semua** (loker kosong: buka, cek lampu menyala, matikan, cek lampu mati; loker yang sedang dipakai dilewati). Perintah uji tidak mengubah data loker. Di PLC, lampu hanya mengikuti perintah simpan (M10, sama dengan buka pintu) dan ambil (M11), dan keduanya ikut menggerakkan solenoid, jadi lampu tidak bisa dinyalakan atau dimatikan tanpa pintu terbuka sebentar.
 - Ganti loker rusak: Nonaktifkan (harus dilepas dulu bila sedang dipakai). Aktifkan lagi setelah diperbaiki.
 - Lepas paksa atau buka pintu: tombol Lepas dan Buka di tabel loker (halaman Kelola). Kolom Tahap menunjukkan Menyimpan, Tersimpan, atau Mengambil.
-- Barcode hilang atau tersebar: tab Pengguna, **Barcode baru** (ada konfirmasi). Barcode lama langsung tidak berlaku, loker yang sedang dipakai tetap milik pengguna itu. Tabel pengguna bisa dicari dengan nama, email, atau barcode.
+- Barcode hilang atau tersebar: tab Pengguna, **Barcode baru** (ada konfirmasi). Barcode lama langsung tidak berlaku, loker yang sedang dipakai tetap milik pengguna itu. Tabel pengguna bisa dicari dengan nama, NIM, email, atau barcode.
 - Jadikan admin: tab Pengguna. Admin terakhir tidak bisa diturunkan.
-- Pengguna lupa password dan email tidak aktif: tab Pengguna, Reset password. Sistem menampilkan password sementara sekali saja; berikan ke pengguna. Pengguna dikeluarkan dari semua perangkat dan wajib membuat password baru saat masuk.
+- Pengguna lupa password dan email tidak aktif, atau akunnya hanya memakai NIM (tidak ada email untuk tautan): tab Pengguna, Reset password. Sistem menampilkan password sementara sekali saja; berikan ke pengguna. Pengguna dikeluarkan dari semua perangkat dan wajib membuat password baru saat masuk.
 - Nonaktifkan akun: tab Pengguna, Nonaktifkan. Pengguna tidak bisa masuk dan semua sesinya diputus; riwayat dan audit tetap ada. Harus lepas lokernya dulu bila sedang dipakai. Akunmu sendiri dan admin aktif terakhir tidak bisa dinonaktifkan.
 - Setiap pengguna bisa mengganti password sendiri di menu Akun. Perangkat lain yang masih masuk akan dikeluarkan.
 
@@ -125,7 +125,7 @@ Tab Audit menampilkan 100 kejadian terakhir: siapa, aksi, loker, hasil. Aksi pen
 
 | Aksi | Arti |
 |---|---|
-| `login` denied | Password salah atau email tidak dikenal |
+| `login` denied | Password salah, atau NIM atau email tidak dikenal |
 | `scan_assign` ok / denied | Scan Simpan: loker ditetapkan dan dibuka (denied = loker pilihan sudah dipakai atau semua penuh) |
 | `scan_reopen` | Scan Simpan lagi sebelum pintu tertutup, pintu dibuka ulang |
 | `scan_retrieve` | Scan Ambil, loker dibuka untuk mengambil barang |
