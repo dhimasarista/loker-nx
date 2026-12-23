@@ -6,7 +6,7 @@ Dokumen ini khusus untuk programmer PLC. Isinya cara loker-nx berbicara dengan P
 |---|---|
 | Versi dokumen | S7 v2 (Merker), 2026-12-21 |
 | Menggantikan | S7 v1 (dua word `Cmd` dan `Fb` di `dbLoker`, handshake `OPEN_REQ`/`OPEN_ACK`, heartbeat). Semua itu **dihapus**. Yang tetap: koneksi S7 PUT/GET dan arti bit pintu |
-| Status sisi loker-nx | Diimplementasikan dan digabung ke `main` (`DRIVER=s7`). Diuji terhadap server S7 tiruan, **belum terhadap CPU sungguhan** (lihat bagian 12 dan 15) |
+| Status sisi loker-nx | Diimplementasikan dan digabung ke `main` (`DRIVER=s7`). Diuji terhadap server S7 tiruan. Pembacaan `MB20` dan `MB21` sudah dicek pada CPU sungguhan (2026-12-22, hanya baca). **Penulisan bit perintah belum diuji pada CPU sungguhan** (lihat bagian 14) |
 | Ditetapkan oleh | peta alamat dari programmer PLC (bagian 3); perilaku loker-nx dari sisi loker-nx |
 
 ## 1. Gambaran
@@ -70,7 +70,7 @@ Nomor loker n berjalan 1 sampai 6; bit n-1 di setiap byte.
 |---|---|---|
 | `store` | scan Simpan (loker baru, atau buka lagi saat tahap menaruh) | `M10.x` |
 | `take` | scan Ambil; Lepas dari admin (melepas loker, memicu bit ambil) | `M11.x` |
-| `open` | Buka dari admin (pada loker kosong disusul take, lihat di bawah), Request open dan alat uji I/O di halaman Sistem (membuka pintu tanpa mengubah siapa yang memegang loker) | `M10.x` |
+| `open` | Buka dari admin (pada loker kosong disusul take, lihat di bawah), Buka pintu di tab Uji PLC halaman Sistem (membuka pintu tanpa mengubah siapa yang memegang loker) | `M10.x` |
 
 - Baris perintah lama atau tanpa niat dibaca sebagai `open`. **Asumsi** untuk `open`: bit simpan tidak menghapus latch terisi dan LED; hanya `M11.x` yang diharapkan menghapusnya.
 - **Temuan pada PLC asli (2026-12-22, probe hanya baca)**: program PLC dari programmer mengunci (latch) `M21.x` dan LED `Q1.x` setiap kali pintu loker dibuka, termasuk dibuka dengan tangan tanpa perintah, dan menahannya sampai loker dilepas. `M21.x` terlihat berubah pada buka-tutup pintu manual. Lampu menyala berarti ada yang memakai. Program PLC tidak akan diubah, jadi loker-nx memperlakukan database sebagai sumber kebenaran dan `M21.x` hanya sebagai umpan balik. **Bahwa `M11.x` menghapus latch itu masih BELUM TERVERIFIKASI** sampai ada pulse uji yang dikirim.
@@ -111,7 +111,7 @@ Bila loker-nx mati mendadak (kabel putus, PC mati) saat pulse berjalan, bit bisa
 - Pulse pintu terbuka 4,7 detik tetap dilaporkan: terbuka dilaporkan sekitar 0,5 sampai 0,7 detik setelah pintu benar-benar terbuka (waktu filter ditambah paling banyak satu `POLL_MS`), lalu tertutup setelah dibaca tertutup selama 500 ms.
 - Bacaan pertama setelah menyambung diterima **langsung** (tanpa filter), supaya status langsung diketahui.
 - Dengan 0 perilakunya sama seperti sebelum filter ada.
-- Halaman Sistem (Read door bits) tetap menampilkan bit mentah.
+- Halaman Sistem (Uji PLC, Baca pintu) tetap menampilkan bit mentah.
 - Pilih nilai sedikit di atas pantulan terpanjang yang pernah terlihat, tetapi jauh di bawah lama pintu benar-benar terbuka (sekitar 5 detik). Kalau pantulan lebih dari 500 ms masih lolos, naikkan, misalnya 1000.
 
 **Koneksi yang putus (status "tidak diketahui").** PLC pernah menutup koneksi S7 sendiri (log aplikasi 17:59:02 `the PLC closed the S7 connection`, kembali online 5 detik kemudian). Saat itu semua pintu menjadi "tidak diketahui". Dulu, begitu kembali, semua loker menulis event palsu karena transisi tidak diketahui ke nilai dihitung sebagai perubahan. Sekarang loker-nx menyimpan **keadaan stabil terakhir yang diketahui** (`lockers.last_door`) dan membandingkan bacaan stabil pertama setelah pulih dengan itu:
@@ -129,7 +129,7 @@ Pelepasan atau pindah tahap hanya terjadi untuk perubahan nyata terbuka lalu ter
 
 ### 5.1 Sinyal umpan balik tambahan (opsional, nonaktif secara bawaan)
 
-Programmer PLC boleh menambah sinyal umpan balik lain **tanpa perubahan kode di loker-nx**: admin cukup mendaftarkannya di halaman Sistem (kartu PLC connection, bagian Extra feedback signals). Selama daftar kosong, tidak ada yang berubah: loker-nx tetap hanya membaca `MB20` dan `MB21`.
+Programmer PLC boleh menambah sinyal umpan balik lain **tanpa perubahan kode di loker-nx**: admin cukup mendaftarkannya di halaman Sistem (tab Koneksi PLC, bagian Sinyal tambahan). Selama daftar kosong, tidak ada yang berubah: loker-nx tetap hanya membaca `MB20` dan `MB21`.
 
 **Aturan umum**
 
@@ -234,25 +234,25 @@ Wireshark: tangkap di PC loker-nx (NIC ke PLC) atau di port mirror switch, filte
 
 Langkah uji:
 
-1. Service `loker-web` di PC loker-nx berjalan dengan `DRIVER=s7`, `S7_HOST` = IP PLC (di halaman Sistem, kartu PLC connection).
-2. Nyalakan PLC (RUN). Halaman Sistem menampilkan PLC online, Merker bytes `Store MB10, Take MB11, Door MB20, Occupied MB21, pulse 500 ms`, dan Last exchange yang terus maju. Kalau offline, baca Last error (bagian 12).
+1. Service `loker-web` di PC loker-nx berjalan dengan `DRIVER=s7`, `S7_HOST` = IP PLC (di halaman Sistem, tab Koneksi PLC).
+2. Nyalakan PLC (RUN). Halaman Sistem menampilkan PLC online, byte Merker `Store MB10, Take MB11, Door MB20, Occupied MB21, pulse 500 ms`, dan pertukaran terakhir yang terus maju. Kalau offline, baca error terakhir (bagian 12).
 3. Watch table di TIA Portal pada `%MB10`, `%MB11`, `%MB20`, `%MB21` (format biner).
-4. Uji fungsi lewat alat uji I/O di halaman Sistem (Read door bits, Request open):
+4. Uji fungsi lewat tab Uji PLC di halaman Sistem (Uji per slot: Baca pintu, Buka pintu):
 
 | Uji | Hasil yang diharapkan |
 |---|---|
-| Request open slot 0 | `M10.0` = 1 sekitar 500 ms lalu 0 (niat `open` selalu bit simpan, berapa pun `M21.0`); Q0.0 menyala 2 detik |
+| Buka pintu slot 0 | `M10.0` = 1 sekitar 500 ms lalu 0 (niat `open` selalu bit simpan, berapa pun `M21.0`); Q0.0 menyala 2 detik |
 | Lepas dari admin (niat `take`) | `M11.0` = 1 sekitar 500 ms lalu 0; yang diharapkan: latch `M21.0` dan LED terhapus (belum terverifikasi) |
 | Ulangi untuk slot 1 sampai 5 | Q0.1 sampai Q0.5 menyala, masing-masing 2 detik |
 | Dua permintaan bersamaan (slot berbeda) | Bit perintah masing-masing naik dan turun tanpa menimpa bit lain di byte yang sama |
-| Tekan dan lepas limit switch I0.0 | Read door bits slot 0: ON (terbuka) saat input 0, OFF (tertutup) saat input 1. Ulangi I0.1 sampai I0.5 |
+| Tekan dan lepas limit switch I0.0 | Baca pintu slot 0: ON (terbuka) saat input 0, OFF (tertutup) saat input 1. Ulangi I0.1 sampai I0.5 |
 | Hentikan service `loker-web` saat pulse berjalan | Semua bit di `MB10` dan `MB11` kembali 0 |
 | Cabut kabel jaringan PLC lalu pasang lagi | Halaman Sistem offline lalu pulih tanpa restart; setelah pulih semua bit perintah 0 |
 | Matikan PUT/GET di CPU, download | Halaman Sistem offline dengan error `bad quality` / `access denied (0x03)`. Nyalakan lagi: pulih |
 
 ## 12. Membaca error di halaman Sistem
 
-| Last error | Kemungkinan penyebab |
+| Error terakhir | Kemungkinan penyebab |
 |---|---|
 | `S7 connect to ... failed: connect ECONNREFUSED` | IP benar tetapi port 102 menolak (bukan CPU Siemens, atau perangkat lain di IP itu) |
 | `S7 connect to ... timed out` / `EHOSTUNREACH` | IP salah, kabel, subnet berbeda, atau firewall |
@@ -280,7 +280,7 @@ Kode di dalam kurung adalah S7 return code dari CPU:
 | `address out of range (0x05)` | CPU tidak punya memori Merker di byte itu | Periksa nomor byte (`--store`, `--take`, `--door`, `--occupied`) |
 | `object does not exist (0x0A)` | Area atau alamat tidak ada di CPU | Periksa alamat dan jenis CPU |
 
-Kode lain (`0x06`, `0x07`) berarti tipe data tidak cocok dengan alamat. Teks yang sama muncul di Last error halaman Sistem. **Perilaku CPU S7-1200 asli belum diuji dengan probe ini**; pemetaan kode diuji terhadap CPU tiruan di test.
+Kode lain (`0x06`, `0x07`) berarti tipe data tidak cocok dengan alamat. Teks yang sama muncul di Error terakhir halaman Sistem. **Perilaku CPU S7-1200 asli belum diuji dengan probe ini**; pemetaan kode diuji terhadap CPU tiruan di test.
 
 ## 13. Yang perlu dikonfirmasi programmer PLC
 
@@ -296,7 +296,7 @@ Kode lain (`0x06`, `0x07`) berarti tipe data tidak cocok dengan alamat. Teks yan
 
 ## 14. Yang belum diverifikasi
 
-- Belum pernah dijalankan terhadap CPU S7-1200 sungguhan: koneksi, izin PUT/GET, penulisan bit Merker, dan pembacaan byte hanya diuji terhadap server S7 tiruan di repo (dengan client nodes7 asli).
+- Pada CPU S7-1200 sungguhan baru pembacaan byte Merker yang terbukti (bagian 5, hanya baca). Penulisan bit Merker (pulse perintah) hanya diuji terhadap server S7 tiruan di repo (dengan client nodes7 asli).
 - Perilaku nodes7 pada CPU asli (penggabungan `MB20`+`MB21`, penulisan bit tanpa merusak bit lain di byte yang sama) diasumsikan dari kode sumber nodes7 dan CPU tiruan.
 - Program SCL belum pernah dikompilasi di TIA Portal.
 - Arti `M21.x` dan LED (bagian 13) adalah asumsi.

@@ -47,10 +47,10 @@ S7-PLCSIM klasik tidak menerima koneksi dari luar lewat jaringan, jadi loker-nx 
 
 1. Sambungkan PC loker-nx dan CPU di switch yang sama (subnet sama). Dari PC: `Test-NetConnection <IP PLC> -Port 102` harus `TcpTestSucceeded : True`.
 2. Dari PC loker-nx, tanpa menulis apa pun ke PLC: `pnpm s7:probe -- --host <IP PLC>`. Harus ada empat baris `OK` untuk `MB10`, `MB11`, `MB20`, `MB21`. Baris `FAIL` memuat petunjuk dari kode return S7 (spesifikasi bagian 12.1).
-3. Di loker-nx, halaman Sistem, kartu PLC connection: Connection mode = Siemens S7, PLC address = IP CPU, rack 0, slot 1, byte Merker 10, 11, 20, 21, pulse 500. Simpan.
-4. Dalam beberapa detik kartu menampilkan PLC online dan Last exchange maju. Bila tidak, baca Last error dan cocokkan dengan tabel di spesifikasi bagian 12.
+3. Di loker-nx, halaman Sistem, tab Koneksi PLC: Mode koneksi = Siemens S7, Alamat PLC = IP CPU, rack 0, slot 1, byte Merker 10, 11, 20, 21, lama pulsa 500. Simpan dan mulai ulang.
+4. Dalam beberapa detik kartu menampilkan PLC online dan pertukaran terakhir maju. Bila tidak, baca error terakhir dan cocokkan dengan tabel di spesifikasi bagian 12.
 5. Wireshark dengan filter `s7comm`: tiap sekitar 200 ms ada "Read Var" area M byte 20 panjang 2, dan "Write Var" bit M saat ada perintah (spesifikasi bagian 11).
-6. Jalankan tabel uji di spesifikasi bagian 11 dengan alat uji I/O di halaman Sistem (Read door bits, Request open).
+6. Jalankan tabel uji di spesifikasi bagian 11 dengan tab Uji PLC di halaman Sistem (Uji per slot: Baca pintu, Buka pintu).
 
 ## 4. Apa yang sudah teruji, apa yang belum
 

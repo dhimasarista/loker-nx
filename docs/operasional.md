@@ -6,18 +6,18 @@ Untuk operator di lokasi dan untuk serah terima. Semua perintah dijalankan dari 
 
 | Proses | Bentuk | Tugas |
 |---|---|---|
-| `loker-web` | Windows service (WinSW) | Satu proses: web di port 3000 (login, dashboard, API, SSE) dan PLC runtime di dalamnya (ambil perintah dari SQLite, kirim ke PLC Siemens lewat S7 PUT/GET, baca sensor pintu, backup malam) |
+| `loker-web` | Proses pm2 (jalur yang dipakai di server Windows) atau service WinSW (jalur alternatif) | Satu proses: web di port 3000 (login, dashboard, API, SSE) dan PLC runtime di dalamnya (ambil perintah dari SQLite, kirim ke PLC Siemens lewat S7 PUT/GET, baca sensor pintu, backup malam) |
 | `data\loker.db` | File SQLite (WAL) | Satu-satunya database, juga jalur perintah antara web dan PLC loop |
 
-PLC adalah satu-satunya perangkat yang dikendalikan. Di lokasi ada juga layar HMI dengan scanner barcode USB (lihat Alur pemakaian). Cek status service: `Get-Service loker-web`. Log ada di `data\logs\loker-web*.log`. Saat start, log menulis baris `PLC runtime starting` berisi driver, endpoint (`s7 <IP PLC>:102 rack 0 slot 1` atau `simulator`), dan `pollMs`. Pengaturan PLC yang tidak valid dicatat di log, web tetap jalan, dan PLC tampil "status tidak terbaca".
+PLC adalah satu-satunya perangkat yang dikendalikan. Di lokasi ada juga layar HMI dengan scanner barcode USB (lihat Alur pemakaian). Cek status: `pm2 status` (jalur pm2, log di `C:\loker-app\logs\`) atau `Get-Service loker-web` (jalur WinSW, log di `data\logs\loker-web*.log`). Perintah `Restart-Service loker-web` di dokumen ini berlaku untuk jalur WinSW; di jalur pm2 pakai `pm2 restart loker-web --update-env`. Saat start, log menulis baris `PLC runtime starting` berisi driver, endpoint (`s7 <IP PLC>:102 rack 0 slot 1` atau `simulator`), dan `pollMs`. Pengaturan PLC yang tidak valid dicatat di log, web tetap jalan, dan PLC tampil "status tidak terbaca".
 
 ## Alur pemakaian
 
 Tidak ada pemesanan dan tidak ada batas waktu. Setiap pengguna punya satu barcode tetap, dan pintu loker hanya dibuka lewat scan di layar HMI di lokasi.
 
 1. **Daftar.** Pengguna mendaftar di web (`/login`, Daftar) dan langsung masuk ke halaman **Status**. Di sana ada barcode Code 128 miliknya (`LK` + 10 karakter, tanpa huruf O/I dan angka 0/1 supaya tidak tertukar) dengan kode tertulis di bawahnya, tombol **Cetak**, dan status lokernya. Barcode yang sama ada di halaman Akun. Barcode tidak berubah kecuali admin membuatkan yang baru.
-2. **Simpan.** Di layar HMI pengguna memilih Simpan, memilih loker yang kosong, lalu menscan barcode dengan scanner USB. Sistem menetapkan loker itu (tahap `depositing`, "Taruh barangmu dan tutup pintu") dan membuka pintunya lewat PLC. Saat sensor pintu melaporkan terbuka lalu tertutup, barang dianggap tersimpan (tahap `stored`).
-3. **Ambil.** Pengguna memilih Ambil di HMI dan menscan barcode yang sama. Loker yang sama terbuka (tahap `retrieving`, "Ambil barangmu dan tutup pintu"). Saat pintu tertutup lagi, loker dilepas dan kembali Tersedia.
+2. **Simpan.** Di layar HMI pengguna memilih Simpan, lalu menscan barcode dengan scanner USB. Server memilih satu loker kosong secara acak, menetapkannya (tahap `depositing`, "Taruh barangmu, lalu tutup pintu") dan membuka pintunya lewat PLC. Saat sensor pintu melaporkan terbuka lalu tertutup, barang dianggap tersimpan (tahap `stored`).
+3. **Ambil.** Pengguna memilih Ambil di HMI dan menscan barcode yang sama. Loker yang sama terbuka (tahap `retrieving`, "Ambil barangmu, lalu tutup pintu"). Saat pintu tertutup lagi, loker dilepas dan kembali Tersedia.
 
 Halaman Status di web mengikuti tahap ini sendiri (SSE), jadi pengguna bisa melihatnya di HP. Cara kerja layar HMI, scanner, dan alamatnya dijelaskan di [hmi.md](hmi.md).
 
@@ -30,6 +30,8 @@ Hal yang perlu diketahui operator:
 
 ## Deployment (sekali)
 
+Jalur yang dipakai di server saat ini adalah pm2: first run, redeploy, rollback, PC kiosk, deploy jarak jauh, dan Cloudflared dijelaskan di [deploy-windows-pm2.md](deploy-windows-pm2.md), [deploy-windows-kiosk.md](deploy-windows-kiosk.md), [deploy-windows-remote.md](deploy-windows-remote.md), dan [deploy-windows-cloudflared.md](deploy-windows-cloudflared.md). Di jalur itu `.env` ada di `C:\loker-app\shared\.env`. Langkah di bawah adalah jalur alternatif dengan service WinSW (`deploy\windows\install.ps1`).
+
 1. Pasang Node.js 24 LTS, lalu `corepack enable` (pnpm 12).
 2. Salin repo ke PC, misalnya `C:\loker-nx`.
 3. Isi `apps\web\.env` dari `apps\web\.env.example`. Semua pengaturan, termasuk PLC, ada di file ini:
@@ -39,48 +41,18 @@ Hal yang perlu diketahui operator:
 4. PowerShell sebagai Administrator: `.\deploy\windows\harden.ps1`, lalu `.\deploy\windows\install.ps1`. Tidak ada port masuk yang dibuka untuk PLC: loker-nx yang menyambung keluar ke PLC di port 102. `install.ps1` membangun web dengan `pnpm nx run @loker/web:build` dan mendaftarkan service `loker-web`.
 5. BIOS: nyala otomatis setelah listrik kembali.
 
-### Upgrade ke alur barcode
+### Catatan versi lama
 
-Berlaku untuk lokasi yang masih memakai pemesanan dari web, kiosk, atau pemeriksaan QR. Sekali saja:
-
-1. `git pull`, `pnpm install`, lalu `.\deploy\windows\install.ps1`.
-2. Di `apps\web\.env`, hapus `PRESENCE_SECRET`, `QR_SECRET`, `KIOSK_TOKEN`, dan `WIFI_NAME`. Variabel itu tidak ada lagi dan tidak dibaca; web juga tidak butuh secret apa pun untuk start.
-3. Hapus shortcut kiosk di `shell:startup`, folder `C:\loker-kiosk`, dan auto-login akun kiosk bila masih ada.
-4. Pasang layar HMI dan scanner USB sesuai [hmi.md](hmi.md).
-
-Saat service start, database dimigrasi otomatis: setiap pengguna lama mendapat barcode, pemakaian yang masih berjalan menjadi tahap `stored` (pemiliknya cukup scan Ambil), kolom masa pakai dan pengingat dihapus, dan pengaturan bukti kehadiran tidak dipakai lagi. Pengguna melihat barcode-nya di halaman Status setelah masuk.
-
-### Upgrade lokasi lama yang masih memakai dua service
-
-Lokasi yang dipasang sebelum perubahan ini masih punya service kedua `loker-gateway`. File `apps\gateway\.env` tidak dipakai lagi; nilainya dipindah apa adanya ke `apps\web\.env`, nama variabel tidak berubah. Langkahnya, sekali saja, di PowerShell sebagai Administrator dari root repo:
-
-1. Hentikan dan hapus service lama: `Stop-Service loker-gateway; deploy\windows\loker-gateway.exe uninstall`. Kalau exe itu sudah tidak ada: `sc.exe delete loker-gateway`.
-2. Hapus `deploy\windows\loker-gateway.exe` dan `deploy\windows\loker-gateway.xml` bila masih ada.
-3. Pindahkan baris PLC (`DRIVER`, `POLL_MS`, `BACKUP_*`, `ALERT_AFTER_MS`, dan seterusnya) dari `apps\gateway\.env` ke `apps\web\.env`. Baris `MODBUS_*` tidak dipindah: transport Modbus sudah diganti S7 (lihat Upgrade dari Modbus ke S7).
-4. Hapus folder `apps\gateway` yang tersisa (isinya tinggal `dist` dan `node_modules` yang tidak dilacak git).
-5. `git pull`, `pnpm install`, lalu `.\deploy\windows\install.ps1`.
-6. Jalankan lagi `.\deploy\windows\harden.ps1` (menghapus aturan firewall Modbus versi lama bila ada).
-
-Tabel status lama diganti nama menjadi `plc_status` otomatis saat service start, datanya tetap.
-
-### Upgrade dari Modbus ke S7
-
-Berlaku untuk lokasi yang memakai `DRIVER=modbus` atau `DRIVER=modbus-server`. Versi ini menolak kedua nilai itu (PLC runtime tidak start dan log menyebut `DRIVER=s7`), jadi lakukan sebelum atau tepat setelah update:
-
-1. Program PLC diganti dengan versi S7 di `docs/plc/` (tanpa `MB_CLIENT`/`TCON`), PUT/GET diizinkan di CPU. Program memakai bit Merker, tanpa data block. Lihat [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) bagian 8.
-2. `apps\web\.env`: ganti `DRIVER` menjadi `s7`, isi `S7_HOST=<IP PLC>`, hapus semua baris `MODBUS_*` (tidak dibaca lagi).
-3. Pengaturan yang disimpan di halaman Sistem menimpa `.env`. Bila tabel `plc_settings` berisi `DRIVER=modbus` atau `modbus-server`, buka halaman Sistem, pilih Siemens S7, isi alamat PLC, lalu Save and restart. Baris lama `MODBUS_*` di tabel itu tidak dibaca lagi dan boleh dibiarkan.
-4. `.\deploy\windows\harden.ps1` menghapus aturan firewall masuk "Loker Web Modbus 502" yang tidak dibutuhkan lagi.
-5. Tabel `plc_clients` (persetujuan client Modbus) tetap ada di database sebagai riwayat dan tidak dipakai.
+Database lama dimigrasi otomatis saat start: pengguna lama mendapat barcode, pemakaian yang masih berjalan menjadi tahap `stored`, dan tabel status lama diganti nama menjadi `plc_status`. Variabel lingkungan yang sudah tidak ada tidak dibaca dan boleh dihapus dari `.env` (`PRESENCE_SECRET`, `QR_SECRET`, `KIOSK_TOKEN`, `WIFI_NAME`, `S7_DB`, `S7_CMD_OFFSET`, `S7_FB_OFFSET`, dan variabel PLC dari transport lama). `DRIVER` selain `simulated` dan `s7` ditolak: PLC runtime tidak start dan log menyebut `DRIVER=s7`. Tabel `plc_clients` tetap ada sebagai riwayat dan tidak dipakai.
 
 ### Daftar periksa sebelum serah terima
 
-- [ ] `Get-Service loker-web` Running, startup Automatic.
+- [ ] `pm2 status` menunjukkan `loker-web` online (jalur pm2), atau `Get-Service loker-web` Running dengan startup Automatic (jalur WinSW).
 - [ ] HP di Wi-Fi lokasi bisa membuka `PUBLIC_BASE_URL`.
 - [ ] Dari HP: daftar akun, halaman Status menampilkan barcode.
 - [ ] Di HMI: Simpan, scan barcode itu, pintu terbuka, tutup pintu: Status di HP menjadi "Barangmu tersimpan di ...". Ambil, scan, tutup pintu: loker kembali Tersedia.
 - [ ] Cabut kabel PLC: dashboard menampilkan "perangkat offline" dalam 5 detik. Colok lagi: pulih tanpa restart.
-- [ ] Restart PC: service hidup lagi tanpa disentuh.
+- [ ] Restart PC: server hidup lagi tanpa disentuh.
 - [ ] `data\backups\` berisi file setelah jam 02:00, atau jalankan backup manual sekali.
 - [ ] Tidak ada file `.env` di repo git (`git status` bersih).
 - [ ] Wi-Fi loker memakai client isolation, atau web sudah HTTPS (lihat Keamanan jaringan).
@@ -100,9 +72,9 @@ Berlaku untuk lokasi yang memakai `DRIVER=modbus` atau `DRIVER=modbus-server`. V
 
 ### Restart
 
-- Service: `Restart-Service loker-web`. Web dan PLC runtime restart bersama.
+- Jalur pm2: `pm2 restart loker-web --update-env`. Jalur WinSW: `Restart-Service loker-web`. Web dan PLC runtime restart bersama.
 - Restart aman: perintah yang sedang dikirim ditutup sebagai gagal, lalu status pintu dibaca ulang dari PLC. Perintah yang menunggu lebih dari 15 detik kedaluwarsa dan tidak dieksekusi belakangan. Saat berhenti, PLC runtime menulis `Cmd` sekali lagi tanpa permintaan buka, lalu menutup koneksi S7.
-- Restart PC: service hidup sendiri.
+- Restart PC: server hidup sendiri (task Loker Server di jalur pm2, service di jalur WinSW).
 
 ### Backup dan restore
 
@@ -113,17 +85,18 @@ Berlaku untuk lokasi yang memakai `DRIVER=modbus` atau `DRIVER=modbus-server`. V
 
 ### Halaman Sistem dan commissioning peta register
 
-Menu **Sistem** (khusus admin, `/app/system`) berisi:
-- **Koneksi PLC**: badge PLC online atau offline, driver, alamat koneksi (`s7 host:port rack r slot s` atau `simulator`), byte Merker (`Store MB10, Take MB11, Door MB20, Occupied MB21, pulse 500 ms`), pertukaran terakhir (diperbarui tiap beberapa detik), dan error terakhir. Parameter koneksi diubah di form kartu ini (Save and restart) atau di `apps\web\.env`.
-- **Peta register**: slot tiap loker (0 sampai 5), dengan tombol Change slot. Slot s adalah bit s di keempat byte Merker (lihat Mode S7). PLC loop memuat peta baru dalam 5 detik.
-- **Alat uji I/O**: baca bit pintu per slot dari `MB20` terakhir dan kirim satu pulse perintah buka (bit simpan, niat `open`; tidak bergantung pada `MB21`) untuk satu slot (hanya slot yang punya loker). Di simulator alat yang sama bekerja pada pintu simulasi, untuk latihan. Ditolak selama PLC loop tidak berjalan.
+Menu **Sistem** (khusus admin, `/app/system`) dibagi menjadi empat tab (tab aktif ada di URL, `?tab=`):
+- **Koneksi PLC**: badge PLC online atau offline, driver, alamat koneksi (`s7 host:port rack r slot s` atau `simulator`), byte Merker (`Store MB10, Take MB11, Door MB20, Occupied MB21, pulse 500 ms`), pertukaran terakhir (diperbarui tiap beberapa detik), dan error terakhir. Parameter koneksi diubah di form kartu ini (**Simpan dan mulai ulang**) atau di `.env`.
+- **Loker**: daftar loker dengan slot tiap loker (0 sampai 5) dan tombol **Ubah slot**. Slot s adalah bit s di keempat byte Merker (lihat Mode S7). PLC loop memuat peta baru dalam 5 detik.
+- **Uji PLC**: per loker bacaan langsung pintu (MB20) dan lampu (MB21), tombol Buka pintu, Hidupkan lampu, Matikan lampu, dan **Uji semua**. Bagian **Uji per slot** (dilipat) berisi **Baca pintu** (bit pintu per slot dari `MB20`, opsi **Baca tiap detik**) dan **Buka pintu** (satu pulse perintah buka: bit simpan, niat `open`, tidak bergantung pada `MB21`) untuk slot yang punya loker. Di simulator alat yang sama bekerja pada pintu simulasi. Ditolak selama PLC loop tidak berjalan.
+- **Bantuan HMI**: kontak yang tampil di layar Bantuan.
 
 Langkah commissioning di lokasi (mode `s7`):
-1. Pastikan Koneksi PLC menampilkan PLC online dan Last exchange maju. Kalau offline, baca Error terakhir dan cocokkan dengan tabel di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) bagian 12 (misalnya `bad quality` memuat kode S7 dan petunjuknya; jalankan `pnpm s7:probe` seperti di bagian 12.1; `command bit ... could NOT be cleared` berarti bit perintah mungkin tertinggal 1 di PLC).
-2. Di Read door bits, nyalakan Watch every second. Buka pintu satu per satu dengan kunci manual dan catat slot yang jadi ON.
-3. Di Request open, kirim perintah ke tiap slot dan lihat pintu mana yang terbuka.
-4. Bila ada loker yang tertukar, betulkan lewat Change slot di peta register. Untuk menukar slot dua loker, pindahkan salah satunya ke slot kosong dulu. Bila keenam slot terpakai, yang ditukar adalah kabel atau urutan loker di program PLC.
-5. Uji tiap loker: Buka dari tabel loker di Kelola, lalu satu putaran Simpan dan Ambil lewat scan di HMI.
+1. Pastikan tab Koneksi PLC menampilkan PLC online dan pertukaran terakhir maju. Kalau offline, baca error terakhir dan cocokkan dengan tabel di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) bagian 12 (misalnya `bad quality` memuat kode S7 dan petunjuknya; jalankan `pnpm s7:probe` seperti di bagian 12.1; `command bit ... could NOT be cleared` berarti bit perintah mungkin tertinggal 1 di PLC).
+2. Di tab Uji PLC, Uji per slot, Baca pintu: nyalakan Baca tiap detik. Buka pintu satu per satu dengan kunci manual dan catat slot yang berubah.
+3. Di Buka pintu, kirim perintah ke tiap slot dan lihat pintu mana yang terbuka.
+4. Bila ada loker yang tertukar, betulkan lewat Ubah slot di tab Loker. Untuk menukar slot dua loker, pindahkan salah satunya ke slot kosong dulu. Bila keenam slot terpakai, yang ditukar adalah kabel atau urutan loker di program PLC.
+5. Uji tiap loker: Buka pintu dari tabel loker di Kelola, lalu satu putaran Simpan dan Ambil lewat scan di HMI.
 
 ### Email (SMTP)
 
@@ -135,7 +108,7 @@ Isi `SMTP_*` dan `MAIL_FROM` di `apps\web\.env`, lalu `Restart-Service loker-web
 
 ### Mengelola loker dan pengguna
 
-Masuk sebagai admin. Jumlah loker tetap 6 (tidak ada form tambah loker); melepas, membuka, dan menonaktifkan loker serta mengelola pengguna ada di halaman Kelola. Halaman Sistem dibagi menjadi tab: Koneksi PLC, Loker, Uji PLC, Bantuan HMI; tab aktif ada di URL (`?tab=`). Loker tidak bisa ditetapkan dari web: pemakaian selalu dimulai dengan scan Simpan di HMI.
+Masuk sebagai admin. Jumlah loker tetap 6 (tidak ada form tambah loker); melepas, membuka, dan menonaktifkan loker serta mengelola pengguna ada di halaman Kelola. Loker tidak bisa ditetapkan dari web: pemakaian selalu dimulai dengan scan Simpan di HMI.
 - Tombol di tabel Kelola: **Buka pintu** hanya menggerakkan solenoid (tidak mengubah pemakai, tahap, atau status loker); **Lepas loker** mengakhiri pemakaian; **Nonaktifkan** mematikan loker.
 - Tab **Uji PLC** (halaman Sistem): per loker, bacaan langsung pintu (M20) dan lampu (M21), tombol Buka pintu, Hidupkan lampu, Matikan lampu, dan **Uji semua** (loker kosong: buka, cek lampu menyala, matikan, cek lampu mati; loker yang sedang dipakai dilewati). Perintah uji tidak mengubah data loker. Di PLC, lampu hanya mengikuti perintah simpan (M10, sama dengan buka pintu) dan ambil (M11), dan keduanya ikut menggerakkan solenoid, jadi lampu tidak bisa dinyalakan atau dimatikan tanpa pintu terbuka sebentar.
 - Ganti loker rusak: Nonaktifkan (harus dilepas dulu bila sedang dipakai). Aktifkan lagi setelah diperbaiki.
@@ -184,7 +157,7 @@ Spesifikasi untuk programmer PLC (peta alamat, pulse perintah, pengaturan TIA Po
 
 ### Pengaturan
 
-Di halaman Sistem (kartu PLC connection, Save and restart) atau di `apps\web\.env` lalu `Restart-Service loker-web`. Nilai di halaman Sistem menimpa `.env`.
+Di halaman Sistem (tab Koneksi PLC, Simpan dan mulai ulang) atau di `.env` lalu restart server. Nilai di halaman Sistem menimpa `.env`.
 
 | Variabel | Default | Arti |
 |---|---|---|
@@ -216,20 +189,20 @@ Keempat nomor byte harus berbeda (0 sampai 65534). Pengaturan lama `S7_DB`, `S7_
 Slot s = kolom slot loker (0 sampai 5, loker n = s + 1).
 
 - Tiap pertukaran membaca `MB20` dan `MB21` dalam satu request S7 dan memecahnya menjadi bit per loker.
-- Saat ada perintah Buka, PLC runtime memilih bit dari `MB21`: loker kosong mendapat perintah simpan (`MB10`), loker terisi perintah ambil (`MB11`). Bit ditulis 1, ditahan `S7_PULSE_MS`, lalu ditulis 0 (satu bit per tulis, bit lain di byte yang sama tidak disentuh). Perintah selesai bila bit kembali 0. Tidak ada ack dari PLC.
+- Bit perintah dipilih dari niat aplikasi, tidak pernah dari `MB21`: scan Simpan serta Buka dari admin dan alat uji memakai bit simpan (`MB10`), scan Ambil dan Lepas dari admin memakai bit ambil (`MB11`). Bit ditulis 1, ditahan `S7_PULSE_MS`, lalu ditulis 0 (satu bit per tulis, bit lain di byte yang sama tidak disentuh). Perintah selesai bila bit kembali 0. Tidak ada ack dari PLC.
 - Pulse loker yang sama berjalan satu per satu; loker yang berbeda boleh bersamaan.
 - Bit perintah yang tertinggal 1 adalah masalah keselamatan: menulis 0 diulang 3 kali, lalu error keras (`command bit M10.3 could NOT be cleared ...`) tampil di Error terakhir dan log, perintah baru untuk loker itu ditolak, dan menulis 0 dicoba lagi di tiap pertukaran. Semua 12 bit perintah ditulis 0 saat menyambung (ulang) dan saat service berhenti dengan rapi.
 - Pintu yang berubah dibaca sama selama `S7_DOOR_DEBOUNCE_MS` baru dihitung (pantulan saklar tidak membuat event). Bacaan pertama setelah menyambung langsung dihitung. Saat PLC putus dan pulih, event pintu hanya ditulis bila keadaan pintu benar-benar berbeda dari yang terakhir diketahui. Detail dan bukti di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) bagian 5.2.
 - Perubahan pintu didorong langsung ke halaman yang terbuka (SSE) dalam sekitar 0,1 detik setelah filter; layar HMI memperbarui setiap 1 detik.
 - Saat PLC offline, Buka langsung gagal dengan kode `offline`.
 - PLC offline begitu satu baca atau tulis S7 gagal (Error terakhir berisi alasannya), lalu PLC runtime menyambung ulang setelah 1, 2, 4, 8, lalu tiap 10 detik. Event `plc_offline`, status pintu "?", dan alert email bekerja seperti biasa.
-- Tidak ada heartbeat: CPU di mode STOP tetap menjawab PUT/GET, jadi PLC tidak ditandai offline karena itu.
+- Tanpa sinyal heartbeat tambahan, CPU di mode STOP tetap menjawab PUT/GET, jadi PLC tidak ditandai offline karena itu (sinyal tambahan: spesifikasi bagian 5.1).
 - Loker dengan slot di luar 0 sampai 5 (data lama) membuat peta loker tidak dimuat; halaman Sistem menampilkan peringatan sampai slotnya dipindah.
 
 ### Memasang dan memeriksa di server Windows
 
-1. Di checkout `main`: `git pull`, `pnpm install`, lalu `pnpm nx run @loker/web:build`, lalu `Restart-Service loker-web`.
-2. Di halaman Sistem, kartu PLC connection: Connection mode Siemens S7, alamat PLC, rack 0, slot 1, byte Merker 10/11/20/21, pulse 500, Save and restart.
+1. Deploy lewat jalur pm2 ([deploy-windows-remote.md](deploy-windows-remote.md): `deploy-remote.ps1`). Di jalur WinSW: `git pull`, `pnpm install`, `pnpm nx run @loker/web:build`, lalu `Restart-Service loker-web`.
+2. Di halaman Sistem, tab Koneksi PLC: Mode koneksi Siemens S7, alamat PLC, rack 0, slot 1, byte Merker 10/11/20/21, lama pulsa 500, Simpan dan mulai ulang.
 3. Periksa dari PC yang satu jaringan dengan PLC (hanya membaca, tidak pernah menulis): `pnpm s7:probe -- --host <IP PLC>`. Harus ada empat baris `OK` (`MB10`, `MB11`, `MB20`, `MB21`) dan `result: OK`. Baris `FAIL` memuat petunjuk dari kode return S7 (bagian 12.1 spesifikasi).
 
 ### Keamanan S7
@@ -237,15 +210,15 @@ Slot s = kolom slot loker (0 sampai 5, loker n = s + 1).
 - S7 PUT/GET tidak punya login dan tidak dienkripsi. Siapa pun yang bisa menjangkau port 102 PLC bisa membaca dan menulis Merker, artinya bisa membuka loker.
 - PLC harus di switch atau VLAN sendiri bersama PC loker-nx saja, tidak terjangkau dari Wi-Fi pengguna atau jaringan kantor. Bila switch mendukung ACL, izinkan TCP 102 ke PLC hanya dari IP PC loker-nx.
 - Jangan pernah forward atau port-map port 102 PLC di router, dan jangan sambungkan jaringan PLC ke internet.
-- PC loker-nx tidak membuka port masuk untuk PLC; `harden.ps1` tidak punya aturan PLC dan menghapus aturan Modbus versi lama.
+- PC loker-nx tidak membuka port masuk untuk PLC; `harden.ps1` tidak punya aturan PLC dan menghapus aturan firewall masuk lama untuk PLC bila ada.
 
 ## Skenario kegagalan
 
 | Kejadian | Yang terjadi | Tindakan |
 |---|---|---|
-| Listrik mati | Pintu mengikuti perilaku solenoid (fail-secure atau fail-safe, keputusan pelanggan). Software tidak bisa membuka pintu. | Pelepas darurat manual. Setelah listrik kembali PC nyala sendiri (BIOS) dan service hidup. |
-| Service `loker-web` mati | Pengguna tidak bisa login, scan di HMI tidak berjalan, pintu tidak dipantau. Perintah lama kedaluwarsa. Tidak ada email. | Service restart otomatis. Cek `data\logs\loker-web*.log`. |
-| PLC loop berhenti, web masih jalan | Scan di HMI, Buka dari Kelola, dan alat uji I/O ditolak dengan "perangkat offline" (heartbeat lebih dari 5 detik). Tidak ada loker yang ditetapkan selama itu. | Cek log `loker-web`, lalu `Restart-Service loker-web`. |
+| Listrik mati | Pintu mengikuti perilaku solenoid (fail-secure atau fail-safe, keputusan pelanggan). Software tidak bisa membuka pintu. | Pelepas darurat manual. Setelah listrik kembali PC nyala sendiri (BIOS) dan server hidup sendiri. |
+| Proses `loker-web` mati | Pengguna tidak bisa login, scan di HMI tidak berjalan, pintu tidak dipantau. Perintah lama kedaluwarsa. Tidak ada email. | pm2 (atau service WinSW) menghidupkannya lagi otomatis. Cek log di `C:\loker-app\logs\` atau `data\logs\`. |
+| PLC loop berhenti, web masih jalan | Scan di HMI, Buka dari Kelola, dan alat uji I/O ditolak dengan "perangkat offline" (heartbeat lebih dari 5 detik). Tidak ada loker yang ditetapkan selama itu. | Cek log `loker-web`, lalu restart server. |
 | Dua proses memakai database yang sama (misalnya dev server yang lupa dimatikan) | Proses kedua tidak menjalankan PLC loop dan menulis log `another PLC runtime is active on this database, standing by` sampai proses pertama berhenti atau diam 5 detik. | Matikan proses yang tidak dipakai. |
 | PLC tercabut atau mati | Event `plc_offline`, semua pintu tampil "?". Scan di HMI ditolak dengan "perangkat offline" sebelum loker dipilih, jadi tidak ada loker yang ditetapkan; Buka dari admin gagal dengan kode `offline`. Admin menerima email setelah `ALERT_AFTER_MS` bila SMTP aktif. | Colok lagi, PLC runtime menyambung ulang sendiri. |
 | Disk penuh | SQLite gagal menulis, web menjawab error. | Hapus backup lama dan log di `data\`. |
@@ -260,7 +233,3 @@ Slot s = kolom slot loker (0 sampai 5, loker n = s + 1).
 Di laptop pengembang: `pnpm install`, lalu `pnpm demo`. Satu proses jalan: web di `http://localhost:3000` dengan PLC runtime memakai simulator: pintu terbuka saat ada perintah buka dan tertutup sendiri setelah 5 detik. Admin demo `admin@loker.local` / `admin12345`.
 
 Pada database kosong, demo menambahkan enam loker dan delapan pengguna `demo1` sampai `demo8@loker.local` (password `demo-12345`, atau `DEMO_PASSWORD`) lewat scan sungguhan dengan jam mundur: A01 dan A02 tersimpan, A03 sedang menyimpan, A04 sedang mengambil, A05 sudah dipakai dan dilepas, A06 belum pernah dipakai. Data demo hanya ditambahkan selama belum ada pengguna selain admin.
-
-### Koneksi PLC
-
-Parameter koneksi (mode, alamat PLC, port, rack, slot, data block, offset, timeout, interval baca) diubah di halaman Sistem, kartu Koneksi PLC, dan disimpan di database. Menyimpan memulai ulang koneksi PLC di dalam service web; koneksi putus sebentar. Nilai yang tersimpan menimpa isian di `apps/web/.env`. Status koneksi PLC hanya tampil di halaman Sistem; dashboard, layar dinding, dan sisi pengguna tidak menampilkannya.

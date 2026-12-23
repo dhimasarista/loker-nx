@@ -87,7 +87,7 @@ menampilkan email atau nama lengkap, hanya nama depan saat transaksi.
 - **Kelola**: pengaturan pengguna (jadikan admin, nonaktifkan, reset password, buat barcode
   baru), pengaturan loker (lepas paksa, buka pintu, nonaktifkan loker rusak), dan **audit log**
   (riwayat kejadian penting).
-- **Sistem**: pengaturan koneksi PLC, peta slot per loker, alat uji I/O (untuk memastikan
+- **Sistem**: pengaturan koneksi PLC, daftar slot per loker, uji PLC (untuk memastikan
   tidak ada loker yang tertukar saat pemasangan), dan kontak Bantuan HMI.
 
 ---
@@ -193,7 +193,7 @@ Yang perlu disiapkan di lokasi:
    dan **Loker HMI** (membuka layar HMI saat login). Skrip lama berbasis WinSW (`harden.ps1`,
    `install.ps1`, `loker-web.xml`) masih ada di repositori, memakai Node.js 24 LTS, dan tidak
    dipakai untuk pemasangan ini.
-5. **Commissioning.** Dengan alat uji I/O di halaman Sistem, pastikan tiap loker terhubung ke
+5. **Commissioning.** Dengan tab Uji PLC di halaman Sistem, pastikan tiap loker terhubung ke
    slot yang benar, lalu uji satu putaran Simpan dan Ambil per loker.
 
 Deploy pm2 juga tersedia untuk Linux, dan ada skrip deploy jarak jauh ke server Windows.
@@ -203,7 +203,7 @@ Untuk preview jarak jauh tersedia Cloudflare Tunnel (dengan simulator, tanpa PLC
 
 ## 9. Status pengerjaan
 
-Per 21 Desember 2026.
+Per 23 Desember 2026.
 
 **Selesai (sisi software, teruji otomatis):**
 
@@ -221,13 +221,13 @@ Per 21 Desember 2026.
 1. **Peta register PLC final.** Nomor byte Merker dan pemetaan I/O perlu dikonfirmasi dengan
    elektrikal. Default yang disiapkan: MB10 simpan, MB11 ambil, MB20 pintu, MB21 terisi.
 2. **Uji bangku dengan PLC Siemens asli.** Program PLC (SCL) sudah ditulis, tetapi belum
-   pernah dikompilasi di TIA Portal dan belum dicoba ke CPU sungguhan.
+   pernah dikompilasi di TIA Portal. Pembacaan status pintu sudah dicek pada CPU sungguhan, tetapi pulse perintah buka belum.
 3. Uji scanner USB asli, layar sentuh 7 inci, dan perilaku solenoid saat listrik padam
    (fail-safe atau fail-secure).
 
 Setelah tiga hal itu lolos daftar periksa serah terima, sistem bisa masuk uji coba di lokasi.
-Dokumen ini tidak menyatakan sistem siap produksi. Belum ada pengujian dengan PLC sungguhan,
-termasuk penolakan scan saat PLC offline.
+Dokumen ini tidak menyatakan sistem siap produksi. Pengujian dengan PLC sungguhan baru sebatas
+pembacaan status, dan belum mencakup perintah buka maupun penolakan scan saat PLC offline.
 
 ---
 

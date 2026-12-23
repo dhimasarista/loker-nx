@@ -30,7 +30,7 @@ Alur demo: daftar di web dan buka halaman Status untuk melihat barcode, lalu Sim
 - Flowchart sistem (diagram alur dari gambaran besar sampai deploy): [docs/flowchart.md](docs/flowchart.md)
 - Cara kerja sistem (komponen, alur, tahap penyimpanan, komunikasi PLC): [docs/cara-kerja.md](docs/cara-kerja.md)
 - Kontrak runtime: [docs/runtime-contract.md](docs/runtime-contract.md)
-- Operasional dan deployment: [docs/operasional.md](docs/operasional.md) (alur barcode, upgrade dari pemesanan), skrip di `deploy/windows`
+- Operasional dan deployment: [docs/operasional.md](docs/operasional.md) (alur pemakaian, backup, skenario gagal), skrip di `deploy/windows`
 - Deploy di server Linux dengan pm2 (first run, redeploy, rollback): [docs/deploy-pm2.md](docs/deploy-pm2.md)
 - Deploy di Windows dengan pm2: [docs/deploy-windows-pm2.md](docs/deploy-windows-pm2.md)
 - Layar HMI dan scanner: [docs/hmi.md](docs/hmi.md)

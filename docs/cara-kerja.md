@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan bagaimana sistem bekerja dari awal sampai akhir: komponen, alur pengguna, apa yang terjadi di dalam, dan batasannya. Untuk pemasangan dan pengoperasian lihat [operasional.md](operasional.md), untuk layar HMI lihat [hmi.md](hmi.md), untuk programmer PLC lihat [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) dan folder [plc/](plc/).
 
-Status per 2026-12-21: komunikasi dengan PLC memakai protokol Siemens S7 (bit Merker, PUT/GET). Belum diuji pada PLC sungguhan.
+Status per 2026-12-23: komunikasi dengan PLC memakai protokol Siemens S7 (bit Merker, PUT/GET). Pembacaan pintu dan status terisi sudah dicek pada PLC sungguhan (hanya baca, 2026-12-22). Pulse perintah dan program SCL belum diuji pada PLC sungguhan. Diagram alur ada di [flowchart.md](flowchart.md).
 
 ## 1. Gambaran
 
@@ -79,7 +79,7 @@ loker-nx adalah S7 client yang aktif (PUT/GET, TCP port 102). Satu loker = satu 
 | **MB20** | PLC | pintu per loker, **0 = terbuka, 1 = tertutup** (setelan `S7_DOOR_OPEN_LEVEL`) |
 | **MB21** | PLC | status terisi per loker, 1 = terisi (umpan balik saja, tidak menentukan perintah) |
 
-Perintah buka: loker-nx menaikkan bit perintah (bit dipilih dari niat aplikasi, bukan dari `MB21`: Simpan dan buka lagi saat menaruh memakai bit simpan, Ambil dan Lepas dari admin memakai bit ambil, Buka dari admin dan alat uji I/O memakai bit simpan; `MB21` hanya umpan balik karena PLC mengunci bit itu setiap pintu dibuka), menahannya 500 ms, lalu menurunkannya; PLC memicu solenoid dari tepi naik dan memulse sendiri. Tidak ada ack dan tidak ada heartbeat. Bit perintah dipaksa kembali 0 saat menyambung dan saat berhenti, dan kegagalan menurunkannya dicatat sebagai error keras. Alamat lengkap, peta I/O, dan pengaturan TIA Portal ada di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) dan [plc/](plc/).
+Perintah buka: loker-nx menaikkan bit perintah (bit dipilih dari niat aplikasi, bukan dari `MB21`: Simpan dan buka lagi saat menaruh memakai bit simpan, Ambil dan Lepas dari admin memakai bit ambil, Buka dari admin dan alat uji I/O memakai bit simpan; `MB21` hanya umpan balik karena PLC mengunci bit itu setiap pintu dibuka), menahannya 500 ms, lalu menurunkannya; PLC memicu solenoid dari tepi naik dan memulse sendiri. Tidak ada ack dan tidak ada heartbeat (sinyal tambahan opsional ada di spesifikasi bagian 5.1). Bit perintah dipaksa kembali 0 saat menyambung dan saat berhenti, dan kegagalan menurunkannya dicatat sebagai error keras. Alamat lengkap, peta I/O, dan pengaturan TIA Portal ada di [spesifikasi-s7-plc.md](spesifikasi-s7-plc.md) dan [plc/](plc/).
 
 ## 7. Data
 
@@ -97,7 +97,7 @@ Perintah buka: loker-nx menaikkan bit perintah (bit dipilih dari niat aplikasi, 
 
 - **Dashboard** menampilkan status loker, jumlah terpakai dan kosong, pintu terbuka, dan aktivitas terbaru. Mode dinding `?wall=1` untuk layar penuh.
 - **Kelola**: pengguna (jadikan admin, nonaktifkan, reset password, barcode baru), loker (lepas paksa, nonaktifkan, buka), dan audit.
-- **Sistem**: koneksi PLC, persetujuan IP PLC, tambah loker, alat uji I/O, dan kontak Bantuan HMI. Status koneksi PLC hanya tampil di sini.
+- **Sistem** (empat tab): Koneksi PLC, Loker (slot tiap loker), Uji PLC, dan Bantuan HMI (kontak di layar). Status koneksi PLC hanya tampil di sini.
 
 Semua perubahan penting tercatat di audit.
 
@@ -110,11 +110,11 @@ Semua perubahan penting tercatat di audit.
 
 ## 10. Cara menjalankan
 
-- **PC lokasi (Windows):** `loker-web` sebagai service WinSW, tersambung ke PLC lewat jaringan lokal. Skrip di `deploy/windows`.
+- **PC lokasi (Windows):** `loker-web` berjalan di pm2 dan dijaga task Windows (Loker Server dan Loker HMI), tersambung ke PLC lewat jaringan lokal. Skrip di `deploy/windows`, dokumen di [deploy-windows-pm2.md](deploy-windows-pm2.md) dan [deploy-windows-kiosk.md](deploy-windows-kiosk.md).
 - **Preview lewat internet:** VPS dengan simulator, dibuka lewat Cloudflare Tunnel (service HTTP ke port 3000). `PUBLIC_BASE_URL` berisi alamat `https://` supaya cookie sesi bertanda `Secure`.
 - **Demo lokal:** `pnpm demo` membuat enam loker dan pengguna `demo1` sampai `demo8@loker.local`.
 - **Aplikasi VB:** `apps\hmi-vb\build.cmd` menghasilkan `LokerHmi.exe`. Pakai `--kiosk` hanya di PC HMI di lokasi.
 
 ## 11. Yang belum teruji
 
-Program PLC (SCL) belum pernah dikompilasi di TIA Portal dan belum tersambung ke PLC Siemens sungguhan. Scanner USB asli, layar sentuh 7 inci asli, dan skala layar monitor aslinya juga belum dicoba. Uji bangku di lokasi memverifikasinya dengan daftar periksa di spesifikasi.
+Program PLC (SCL) belum pernah dikompilasi di TIA Portal, dan pulse perintah belum diuji pada PLC Siemens sungguhan. Scanner USB asli, layar sentuh 7 inci asli, dan skala layar monitor aslinya juga belum dicoba. Uji bangku di lokasi memverifikasinya dengan daftar periksa di spesifikasi.

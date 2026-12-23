@@ -57,7 +57,7 @@ Ukuran dan build (tidak diubah kecuali dicatat):
 
 Manfaat tiap langkah belum diukur di PC kiosk.
 
-Skrip tuning yang sudah diterapkan di server (bila ada) ada di `docs/windows-host-tuning.md` dan `deploy/windows/host/tune-host.ps1`. `optimize-host.ps1` adalah pengaturan umum dan opsional. `tune-host.ps1` adalah yang sudah dipakai di server.
+Skrip `deploy/windows/optimize-host.ps1` adalah pengaturan host umum dan opsional (skrip tuning khusus server tidak ada di repo).
 
 ## Cara ukur ulang
 

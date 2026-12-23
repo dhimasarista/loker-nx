@@ -25,7 +25,7 @@ app/
   app/dashboard/           Status pengguna (barcode, loker) atau monitor admin
   app/account/             akun, barcode, ganti password
   app/admin/               Kelola: loker, pengguna (barcode baru), audit
-  app/system/              Sistem: koneksi PLC, peta register, alat uji I/O
+  app/system/              Sistem: koneksi PLC, daftar loker (slot), uji PLC, bantuan HMI
   api/lockers/[id]/unlock  POST buka pintu, khusus admin (sesi, origin; tanpa rate limit)
   api/commands/[id]        status perintah buka
   api/events               SSE dashboard

@@ -69,7 +69,7 @@ Scanner dicolok ke PC yang menjalankan browser HMI, bukan ke server (kalau kedua
 
 ## Kontak Bantuan
 
-Admin mengisi kontak di **Sistem > HMI help**: judul, nama petugas, telepon, WhatsApp, email, jam layanan, dan satu catatan bebas. Semua teks tampil apa adanya ke pengguna, jadi tulis dalam bahasa Indonesia yang sederhana. Field kosong tidak ditampilkan. Kalau semua kosong, HMI menampilkan "Hubungi petugas di lokasi." Perubahan muncul di HMI dalam beberapa detik tanpa reload. Setiap simpan tercatat di audit log sebagai `help_save`.
+Admin mengisi kontak di **Sistem > Bantuan HMI**: judul, nama petugas, telepon, WhatsApp, email, jam layanan, dan satu catatan bebas. Semua teks tampil apa adanya ke pengguna, jadi tulis dalam bahasa Indonesia yang sederhana. Field kosong tidak ditampilkan. Kalau semua kosong, HMI menampilkan "Hubungi petugas di lokasi." Perubahan muncul di HMI dalam beberapa detik tanpa reload. Setiap simpan tercatat di audit log sebagai `help_save`.
 
 Nomor telepon dan WhatsApp tampil sebagai teks besar, bukan link, karena kiosk tidak bisa menelepon.
 
@@ -115,7 +115,7 @@ curl http://192.168.1.10:3000/api/hmi/lockers
 
 ### `GET /api/hmi/help`
 
-Teks Bantuan yang diisi admin di Sistem > HMI help. Hanya field yang terisi, urutan tetap. `large: true` untuk telepon dan WhatsApp. `label` kosong berarti baris catatan bebas.
+Teks Bantuan yang diisi admin di Sistem > Bantuan HMI. Hanya field yang terisi, urutan tetap. `large: true` untuk telepon dan WhatsApp. `label` kosong berarti baris catatan bebas.
 
 ```bash
 curl http://192.168.1.10:3000/api/hmi/help
@@ -204,12 +204,12 @@ Pintu yang terbuka lebih lama dari `DOOR_OPEN_WARN_S` (default 60 detik, 10 samp
 
 **Badge kuning "Offline, mencoba lagi" di pojok kanan atas.** Browser tidak bisa menjangkau server. Cek service web di PC lokasi jalan, kabel atau Wi-Fi monitor HMI tersambung, dan IP di URL benar. Badge hilang sendiri begitu koneksi kembali, tidak perlu reload.
 
-**"Perangkat loker sedang offline".** Server jalan tapi PLC tidak online: PLC loop berhenti, kabel atau PLC mati, atau server baru start dan belum tersambung ke PLC. Scan Simpan dan Ambil ditolak sampai PLC kembali, dan tidak ada loker yang ditetapkan. Cek panel Koneksi PLC di halaman Sistem.
+**"Perangkat loker sedang offline".** Server jalan tapi PLC tidak online: PLC loop berhenti, kabel atau PLC mati, atau server baru start dan belum tersambung ke PLC. Scan Simpan dan Ambil ditolak sampai PLC kembali, dan tidak ada loker yang ditetapkan. Cek tab Koneksi PLC di halaman Sistem.
 
 **Scan tidak terbaca di layar "Scan barcode kamu".** Input tersembunyi yang menerima scan kehilangan fokus. Ketuk layar sekali, lalu scan lagi. Kalau tetap tidak bisa, tes scanner di Notepad (lihat di atas). Pastikan tidak ada jendela lain (notifikasi Windows, dialog update) di depan browser.
 
 **Scan masuk tapi selalu "Barcode tidak dikenal".** Cek di Notepad bahwa kode yang diketik scanner sama persis dengan barcode di akun pengguna (layout keyboard selain US bisa mengubah karakter).
 
-**Loker terbuka tapi tidak pernah "selesai" (tetap Terpakai setelah Ambil, atau tidak terkunci setelah Simpan).** Sistem menunggu door sensor melaporkan pintu tertutup. Pastikan pintu benar-benar tertutup rapat, lalu cek input pintu loker itu di **Sistem > I/O test tools**. Kalau sensor tidak pernah berubah, cek kabel sensor dan mapping `doorInput` di register map.
+**Loker terbuka tapi tidak pernah "selesai" (tetap Terpakai setelah Ambil, atau tidak terkunci setelah Simpan).** Sistem menunggu door sensor melaporkan pintu tertutup. Pastikan pintu benar-benar tertutup rapat, lalu cek bacaan pintu loker itu di **Sistem > Uji PLC**. Kalau sensor tidak pernah berubah, cek kabel sensor dan slot loker itu di **Sistem > Loker**.
 
 **Layar mati atau masuk sleep.** Atur Screen and sleep ke Never (lihat langkah 3 di atas).
