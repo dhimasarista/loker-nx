@@ -40,7 +40,7 @@ test("user changes their own password", async ({ page }) => {
   await logout(page);
 
   await login(page, email, "lama-12345");
-  await expect(page.getByText("Email atau password salah")).toBeVisible();
+  await expect(page.getByText("NIM/email atau password salah")).toBeVisible();
   await login(page, email, "baru-12345");
   await expect(page).toHaveURL(/\/app\/dashboard/);
 });

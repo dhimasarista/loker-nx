@@ -10,7 +10,7 @@ test.describe("behind no proxy", () => {
     page,
   }) => {
     await login(page, "nobody@e2e.local", "salah-12345");
-    await expect(page.getByText("Email atau password salah")).toBeVisible();
+    await expect(page.getByText("NIM/email atau password salah")).toBeVisible();
     const db = openDatabase(DB_PATH);
     try {
       const keys = (

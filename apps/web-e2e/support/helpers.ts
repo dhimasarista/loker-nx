@@ -23,6 +23,12 @@ export function uniqueEmail(prefix: string): string {
   return `${prefix}-${Date.now()}-${counter}@e2e.local`;
 }
 
+/** A fresh NIM per test, 14 digits, so tests never collide on it. */
+export function uniqueNim(): string {
+  counter++;
+  return `${String(Date.now()).slice(-10)}${String(counter).padStart(4, "0")}`;
+}
+
 /**
  * Creates a user straight in the e2e database. Sign-up through the UI is
  * rate limited per IP (5 an hour), and every test comes from 127.0.0.1, so
@@ -55,20 +61,37 @@ export async function register(
   await page.getByRole("button", { name: "Daftar" }).click();
   const panel = page.locator("form");
   await panel.getByLabel("Nama").fill(user.name);
-  await panel.getByLabel("Email").fill(user.email);
+  await panel.getByRole("textbox", { name: "Email" }).fill(user.email);
   await panel.getByLabel("Password").fill(user.password);
   await panel.getByRole("button", { name: "Daftar" }).click();
   await expect(page).toHaveURL(/\/app\/dashboard/);
 }
 
+/** Sign-up with a NIM instead of an email, through the form. */
+export async function registerWithNim(
+  page: Page,
+  user: { name: string; nim: string; password: string },
+): Promise<void> {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Daftar" }).click();
+  const panel = page.locator("form");
+  await panel.locator("label", { hasText: "NIM" }).click();
+  await panel.getByLabel("Nama").fill(user.name);
+  await panel.getByRole("textbox", { name: "NIM" }).fill(user.nim);
+  await panel.getByLabel("Password").fill(user.password);
+  await panel.getByRole("button", { name: "Daftar" }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard/);
+}
+
+/** Signs in with a NIM or an email: the form has one field for both. */
 export async function login(
   page: Page,
-  email: string,
+  identifier: string,
   password: string,
 ): Promise<void> {
   await page.goto("/login");
   const panel = page.locator("form");
-  await panel.getByLabel("Email").fill(email);
+  await panel.getByLabel("NIM atau email").fill(identifier);
   await panel.getByLabel("Password").fill(password);
   await panel.getByRole("button", { name: "Masuk" }).click();
 }
