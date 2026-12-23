@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arsitektur Visual Loker</title>
+<style>
+:root{
+  --bg:#fafaf8; --band:#f1f1ee; --box:#ffffff; --line:#6b6b66; --stroke:#8c8c86;
+  --ink:#1b1b19; --muted:#55554f; --accent:#a8390a; --accent-bg:#fdf3ee; --proc:#ffffff;
+  --on-ink:#fafaf8;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141413; --band:#1c1c1a; --box:#262624; --line:#a3a39b; --stroke:#6f6f68;
+    --ink:#ececE8; --muted:#b4b4ac; --accent:#ff9a6c; --accent-bg:#2e211b; --proc:#181817;
+    --on-ink:#141413;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141413; --band:#1c1c1a; --box:#262624; --line:#a3a39b; --stroke:#6f6f68;
+  --ink:#ececE8; --muted:#b4b4ac; --accent:#ff9a6c; --accent-bg:#2e211b; --proc:#181817;
+  --on-ink:#141413;
+}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.page{max-width:1432px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.6rem;line-height:1.25;margin:0 0 6px}
+.lead{margin:0 0 20px;color:var(--muted);max-width:78ch}
+.fig{overflow-x:auto;border:1px solid var(--stroke);border-radius:8px;background:var(--bg);-webkit-overflow-scrolling:touch}
+.fig svg{display:block;width:100%;min-width:1400px;height:auto}
+.hint{display:none;color:var(--muted);font-size:.875rem;margin:8px 0 0}
+@media (max-width:900px){.hint{display:block}}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;margin-top:28px}
+.legend h2{font-size:1rem;margin:0 0 8px}
+.legend ol,.legend ul{margin:0;padding-left:1.4rem}
+.legend li{margin:0 0 6px}
+.legend p{margin:0 0 8px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em}
+.sw{display:inline-block;width:28px;height:0;border-top:3px solid var(--line);vertical-align:middle;margin-right:6px}
+.sw.acc{border-top-color:var(--accent)}
+.sw.dash{border-top-style:dashed}
+.arch{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.arch .band{fill:var(--band);stroke:none}
+.arch .bandlabel{fill:var(--muted);font-size:12.5px;font-weight:700;letter-spacing:.08em}
+.arch .box{fill:var(--box);stroke:var(--stroke);stroke-width:1.2}
+.arch .box.accent{stroke:var(--accent);stroke-width:2;fill:var(--box)}
+.arch .proc{fill:var(--proc);stroke:var(--stroke);stroke-width:1.2;stroke-dasharray:6 4}
+.arch .cell{fill:var(--accent-bg);stroke:var(--accent);stroke-width:1}
+.arch .t-title{fill:var(--ink);font-size:15px;font-weight:700}
+.arch .t-body{fill:var(--muted);font-size:13px}
+.arch .t-mono{fill:var(--ink);font:700 13px ui-monospace,Consolas,monospace}
+.arch .t-proc{fill:var(--muted);font-size:13px;font-weight:600}
+.arch .sublabel{fill:var(--ink);font-size:13.5px;font-weight:700}
+.arch .t-label{fill:var(--ink);font-size:12.5px}
+.arch .accent-text{fill:var(--accent);font-weight:600}
+.arch .pill{fill:var(--band);stroke:none}
+.arch .line{fill:none;stroke:var(--line);stroke-width:1.8}
+.arch .line.acc{stroke:var(--accent);stroke-width:2.6}
+.arch .dash{stroke-dasharray:6 4}
+.arch .head{fill:var(--line)}
+.arch .head-acc{fill:var(--accent)}
+.arch .badge{fill:var(--ink)}
+.arch .badge-t{fill:var(--on-ink);font-size:13px;font-weight:700}
+</style>
+</head>
+<body>
+<main class="page">
+<h1>Arsitektur sistem SIMAS LOKER</h1>
+<p class="lead">Satu halaman dari scanner dan browser sampai solenoid di PLC, ditambah auto-start dan jalur deploy. Angka 1 sampai 7 mengikuti satu skenario: pengguna menyimpan barang.</p>
+<div class="fig">
+<svg viewBox="0 0 1400 1310" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svg-t svg-d" class="arch">
+<title id="svg-t">Arsitektur sistem SIMAS LOKER</title>
+<desc id="svg-d">Dari pengguna dan HMI lewat LAN atau Cloudflare Tunnel ke proses tunggal loker-web (Next.js dan PLC runtime) dengan SQLite, lalu S7 TCP 102 ke PLC S7-1200 dan enam loker. Di bawahnya jalur auto-start dan deploy.</desc>
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="head"/></marker>
+<marker id="ahs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M10 0 L0 5 L10 10 z" class="head"/></marker>
+<marker id="ah-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="head-acc"/></marker>
+<marker id="ahs-acc" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M10 0 L0 5 L10 10 z" class="head-acc"/></marker>
+</defs>
+<rect class="band" x="12" y="16" width="1376" height="150" rx="6"/>
+<text class="bandlabel" x="28" y="36">PENGGUNA</text>
+<rect class="band" x="12" y="186" width="1376" height="114" rx="6"/>
+<text class="bandlabel" x="28" y="206">JARINGAN</text>
+<rect class="band" x="12" y="330" width="1376" height="246" rx="6"/>
+<text class="bandlabel" x="28" y="350">SERVER</text>
+<rect class="band" x="12" y="606" width="1376" height="150" rx="6"/>
+<text class="bandlabel" x="28" y="626">DATA</text>
+<rect class="band" x="12" y="786" width="1376" height="180" rx="6"/>
+<text class="bandlabel" x="28" y="806">LAPANGAN DAN PLC</text>
+<rect class="band" x="12" y="996" width="1376" height="294" rx="6"/>
+<text class="bandlabel" x="28" y="1016">OPERASIONAL</text>
+<rect class="box" x="40" y="50" width="260" height="92" rx="5"/>
+<text class="t-title" x="54" y="73">Scanner barcode USB</text>
+<text class="t-body" x="54" y="94">keyboard wedge: mengetik kode</text>
+<text class="t-body" x="54" y="111">LK... lalu Enter, tanpa driver</text>
+<rect class="box" x="380" y="50" width="330" height="92" rx="5"/>
+<text class="t-title" x="394" y="73">HMI VB (kiosk)</text>
+<text class="t-body" x="394" y="94">LokerHmi.exe, .NET Framework 4.8</text>
+<text class="t-body" x="394" y="111">polling HTTP tiap 1 detik</text>
+<text class="t-body" x="394" y="128">hanya klien HTTP, tidak bicara ke PLC</text>
+<rect class="box" x="950" y="50" width="410" height="92" rx="5"/>
+<text class="t-title" x="964" y="73">Browser admin dan user</text>
+<text class="t-body" x="964" y="94">Next.js web: /login, /app (Status, Kelola, Sistem)</text>
+<text class="t-body" x="964" y="111">/hmi: HMI web, mode kiosk, tanpa login</text>
+<text class="t-body" x="964" y="128">admin menerima SSE dari /api/events</text>
+<rect class="box" x="40" y="222" width="860" height="60" rx="5"/>
+<text class="t-title" x="54" y="245">LAN lokal</text>
+<text class="t-body" x="54" y="266">HTTP ke port 3000 dari HMI dan browser di jaringan lokal. Tetap jalan tanpa internet.</text>
+<rect class="box" x="950" y="216" width="410" height="72" rx="5"/>
+<text class="t-title" x="964" y="239">Cloudflare Tunnel (cloudflared)</text>
+<text class="t-body" x="964" y="260">service Windows, domain publik (HTTPS)</text>
+<text class="t-body" x="964" y="277">meneruskan ke http://localhost:3000</text>
+<rect class="proc" x="40" y="358" width="1320" height="200" rx="6"/>
+<text class="t-proc" x="56" y="544">Proses tunggal loker-web, di bawah pm2 (fork, 1 instance)</text>
+<rect class="box" x="64" y="380" width="250" height="126" rx="5"/>
+<text class="t-title" x="78" y="403">server.mjs</text>
+<text class="t-body" x="78" y="424">custom server (node:http)</text>
+<text class="t-body" x="78" y="441">isi X-Forwarded-For dari</text>
+<text class="t-body" x="78" y="458">koneksi TCP, supaya IP rate</text>
+<text class="t-body" x="78" y="475">limit tidak bisa dipalsukan</text>
+<rect class="box" x="380" y="380" width="500" height="126" rx="5"/>
+<text class="t-title" x="394" y="403">Next.js 16 + API (@loker/core)</text>
+<text class="t-body" x="394" y="424">halaman web, /hmi, Server Actions</text>
+<text class="t-body" x="394" y="441">POST /api/hmi/scan, GET /api/hmi/lockers</text>
+<text class="t-body" x="394" y="458">GET /api/events: SSE (bukan WebSocket)</text>
+<text class="t-body" x="394" y="475">aturan Simpan dan Ambil diputuskan di sini</text>
+<rect class="box accent" x="950" y="380" width="390" height="126" rx="5"/>
+<text class="t-title" x="964" y="403">PLC runtime (S7 client)</text>
+<text class="t-body" x="964" y="424">loop 200 ms: ambil command, baca pintu</text>
+<text class="t-body" x="964" y="441">S7Driver (nodes7), debounce pintu 500 ms</text>
+<text class="t-body" x="964" y="458">lease plc_status: satu pemilik saja</text>
+<text class="t-body" x="964" y="475">sambung ulang 1, 2, 4, 8, lalu 10 detik</text>
+<rect class="box" x="40" y="650" width="320" height="86" rx="5"/>
+<text class="t-title" x="54" y="673">Backup DB</text>
+<text class="t-body" x="54" y="694">harian 02:00 (VACUUM INTO), simpan 14</text>
+<text class="t-body" x="54" y="711">snapshot pre-deploy-*.db saat deploy</text>
+<rect class="box" x="400" y="640" width="660" height="96" rx="5"/>
+<text class="t-title" x="414" y="663">SQLite (WAL), data/loker.db</text>
+<text class="t-body" x="414" y="684">lockers, assignments, commands (antrean ke PLC), events</text>
+<text class="t-body" x="414" y="701">plc_settings (pengaturan S7), plc_status (heartbeat, lease)</text>
+<text class="t-body" x="414" y="718">web dan PLC runtime tidak saling memanggil, hanya lewat tabel</text>
+<rect class="box" x="40" y="816" width="340" height="128" rx="5"/>
+<text class="t-title" x="54" y="839">6 loker di lapangan</text>
+<text class="t-body" x="54" y="860">solenoid Q0.x membuka pintu</text>
+<text class="t-body" x="54" y="877">limit switch I0.x (1 = tertutup)</text>
+<text class="t-body" x="54" y="894">lampu Q1.x</text>
+<text class="t-body" x="54" y="911">loker-nx tidak membaca I atau menulis Q</text>
+<rect class="box accent" x="520" y="816" width="840" height="128" rx="5"/>
+<text class="t-title" x="534" y="839">PLC Siemens S7-1200 (S7 server pasif, tanpa instruksi komunikasi)</text>
+<rect class="cell" x="534" y="850" width="190" height="62" rx="4"/>
+<text class="t-mono" x="544" y="870">M10 store</text>
+<text class="t-body" x="544" y="888">loker-nx menulis</text>
+<text class="t-body" x="544" y="904">pulsa 500 ms</text>
+<rect class="cell" x="734" y="850" width="190" height="62" rx="4"/>
+<text class="t-mono" x="744" y="870">M11 take</text>
+<text class="t-body" x="744" y="888">loker-nx menulis</text>
+<text class="t-body" x="744" y="904">pulsa 500 ms</text>
+<rect class="cell" x="934" y="850" width="190" height="62" rx="4"/>
+<text class="t-mono" x="944" y="870">M20 pintu</text>
+<text class="t-body" x="944" y="888">PLC menulis</text>
+<text class="t-body" x="944" y="904">0 terbuka, 1 tertutup</text>
+<rect class="cell" x="1134" y="850" width="190" height="62" rx="4"/>
+<text class="t-mono" x="1144" y="870">M21 latch</text>
+<text class="t-body" x="1144" y="888">PLC menulis</text>
+<text class="t-body" x="1144" y="904">terisi dan lampu</text>
+<text class="t-body" x="534" y="932">1 bit per loker (loker n = bit n-1). Satu klien S7 saja yang boleh memegang PLC.</text>
+<text class="sublabel" x="40" y="1034">Auto-start dan pemulihan</text>
+<rect class="box" x="40" y="1044" width="320" height="92" rx="5"/>
+<text class="t-title" x="54" y="1067">Task Loker Server</text>
+<text class="t-body" x="54" y="1088">saat Windows start, tanpa login</text>
+<text class="t-body" x="54" y="1105">keep-server-alive.ps1 cek /api/hmi/lockers</text>
+<text class="t-body" x="54" y="1122">bila mati: pm2 startOrReload</text>
+<rect class="box" x="380" y="1044" width="320" height="92" rx="5"/>
+<text class="t-title" x="394" y="1067">Service Cloudflared</text>
+<text class="t-body" x="394" y="1088">Automatic (Delayed), restart otomatis</text>
+<text class="t-body" x="394" y="1105">task Loker Cloudflared Guard</text>
+<text class="t-body" x="394" y="1122">tiap 2 menit cek /ready</text>
+<rect class="box" x="720" y="1044" width="320" height="92" rx="5"/>
+<text class="t-title" x="734" y="1067">Task Loker HMI</text>
+<text class="t-body" x="734" y="1088">saat login akun kiosk: start-hmi.ps1</text>
+<text class="t-body" x="734" y="1105">tunggu server 200, buka --kiosk</text>
+<text class="t-body" x="734" y="1122">dibuka lagi 5 detik setelah tertutup</text>
+<rect class="box" x="1060" y="1044" width="320" height="92" rx="5"/>
+<text class="t-title" x="1074" y="1067">pm2: loker-web</text>
+<text class="t-body" x="1074" y="1088">fork, instances 1 (mode cluster dilarang)</text>
+<text class="t-body" x="1074" y="1105">restart dengan backoff, batas 700 MB</text>
+<text class="t-body" x="1074" y="1122">jalan dari junction current</text>
+<text class="sublabel" x="40" y="1166">Jalur deploy (git, rilis current, rollback)</text>
+<rect class="box" x="40" y="1176" width="244" height="92" rx="5"/>
+<text class="t-title" x="54" y="1199">Rilis dari PC dev</text>
+<text class="t-body" x="54" y="1220">deploy-remote.ps1 lewat SSH</text>
+<text class="t-body" x="54" y="1237">atau deploy-here.cmd di server</text>
+<rect class="box" x="314" y="1176" width="244" height="92" rx="5"/>
+<text class="t-title" x="328" y="1199">Task Loker Deploy</text>
+<text class="t-body" x="328" y="1220">git fetch, pilih ref, build</text>
+<text class="t-body" x="328" y="1237">rilis baru di releases/waktu-sha</text>
+<rect class="box" x="588" y="1176" width="244" height="92" rx="5"/>
+<text class="t-title" x="602" y="1199">Snapshot, pindah current</text>
+<text class="t-body" x="602" y="1220">pre-deploy-*.db (VACUUM INTO)</text>
+<text class="t-body" x="602" y="1237">junction current, pm2 reload</text>
+<rect class="box" x="862" y="1176" width="244" height="92" rx="5"/>
+<text class="t-title" x="876" y="1199">Health check</text>
+<text class="t-body" x="876" y="1220">/login dan /api/hmi/lockers</text>
+<text class="t-body" x="876" y="1237">sehat: simpan 3 rilis terakhir</text>
+<rect class="box" x="1136" y="1176" width="244" height="92" rx="5"/>
+<text class="t-title" x="1150" y="1199">Gagal: rollback</text>
+<text class="t-body" x="1150" y="1220">rilis sebelumnya dipulihkan</text>
+<text class="t-body" x="1150" y="1237">rollback.ps1 untuk manual</text>
+<path class="line" d="M285 1222 L313 1222" marker-end="url(#ah)"/>
+<path class="line" d="M559 1222 L587 1222" marker-end="url(#ah)"/>
+<path class="line" d="M833 1222 L861 1222" marker-end="url(#ah)"/>
+<path class="line" d="M1107 1222 L1135 1222" marker-end="url(#ah)"/>
+<path class="line" d="M300 96 L380 96" marker-end="url(#ah)"/>
+<circle class="badge" cx="340" cy="96" r="11"/>
+<text class="badge-t" x="340" y="101" text-anchor="middle">1</text>
+<path class="line" d="M545 142 L545 222" marker-end="url(#ah)"/>
+<circle class="badge" cx="545" cy="182" r="11"/>
+<text class="badge-t" x="545" y="187" text-anchor="middle">2</text>
+<text class="t-label" x="563" y="178">HTTP JSON /api/hmi/*</text>
+<text class="t-label" x="563" y="196">POST scan, polling 1 s</text>
+<path class="line" d="M950 96 L870 96 L870 222" marker-end="url(#ah)" marker-start="url(#ahs)"/>
+<rect class="pill" x="782" y="157" width="80" height="22" rx="4"/>
+<text class="t-label" x="822" y="172" text-anchor="middle">HTTP + SSE</text>
+<path class="line" d="M1155 142 L1155 216" marker-end="url(#ah)" marker-start="url(#ahs)"/>
+<rect class="pill" x="1095" y="169" width="120" height="22" rx="4"/>
+<text class="t-label" x="1155" y="184" text-anchor="middle">HTTPS (internet)</text>
+<path class="line" d="M160 282 L160 380" marker-end="url(#ah)"/>
+<rect class="pill" x="172" y="290" width="80" height="22" rx="4"/>
+<text class="t-label" x="212" y="305" text-anchor="middle">HTTP :3000</text>
+<path class="line" d="M1155 288 L1155 315 L270 315 L270 380" marker-end="url(#ah)"/>
+<rect class="pill" x="614" y="304" width="172" height="22" rx="4"/>
+<text class="t-label" x="700" y="319" text-anchor="middle">loopback, localhost:3000</text>
+<path class="line" d="M314 443 L380 443" marker-end="url(#ah)"/>
+<path class="line" d="M640 506 L640 640" marker-end="url(#ah)" marker-start="url(#ahs)"/>
+<circle class="badge" cx="640" cy="590" r="11"/>
+<text class="badge-t" x="640" y="595" text-anchor="middle">3</text>
+<rect class="pill" x="654" y="605" width="126" height="22" rx="4"/>
+<text class="t-label" x="717" y="620" text-anchor="middle">SQL (node:sqlite)</text>
+<path class="line" d="M1000 506 L1000 640" marker-end="url(#ah)" marker-start="url(#ahs)"/>
+<circle class="badge" cx="1000" cy="590" r="11"/>
+<text class="badge-t" x="1000" y="595" text-anchor="middle">7</text>
+<rect class="pill" x="1014" y="605" width="219" height="22" rx="4"/>
+<text class="t-label" x="1123.5" y="620" text-anchor="middle">SQL: baca command, tulis status</text>
+<path class="line" d="M400 688 L360 688" marker-end="url(#ah)"/>
+<path class="line acc" d="M1230 506 L1230 816" marker-end="url(#ah-acc)"/>
+<circle class="badge" cx="1230" cy="600" r="11"/>
+<text class="badge-t" x="1230" y="605" text-anchor="middle">4</text>
+<rect class="pill" x="1096" y="649" width="126" height="22" rx="4"/>
+<text class="t-label accent-text" x="1159" y="664" text-anchor="middle">tulis M10 (pulsa)</text>
+<text class="t-label accent-text" x="1222" y="700" text-anchor="end">S7 TCP 102, rack 0 slot 1</text>
+<path class="line acc" d="M1300 816 L1300 506" marker-end="url(#ah-acc)"/>
+<circle class="badge" cx="1300" cy="600" r="11"/>
+<text class="badge-t" x="1300" y="605" text-anchor="middle">6</text>
+<rect class="pill" x="1179" y="729" width="113" height="22" rx="4"/>
+<text class="t-label accent-text" x="1235.5" y="744" text-anchor="middle">baca MB20, MB21</text>
+<path class="line acc" d="M520 862 L380 862" marker-end="url(#ah-acc)"/>
+<circle class="badge" cx="500" cy="862" r="11"/>
+<text class="badge-t" x="500" y="867" text-anchor="middle">5</text>
+<rect class="pill" x="386" y="835" width="100" height="22" rx="4"/>
+<text class="t-label accent-text" x="436" y="850" text-anchor="middle">solenoid Q0.x</text>
+<path class="line acc" d="M380 906 L520 906" marker-end="url(#ah-acc)"/>
+<rect class="pill" x="387" y="913" width="126" height="22" rx="4"/>
+<text class="t-label accent-text" x="450" y="928" text-anchor="middle">limit switch I0.x</text>
+</svg>
+</div>
+<p class="hint">Gambar lebar. Geser ke samping untuk melihat semuanya.</p>
+<section class="legend">
+<div>
+<h2>Skenario Simpan</h2>
+<ol>
+<li>Scan: pengguna menekan Simpan di HMI, scanner mengetik kode <code>LK...</code> dan Enter.</li>
+<li>API: HMI mengirim <code>POST /api/hmi/scan</code> (intent store) lewat HTTP.</li>
+<li>Pilih loker: dalam satu transaksi server memilih satu loker kosong secara acak, mencatat assignment, dan mengantre command di SQLite.</li>
+<li>Perintah M10: PLC runtime mengambil command (tiap 200 ms), menulis bit <code>M10.n</code> = 1, menahan 500 ms, lalu 0.</li>
+<li>PLC membuka solenoid dari tepi naik bit itu, pintu terbuka.</li>
+<li>Pintu tertutup: pengguna menaruh barang dan menutup pintu. Limit switch membuat <code>MB20</code> bit loker menjadi 1 (tertutup), runtime membacanya.</li>
+<li>Status: runtime menulis hasil ke SQLite (assignment menjadi tersimpan). HMI memolling tiap 1 detik, browser admin menerima SSE.</li>
+</ol>
+</div>
+<div>
+<h2>Cara membaca gambar</h2>
+<p><span class="sw acc"></span>Jalur kontrol ke PLC (S7 dan I/O lapangan), satu-satunya warna aksen.</p>
+<p><span class="sw"></span>HTTP, SSE, SQL, dan alur lain.</p>
+<ul>
+<li>Pintu di Merker: 0 = terbuka, 1 = tertutup.</li>
+<li>HMI VB hanya bicara HTTP ke server. Hanya proses loker-web yang memegang koneksi S7.</li>
+<li>Realtime memakai SSE di <code>/api/events</code>, bukan WebSocket.</li>
+<li>Tanpa Cloudflare Tunnel, sistem tetap penuh berfungsi di LAN.</li>
+</ul>
+</div>
+</section>
+</main>
+</body>
+</html>

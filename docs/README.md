@@ -6,6 +6,7 @@ Indeks singkat. Semua dokumen berbahasa Indonesia.
 
 - [ringkasan-untuk-klien.md](ringkasan-untuk-klien.md): ringkasan non-teknis untuk klien (fungsi, peran, keamanan, status).
 - [arsitektur.md](arsitektur.md): arsitektur sistem (monorepo, satu proses, realtime SSE, HMI, S7, data, deploy, keamanan, batasan).
+- [arsitektur-visual.html](arsitektur-visual.html): gambar arsitektur satu halaman (buka di browser, terang dan gelap). Versi gambar: [img/arsitektur.png](img/arsitektur.png).
 - [flowchart.md](flowchart.md): diagram alur sistem (gambaran besar, Simpan, Ambil, admin, status, PLC, startup, deploy).
 - [cara-kerja.md](cara-kerja.md): komponen, alur pengguna, tahap penyimpanan, komunikasi PLC.
 - [cara-kerja-kode.md](cara-kerja-kode.md): logika kode untuk developer (boot, request, state machine, loop PLC, realtime).

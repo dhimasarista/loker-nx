@@ -2,6 +2,8 @@
 
 Dokumen ini menjelaskan bagaimana sistem dibangun, untuk orang yang baru bergabung. Semua isi dicocokkan dengan kode. Untuk alur kerja langkah demi langkah lihat [flowchart.md](flowchart.md) dan [cara-kerja.md](cara-kerja.md). Untuk detail fungsi dan modul lihat [cara-kerja-kode.md](cara-kerja-kode.md).
 
+Gambar satu halaman dari scanner sampai PLC, ditambah auto-start dan deploy: [arsitektur-visual.html](arsitektur-visual.html) (buka di browser) atau [img/arsitektur.png](img/arsitektur.png).
+
 ## 1. Monorepo
 
 Repo memakai Nx dan pnpm workspace (`apps/*`, `packages/*`). Semua paket TypeScript berformat ESM (`"type": "module"`).
