@@ -1,3 +1,4 @@
+import { userLabel } from "@/lib/identity";
 import {
   adminResetPassword,
   changePassword,
@@ -47,7 +48,7 @@ export type TempPasswordState =
   | ActionState
   | {
       readonly status: "issued";
-      readonly email: string;
+      readonly label: string;
       readonly tempPassword: string;
     };
 
@@ -73,7 +74,7 @@ export function performSetUserDisabled(
   if (!result.ok) return errorState(result.message);
   return okState(
     disabled
-      ? `${result.value.email} dinonaktifkan`
-      : `${result.value.email} diaktifkan`,
+      ? `${userLabel(result.value)} dinonaktifkan`
+      : `${userLabel(result.value)} diaktifkan`,
   );
 }

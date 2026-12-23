@@ -21,10 +21,10 @@ import type { TempPasswordState } from "@/lib/server/account-service";
  */
 export function ResetPasswordDialog({
   userId,
-  email,
+  label,
 }: {
   userId: string;
-  email: string;
+  label: string;
 }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -66,7 +66,7 @@ export function ResetPasswordDialog({
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Reset password {email}</DialogTitle>
+          <DialogTitle>Reset password {label}</DialogTitle>
           <DialogDescription>
             {issued
               ? "Berikan password sementara ini ke pengguna. Password hanya tampil sekali dan wajib diganti saat masuk."

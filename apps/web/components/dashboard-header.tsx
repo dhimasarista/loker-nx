@@ -50,7 +50,7 @@ export function DashboardHeader({ user }: { user: Identity }) {
               {user.name}
             </span>
             <span className="max-w-[14rem] truncate text-xs text-muted-foreground">
-              {ROLE_LABEL[user.role]} · {user.email}
+              {ROLE_LABEL[user.role]} · {user.label}
             </span>
           </span>
           <span className="sr-only sm:hidden">

@@ -12,7 +12,7 @@ import {
   type NewSession,
 } from "@loker/core";
 
-export type AuthField = "name" | "email" | "password";
+export type AuthField = "name" | "email" | "nim" | "identifier" | "password";
 export type FieldErrors = Partial<Record<AuthField, string>>;
 
 export type AuthOutcome =
@@ -26,6 +26,8 @@ export type AuthOutcome =
 const FIELD_MESSAGES: Readonly<Record<AuthField, string>> = {
   name: "Nama wajib diisi, maksimal 100 karakter",
   email: "Email tidak valid",
+  nim: "NIM tidak valid",
+  identifier: "NIM atau email tidak valid",
   password: `Password minimal ${MIN_PASSWORD_LENGTH} karakter`,
 };
 
@@ -35,22 +37,27 @@ function failure(message: string, fieldErrors: FieldErrors = {}): AuthOutcome {
   return { ok: false, message, fieldErrors };
 }
 
+function isAuthField(field: unknown): field is AuthField {
+  return typeof field === "string" && field in FIELD_MESSAGES;
+}
+
 function fieldErrorsFrom(issues: readonly { path: PropertyKey[] }[]) {
   return issues.reduce<FieldErrors>((acc, issue) => {
     const field = issue.path[0];
-    if (field !== "name" && field !== "email" && field !== "password") {
-      return acc;
-    }
+    if (!isAuthField(field)) return acc;
     return acc[field] ? acc : { ...acc, [field]: FIELD_MESSAGES[field] };
   }, {});
 }
 
-export type LoginInput = { readonly email: string; readonly password: string };
+export type LoginInput = {
+  readonly identifier: string;
+  readonly password: string;
+};
 
 /**
- * Two limits before core login: email + IP (a stranger cannot lock someone
- * else out by failing their email) and IP alone (bounds the scrypt work one
- * device can trigger by rotating emails).
+ * Two limits before core login: identifier (NIM or email) + IP (a stranger
+ * cannot lock someone else out by failing their identifier) and IP alone
+ * (bounds the scrypt work one device can trigger by rotating identifiers).
  */
 export async function performLogin(
   db: Database,
@@ -69,7 +76,7 @@ export async function performLogin(
   const bySource = hitRateLimit(db, `login-ip:${ip}`, RATE_LIMITS.loginIp, now);
   const byAccount = hitRateLimit(
     db,
-    `login:${parsed.data.email}:${ip}`,
+    `login:${parsed.data.identifier}:${ip}`,
     RATE_LIMITS.login,
     now,
   );
@@ -81,7 +88,13 @@ export async function performLogin(
   return { ok: true, session: result.value.session };
 }
 
-export type RegisterInput = LoginInput & { readonly name: string };
+/** One identity per sign-up: the form sends the email or the NIM, not both. */
+export type RegisterInput = {
+  readonly name: string;
+  readonly email?: string;
+  readonly nim?: string;
+  readonly password: string;
+};
 
 /** Rate limit keyed by client IP, then core register. */
 export async function performRegister(
@@ -102,7 +115,12 @@ export async function performRegister(
   const result = await register(db, parsed.data, now);
   if (!result.ok) {
     const fieldErrors: FieldErrors =
-      result.code === "conflict" ? { email: result.message } : {};
+      result.code === "conflict"
+        ? {
+            [result.message.startsWith("NIM") ? "nim" : "email"]:
+              result.message,
+          }
+        : {};
     return failure(result.message, fieldErrors);
   }
   return { ok: true, session: result.value.session };

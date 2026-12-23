@@ -24,49 +24,75 @@ import { endSession, startSession } from "@/lib/server/session";
 export type AuthFormState = {
   readonly message: string | null;
   readonly fieldErrors: FieldErrors;
+  /** Echoed back so a failed submit keeps what was typed. */
+  readonly identifier: string;
   readonly email: string;
+  readonly nim: string;
   readonly name: string;
+  readonly method: RegisterMethod;
 };
+
+export type RegisterMethod = "email" | "nim";
+
+const BLANK_VALUES = {
+  identifier: "",
+  email: "",
+  nim: "",
+  name: "",
+  method: "email",
+} as const;
+
+function methodOf(formData: FormData): RegisterMethod {
+  return formText(formData, "method") === "nim" ? "nim" : "email";
+}
 
 export async function loginAction(
   _prev: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  const email = formText(formData, "email");
+  const identifier = formText(formData, "identifier");
   const outcome = await performLogin(
     await dbReady(),
-    { email, password: formText(formData, "password") },
+    { identifier, password: formText(formData, "password") },
     clientIp(await headers()),
     new Date(),
   );
-  return finish(outcome, formData, { email, name: "" });
+  return finish(outcome, formData, { identifier });
 }
 
 export async function registerAction(
   _prev: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  const email = formText(formData, "email");
+  const method = methodOf(formData);
   const name = formText(formData, "name");
+  const email = formText(formData, "email");
+  const nim = formText(formData, "nim");
+  // Only the chosen way is sent, so a hidden leftover cannot sign someone up twice.
   const outcome = await performRegister(
     await dbReady(),
-    { email, name, password: formText(formData, "password") },
+    {
+      name,
+      password: formText(formData, "password"),
+      ...(method === "nim" ? { nim } : { email }),
+    },
     clientIp(await headers()),
     new Date(),
   );
-  return finish(outcome, formData, { email, name });
+  return finish(outcome, formData, { email, nim, name, method });
 }
 
 async function finish(
   outcome: AuthOutcome,
   formData: FormData,
-  values: { email: string; name: string },
+  values: Partial<Omit<AuthFormState, "message" | "fieldErrors">>,
 ): Promise<AuthFormState> {
   if (!outcome.ok) {
     return {
+      ...BLANK_VALUES,
+      ...values,
       message: outcome.message,
       fieldErrors: outcome.fieldErrors,
-      ...values,
     };
   }
   await startSession(outcome.session);

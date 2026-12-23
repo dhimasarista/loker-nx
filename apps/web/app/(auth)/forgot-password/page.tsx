@@ -8,7 +8,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthShell
       title="Lupa password"
-      description="Masukkan email akunmu. Kami kirim tautan untuk membuat password baru."
+      description="Masukkan email akunmu. Kami kirim tautan untuk membuat password baru. Akun yang hanya memakai NIM: hubungi admin."
     >
       <ForgotPasswordForm />
       <p className="mt-2 text-center text-sm text-hero-muted">

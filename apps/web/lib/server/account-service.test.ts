@@ -96,10 +96,10 @@ describe("account service", () => {
       new Date(),
     );
     if (state.status !== "issued") throw new Error("not issued");
-    expect(state.email).toBe("budi@contoh.com");
+    expect(state.label).toBe("budi@contoh.com");
     const signedIn = await login(
       db,
-      { email: "budi@contoh.com", password: state.tempPassword },
+      { identifier: "budi@contoh.com", password: state.tempPassword },
       new Date(),
     );
     expect(signedIn.ok && signedIn.value.user.mustChangePassword).toBe(true);

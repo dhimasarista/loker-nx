@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock, Mail } from "lucide-react";
+import { IdCard, Lock } from "lucide-react";
 import Link from "next/link";
 import { useActionState } from "react";
 import { AuthButton, AuthField } from "@/components/auth/auth-field";
@@ -19,18 +19,22 @@ export function LoginForm({ next }: { next: string }) {
       <input type="hidden" name="next" value={next} />
       <div className="grid gap-1.5">
         <AuthField
-          id="login-email"
-          name="email"
-          type="email"
-          label="Email"
-          icon={Mail}
-          autoComplete="email"
-          defaultValue={state.email}
-          aria-invalid={errors.email ? true : undefined}
-          aria-describedby={errors.email ? "login-email-error" : undefined}
+          id="login-identifier"
+          name="identifier"
+          type="text"
+          label="NIM atau email"
+          icon={IdCard}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          defaultValue={state.identifier}
+          aria-invalid={errors.identifier ? true : undefined}
+          aria-describedby={
+            errors.identifier ? "login-identifier-error" : undefined
+          }
           required
         />
-        <FieldError id="login-email-error" message={errors.email} />
+        <FieldError id="login-identifier-error" message={errors.identifier} />
       </div>
       <div className="grid gap-1.5">
         <AuthField

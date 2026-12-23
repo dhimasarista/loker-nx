@@ -50,6 +50,36 @@ describe("performRegister", () => {
     });
   });
 
+  it("registers with a NIM only", async () => {
+    const outcome = await performRegister(
+      db,
+      { name: "Sari", nim: "0021001", password: PASSWORD },
+      "10.0.0.1",
+      new Date(),
+    );
+    expect(outcome.ok).toBe(true);
+  });
+
+  it("flags a bad or taken NIM on the nim field", async () => {
+    const bad = await performRegister(
+      db,
+      { name: "Sari", nim: "12ab5", password: PASSWORD },
+      "10.0.0.1",
+      new Date(),
+    );
+    expect(bad).toMatchObject({
+      ok: false,
+      fieldErrors: { nim: "NIM tidak valid" },
+    });
+    const input = { name: "Sari", nim: "0021001", password: PASSWORD };
+    await performRegister(db, input, "10.0.0.1", new Date());
+    const again = await performRegister(db, input, "10.0.0.2", new Date());
+    expect(again).toMatchObject({
+      ok: false,
+      fieldErrors: { nim: "NIM sudah terdaftar" },
+    });
+  });
+
   it("rate limits registrations per IP", async () => {
     const attempt = (i: number) =>
       performRegister(
@@ -85,7 +115,7 @@ describe("performLogin", () => {
   it("logs in with the right password", async () => {
     const outcome = await performLogin(
       db,
-      { email: "ADMIN@contoh.com ", password: PASSWORD },
+      { identifier: "ADMIN@contoh.com ", password: PASSWORD },
       "10.0.0.9",
       new Date(),
     );
@@ -95,39 +125,83 @@ describe("performLogin", () => {
   it("rejects a wrong password with a generic message", async () => {
     const outcome = await performLogin(
       db,
-      { email: "admin@contoh.com", password: "salah-salah" },
+      { identifier: "admin@contoh.com", password: "salah-salah" },
       "10.0.0.9",
       new Date(),
     );
     expect(outcome).toMatchObject({
       ok: false,
-      message: "Email atau password salah",
+      message: "NIM/email atau password salah",
     });
   });
 
   it("validates the fields before touching the database", async () => {
     const outcome = await performLogin(
       db,
-      { email: "x", password: "" },
+      { identifier: "x", password: "" },
       "10.0.0.9",
       new Date(),
     );
     expect(outcome).toMatchObject({
       ok: false,
       fieldErrors: {
-        email: "Email tidak valid",
+        identifier: "NIM atau email tidak valid",
         password: "Password wajib diisi",
       },
     });
   });
 
+  it("logs in with a NIM and rejects an unknown one with the same message", async () => {
+    await performRegister(
+      db,
+      { name: "Sari", nim: "0021001", password: PASSWORD },
+      "10.0.0.1",
+      new Date(),
+    );
+    const ok = await performLogin(
+      db,
+      { identifier: " 0021001 ", password: PASSWORD },
+      "10.0.0.9",
+      new Date(),
+    );
+    expect(ok.ok).toBe(true);
+    const wrong = await performLogin(
+      db,
+      { identifier: "0021001", password: "salah-salah" },
+      "10.0.0.9",
+      new Date(),
+    );
+    const ghost = await performLogin(
+      db,
+      { identifier: "7777777", password: PASSWORD },
+      "10.0.0.9",
+      new Date(),
+    );
+    expect(wrong).toMatchObject({
+      ok: false,
+      message: "NIM/email atau password salah",
+    });
+    expect(ghost).toEqual(wrong);
+  });
+
+  it("rate limits logins per NIM and IP", async () => {
+    const now = new Date();
+    const wrong = { identifier: "0021001", password: "salah-salah" };
+    for (let i = 0; i < 10; i++) await performLogin(db, wrong, "10.0.0.9", now);
+    const blocked = await performLogin(db, wrong, "10.0.0.9", now);
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) expect(blocked.message).toMatch(/Terlalu banyak/);
+    const otherIp = await performLogin(db, wrong, "10.0.0.10", now);
+    if (!otherIp.ok) expect(otherIp.message).not.toMatch(/Terlalu banyak/);
+  });
+
   it("rate limits logins per email", async () => {
     const now = new Date();
-    const wrong = { email: "admin@contoh.com", password: "salah-salah" };
+    const wrong = { identifier: "admin@contoh.com", password: "salah-salah" };
     for (let i = 0; i < 10; i++) await performLogin(db, wrong, "10.0.0.9", now);
     const blocked = await performLogin(
       db,
-      { email: "admin@contoh.com", password: PASSWORD },
+      { identifier: "admin@contoh.com", password: PASSWORD },
       "10.0.0.9",
       now,
     );

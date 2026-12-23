@@ -12,6 +12,7 @@ import {
   setUserDisabledAction,
   setUserRoleAction,
 } from "@/lib/actions/admin-actions";
+import { userLabel } from "@/lib/identity";
 import { ROLE_LABEL, formatDateTime } from "@/lib/labels";
 import { ActionButton } from "@/app/app/dashboard/_components/action-button";
 import { ResetPasswordDialog } from "./reset-password-dialog";
@@ -24,6 +25,17 @@ function UserStatus({ user }: { user: User }) {
   return <StatusChip tone="ok">Aktif</StatusChip>;
 }
 
+function UserIdentity({ user }: { user: User }) {
+  return (
+    <>
+      {user.nim ? <span className="block tabular-nums">{user.nim}</span> : null}
+      {user.email ? (
+        <span className="block break-all">{user.email}</span>
+      ) : null}
+    </>
+  );
+}
+
 function RoleAction({ user }: { user: User }) {
   if (user.role === "admin") {
     return (
@@ -32,7 +44,7 @@ function RoleAction({ user }: { user: User }) {
         label="Jadikan pengguna"
         fields={{ userId: user.id, role: "user" }}
         confirm={{
-          title: `Turunkan ${user.email}?`,
+          title: `Turunkan ${userLabel(user)}?`,
           description: "Akses admin akan dicabut.",
           confirmLabel: "Turunkan",
         }}
@@ -55,7 +67,7 @@ function RegenerateBarcode({ user }: { user: User }) {
       label="Barcode baru"
       fields={{ userId: user.id }}
       confirm={{
-        title: `Buat barcode baru untuk ${user.email}?`,
+        title: `Buat barcode baru untuk ${userLabel(user)}?`,
         description:
           "Barcode lama langsung tidak berlaku. Pengguna membuka barcode baru di halaman Status. Loker yang sedang dipakai tetap miliknya.",
         confirmLabel: "Buat barcode baru",
@@ -88,14 +100,14 @@ function UserActions({ user, isSelf }: { user: User; isSelf: boolean }) {
     <div className="flex flex-wrap items-start gap-2">
       <RoleAction user={user} />
       <RegenerateBarcode user={user} />
-      <ResetPasswordDialog userId={user.id} email={user.email} />
+      <ResetPasswordDialog userId={user.id} label={userLabel(user)} />
       <ActionButton
         action={setUserDisabledAction}
         label="Nonaktifkan"
         variant="destructive"
         fields={{ userId: user.id, disabled: "true" }}
         confirm={{
-          title: `Nonaktifkan ${user.email}?`,
+          title: `Nonaktifkan ${userLabel(user)}?`,
           description:
             "Pengguna dikeluarkan dari semua perangkat dan tidak bisa masuk. Riwayat dan audit tetap tersimpan. Bisa diaktifkan lagi kapan saja.",
           confirmLabel: "Nonaktifkan",
@@ -127,7 +139,12 @@ export function AdminUsersTable({
         </>
       ),
     },
-    { id: "email", header: "Email", sortKey: "email", cell: (u) => u.email },
+    {
+      id: "email",
+      header: "NIM / Email",
+      sortKey: "email",
+      cell: (u) => <UserIdentity user={u} />,
+    },
     {
       id: "barcode",
       header: "Barcode",
@@ -161,7 +178,7 @@ export function AdminUsersTable({
       getRowKey={(user) => user.id}
       page={page}
       searchLabel="Cari pengguna"
-      searchPlaceholder="Cari nama, email, atau barcode"
+      searchPlaceholder="Cari nama, NIM, email, atau barcode"
       emptyMessage="Belum ada pengguna."
     />
   );

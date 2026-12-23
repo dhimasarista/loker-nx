@@ -57,26 +57,26 @@ describe("login rate limits", () => {
     fill("login:admin@contoh.com:10.0.0.66", RATE_LIMITS.login, now);
     const stranger = await performLogin(
       db,
-      { email: "admin@contoh.com", password: PASSWORD },
+      { identifier: "admin@contoh.com", password: PASSWORD },
       "10.0.0.66",
       now,
     );
     expect(stranger).toMatchObject({ ok: false });
     const owner = await performLogin(
       db,
-      { email: "admin@contoh.com", password: PASSWORD },
+      { identifier: "admin@contoh.com", password: PASSWORD },
       "10.0.0.5",
       now,
     );
     expect(owner.ok).toBe(true);
   });
 
-  it("caps one source across rotating emails", async () => {
+  it("caps one source across rotating identifiers", async () => {
     const now = new Date();
     fill("login-ip:10.0.0.66", RATE_LIMITS.loginIp, now);
     const next = await performLogin(
       db,
-      { email: "admin@contoh.com", password: PASSWORD },
+      { identifier: "admin@contoh.com", password: PASSWORD },
       "10.0.0.66",
       now,
     );

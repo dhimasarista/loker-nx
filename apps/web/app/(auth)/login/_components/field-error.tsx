@@ -1,7 +1,7 @@
 export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} className="text-sm text-alert-cell">
+    <p id={id} role="alert" className="text-sm text-alert-cell">
       {message}
     </p>
   );
@@ -19,6 +19,9 @@ export function FormMessage({ message }: { message: string | null }) {
 export const EMPTY_AUTH_STATE = {
   message: null,
   fieldErrors: {},
+  identifier: "",
   email: "",
+  nim: "",
   name: "",
+  method: "email",
 } as const;

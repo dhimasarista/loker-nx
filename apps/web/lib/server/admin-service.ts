@@ -9,6 +9,7 @@ import {
   type Role,
   type User,
 } from "@loker/core";
+import { userLabel } from "@/lib/identity";
 import { errorState, okState, type ActionState } from "@/lib/action-state";
 
 type Admin = Pick<User, "id" | "role">;
@@ -60,7 +61,7 @@ export function adminRegenerateBarcode(
   const result = regenerateBarcode(db, userId, admin, now);
   return result.ok
     ? okState(
-        `Barcode baru untuk ${result.value.email}: ${result.value.barcode}`,
+        `Barcode baru untuk ${result.value.label}: ${result.value.barcode}`,
       )
     : errorState(result.message);
 }
@@ -90,11 +91,11 @@ export function adminSetRole(
       actor: admin.id,
       action: "role_change",
       result: "ok",
-      detail: `${result.value.email} -> ${input.role}`,
+      detail: `${userLabel(result.value)} -> ${input.role}`,
     },
     now,
   );
-  return okState(`${result.value.email} sekarang ${input.role}`);
+  return okState(`${userLabel(result.value)} sekarang ${input.role}`);
 }
 
 export type RewireInput = {

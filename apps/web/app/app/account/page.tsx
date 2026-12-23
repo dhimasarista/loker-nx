@@ -51,10 +51,18 @@ export default async function AccountPage() {
             </div>
           </div>
           <dl className="divide-y">
-            <div className="grid gap-1 px-4 py-3 sm:px-5">
-              <dt className="text-sm text-muted-foreground">Email</dt>
-              <dd className="break-all">{user.email}</dd>
-            </div>
+            {user.nim ? (
+              <div className="grid gap-1 px-4 py-3 sm:px-5">
+                <dt className="text-sm text-muted-foreground">NIM</dt>
+                <dd className="break-all tabular-nums">{user.nim}</dd>
+              </div>
+            ) : null}
+            {user.email ? (
+              <div className="grid gap-1 px-4 py-3 sm:px-5">
+                <dt className="text-sm text-muted-foreground">Email</dt>
+                <dd className="break-all">{user.email}</dd>
+              </div>
+            ) : null}
             <div className="grid gap-1 px-4 py-3 sm:px-5">
               <dt className="text-sm text-muted-foreground">Terdaftar</dt>
               <dd className="tabular-nums">{formatDateTime(user.createdAt)}</dd>

@@ -29,30 +29,38 @@ export const registerRequestSchema = z
     path: ["email"],
   });
 
+/** An identifier with "@" is an email, anything else a NIM. */
+const identifierSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(254)
+  .transform((value, ctx) => {
+    const kind = value.includes("@") ? "email" : "nim";
+    const parsed = (kind === "email" ? emailSchema : nimSchema).safeParse(
+      value,
+    );
+    if (!parsed.success) {
+      ctx.addIssue({ code: "custom", message: "invalid" });
+      return z.NEVER;
+    }
+    return { kind, value: parsed.data } as const;
+  });
+
 /**
- * One field for both: an identifier with "@" is an email, anything else a
- * NIM. The result carries the normalized value and which one it is.
+ * One field for both. The result carries the normalized identifier and which
+ * kind it is.
  */
 export const loginRequestSchema = z
   .object({
-    identifier: z.string().trim().min(1).max(254),
+    identifier: identifierSchema,
     password: z.string().min(1).max(128),
   })
-  .transform((value, ctx) => {
-    const kind = value.identifier.includes("@") ? "email" : "nim";
-    const parsed = (kind === "email" ? emailSchema : nimSchema).safeParse(
-      value.identifier,
-    );
-    if (!parsed.success) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["identifier"],
-        message: "invalid",
-      });
-      return z.NEVER;
-    }
-    return { kind, identifier: parsed.data, password: value.password } as const;
-  });
+  .transform((value) => ({
+    kind: value.identifier.kind,
+    identifier: value.identifier.value,
+    password: value.password,
+  }));
 
 export const listLockersResponseSchema = z.object({
   lockers: z.array(publicLockerSchema),

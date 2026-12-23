@@ -1,4 +1,4 @@
-import { findSessionUser, type Database } from "@loker/core";
+import { createUser, findSessionUser, type Database } from "@loker/core";
 import type { Mailer, MailMessage } from "@loker/mailer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addUser, useMemoryDb } from "@/test/helpers";
@@ -62,6 +62,31 @@ describe("performForgotPassword", () => {
       new Date(),
     );
     expect(outcome).toEqual({ ok: true, message: RESET_SENT_MESSAGE });
+    expect(sent).toEqual([]);
+  });
+
+  it("sends nothing for a NIM, and leaves NIM-only accounts to the admin reset", async () => {
+    const { mailer, sent } = fakeMailer();
+    const created = createUser(
+      db,
+      { nim: "2021001", name: "Sari", passwordHash: "x", role: "user" },
+      new Date(),
+    );
+    expect(created.ok).toBe(true);
+    const byNim = await performForgotPassword(
+      db,
+      mailer,
+      { email: "2021001", ip: "10.0.0.1", baseUrl: BASE },
+      new Date(),
+    );
+    expect(byNim).toEqual({ ok: false, message: "Email tidak valid" });
+    const byGuess = await performForgotPassword(
+      db,
+      mailer,
+      { email: "2021001@contoh.com", ip: "10.0.0.1", baseUrl: BASE },
+      new Date(),
+    );
+    expect(byGuess).toEqual({ ok: true, message: RESET_SENT_MESSAGE });
     expect(sent).toEqual([]);
   });
 
