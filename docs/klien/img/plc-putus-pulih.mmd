@@ -1,0 +1,9 @@
+flowchart TD
+    F["Baca atau tulis S7 gagal"] --> O["Link ditutup<br/>PLC dianggap offline"]
+    O --> E["Pintu unknown, event plc_offline<br/>scan HMI ditolak"]
+    O --> B["Sambung ulang: jeda 1, 2, 4, 8,<br/>lalu tiap 10 detik"]
+    B --> OK["Tersambung<br/>semua bit perintah ditulis 0"]
+    OK --> RD["Baca pintu, bandingkan<br/>dengan keadaan terakhir"]
+    RD --> ON["PLC online lagi<br/>scan diterima"]
+    O -.->|"offline lebih dari ALERT_AFTER_MS (60 detik)"| M1["Email ke semua admin"]
+    ON -.->|"setelah pulih"| M2["Email pulih ke admin"]

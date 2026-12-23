@@ -1,0 +1,8 @@
+stateDiagram-v2
+    [*] --> Normal
+    Normal --> Terbuka : pintu terbuka (waktu buka dicatat)
+    Terbuka --> Normal : tertutup sebelum 60 detik
+    Terbuka --> Peringatan : terbuka 60 detik (DOOR_OPEN_WARN_S)
+    Peringatan --> Tahan : semua pintu tertutup
+    Tahan --> Peringatan : pintu dibuka lagi
+    Tahan --> Normal : 3 detik berlalu (DOOR_CLEAR_HOLD_S)

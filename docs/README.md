@@ -5,6 +5,7 @@ Indeks singkat. Semua dokumen berbahasa Indonesia.
 ## Memahami sistem
 
 - [ringkasan-untuk-klien.md](ringkasan-untuk-klien.md): ringkasan non-teknis untuk klien (fungsi, peran, keamanan, status).
+- [klien/](klien/README.md): sumber dokumen klien lengkap (HTML) dan cara membangun PDF-nya.
 - [arsitektur.md](arsitektur.md): arsitektur sistem (monorepo, satu proses, realtime SSE, HMI, S7, data, deploy, keamanan, batasan).
 - [arsitektur-visual.html](arsitektur-visual.html): gambar arsitektur satu halaman (buka di browser, terang dan gelap). Versi gambar: [img/arsitektur.png](img/arsitektur.png).
 - [flowchart.md](flowchart.md): diagram alur sistem (gambaran besar, Simpan, Ambil, admin, status, PLC, startup, deploy).

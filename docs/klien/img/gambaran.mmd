@@ -1,0 +1,17 @@
+flowchart TB
+    U["Pengguna<br/>barcode LK..."] --> SC["Scanner USB<br/>(mengetik kode)"]
+    SC --> HMI["HMI<br/>web /hmi atau LokerHmi.exe VB"]
+    BR["Browser HP / admin"] -->|"jaringan lokal"| PC
+    BR -->|"internet"| CF["Cloudflare Tunnel<br/>cloudflared"]
+    CF -->|"localhost:3000"| PC
+    HMI -->|"HTTP JSON /api/hmi/*"| PC
+    subgraph PC["PC lokasi: satu proses loker-web"]
+        WEB["Web Next.js + API + SSE"]
+        RT["PLC runtime<br/>(S7 client)"]
+        DB[("SQLite<br/>data/loker.db")]
+        WEB <--> DB
+        RT <--> DB
+    end
+    PC -->|"S7 PUT/GET port 102, bit Merker"| PLC["PLC Siemens S7-1200"]
+    PLC --> IO["6 loker:<br/>solenoid, sensor pintu, lampu"]
+    PC -.->|"SMTP"| MAIL["Email:<br/>lupa password, alert PLC"]

@@ -1,0 +1,14 @@
+stateDiagram-v2
+    [*] --> Tersedia
+    Tersedia --> Menyimpan : scan Simpan (loker dipilih acak)
+    Menyimpan --> Menyimpan : scan Simpan lagi (pintu dibuka ulang)
+    Menyimpan --> Tersimpan : pintu terbuka lalu tertutup
+    Menyimpan --> Mengambil : scan Ambil
+    Tersimpan --> Mengambil : scan Ambil
+    Mengambil --> Mengambil : scan Ambil lagi (pintu dibuka ulang)
+    Mengambil --> Tersedia : pintu terbuka lalu tertutup
+    Menyimpan --> Tersedia : admin Lepas loker
+    Tersimpan --> Tersedia : admin Lepas loker
+    Mengambil --> Tersedia : admin Lepas loker
+    Tersedia --> Nonaktif : admin Nonaktifkan
+    Nonaktif --> Tersedia : admin Aktifkan

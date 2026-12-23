@@ -1,0 +1,4 @@
+{"theme":"neutral","themeVariables":{"fontFamily":"Segoe UI, Arial, sans-serif","fontSize":"16px"},
+ "flowchart":{"useMaxWidth":false,"htmlLabels":true,"nodeSpacing":40,"rankSpacing":40},
+ "sequence":{"useMaxWidth":false,"wrap":true,"width":210,"actorMargin":8,"messageMargin":38,"boxMargin":8,"messageFontSize":17,"actorFontSize":17,"noteFontSize":17,"messageAlign":"center","mirrorActors":false,"showSequenceNumbers":false},
+ "state":{"useMaxWidth":false}}

@@ -1,0 +1,10 @@
+flowchart TD
+    A["Admin di halaman Kelola"] --> B{"Tombol?"}
+    B -->|"Buka pintu"| C["requestAdminUnlock<br/>PLC loop harus berjalan"]
+    C --> D["Antre command intent open<br/>pulse M10, status tidak berubah"]
+    D --> E{"Loker ada pemakai?"}
+    E -->|"ya"| F["Selesai<br/>tahap tetap"]
+    E -->|"tidak"| G["Pintu tertutup lagi<br/>PLC runtime pulse M11 sekali<br/>(lampu mati)"]
+    B -->|"Lepas loker"| H["releaseLockerByAdmin"]
+    H --> I["Assignment dilepas, loker Tersedia<br/>command lama dibatalkan"]
+    I --> J["Antre command intent take<br/>pulse M11, bersihkan latch dan lampu"]

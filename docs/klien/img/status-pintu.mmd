@@ -1,0 +1,8 @@
+stateDiagram-v2
+    [*] --> Unknown
+    Unknown --> Terbuka : bacaan pertama, bit 0
+    Unknown --> Tertutup : bacaan pertama, bit 1
+    Terbuka --> Tertutup : bit 1 stabil 500 ms (event door_closed, tahap berpindah)
+    Tertutup --> Terbuka : bit 0 stabil 500 ms (event door_open)
+    Terbuka --> Unknown : PLC offline
+    Tertutup --> Unknown : PLC offline

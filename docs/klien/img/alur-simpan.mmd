@@ -1,0 +1,23 @@
+sequenceDiagram
+    actor P as Pengguna
+    participant H as HMI
+    participant A as loker-web (API)
+    participant D as SQLite
+    participant R as PLC runtime
+    participant L as PLC dan loker
+
+    P->>H: tekan Simpan, scan barcode
+    H->>A: POST /api/hmi/scan (code, intent store)
+    A->>D: satu transaksi: cek barcode dan PLC online
+    A->>D: pilih loker kosong acak, buat assignment menyimpan
+    A->>D: antre command unlock (intent store)
+    A-->>H: label loker, nama depan, instruksi
+    H-->>P: Taruh barangmu, lalu tutup pintu
+    R->>D: ambil command pending (tiap 200 ms)
+    R->>L: pulse bit M10 selama 500 ms
+    L-->>L: solenoid membuka pintu
+    R->>L: baca MB20, pintu terbaca terbuka
+    P->>L: menaruh barang, menutup pintu
+    R->>L: baca MB20, pintu terbaca tertutup
+    R->>D: applyDoorStates, event door_closed
+    D-->>D: assignment menjadi tersimpan, loker tetap terpakai

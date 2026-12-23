@@ -59,3 +59,6 @@ deploy/windows/*.exe
 *.db-wal
 *.db-shm
 *.log
+
+# PDF dokumentasi klien (hasil build, tidak di-commit)
+/dist-klien/
