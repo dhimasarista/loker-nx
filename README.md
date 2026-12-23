@@ -27,6 +27,7 @@ pnpm format:check
 
 Alur demo: daftar di web dan buka halaman Status untuk melihat barcode, lalu Simpan dan Ambil lewat layar HMI ([docs/hmi.md](docs/hmi.md)). Simulator membuka pintu dan menutupnya lagi setelah 5 detik, dan penutupan itu memindahkan tahap (tersimpan, lalu dilepas). Pada database kosong, demo mengisi enam loker dan pengguna demo1 sampai demo8@loker.local.
 
+- Flowchart sistem (diagram alur dari gambaran besar sampai deploy): [docs/flowchart.md](docs/flowchart.md)
 - Cara kerja sistem (komponen, alur, tahap penyimpanan, komunikasi PLC): [docs/cara-kerja.md](docs/cara-kerja.md)
 - Kontrak runtime: [docs/runtime-contract.md](docs/runtime-contract.md)
 - Operasional dan deployment: [docs/operasional.md](docs/operasional.md) (alur barcode, upgrade dari pemesanan), skrip di `deploy/windows`
