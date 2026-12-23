@@ -48,7 +48,7 @@ type AuditRow = {
 export function listAudit(db: Database, limit = 100): AuditEntry[] {
   const rows = db
     .prepare(
-      `SELECT a.id, COALESCE(u.email, a.actor) AS actor, a.action, a.locker_id,
+      `SELECT a.id, COALESCE(u.email, u.nim, a.actor) AS actor, a.action, a.locker_id,
               a.result, a.detail, a.created_at
        FROM audit_log a LEFT JOIN users u ON u.id = a.actor
        ORDER BY a.id DESC LIMIT ?`,

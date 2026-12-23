@@ -20,15 +20,15 @@ type AuditListRow = {
 const LIKE = "LIKE ? ESCAPE '\\'";
 
 const SPEC: PageSpec<AuditListRow, AuditEntry> = {
-  select: `a.id, COALESCE(u.email, a.actor) AS actor, a.action, a.locker_id,
+  select: `a.id, COALESCE(u.email, u.nim, a.actor) AS actor, a.action, a.locker_id,
            a.result, a.detail, a.created_at`,
   from: "FROM audit_log a LEFT JOIN users u ON u.id = a.actor",
-  searchWhere: `(COALESCE(u.email, a.actor) ${LIKE} OR a.action ${LIKE}
+  searchWhere: `(COALESCE(u.email, u.nim, a.actor) ${LIKE} OR a.action ${LIKE}
     OR a.locker_id ${LIKE} OR a.result ${LIKE} OR a.detail ${LIKE})`,
   searchParams: 5,
   sortColumns: {
     time: "a.id",
-    actor: "COALESCE(u.email, a.actor) COLLATE NOCASE",
+    actor: "COALESCE(u.email, u.nim, a.actor) COLLATE NOCASE",
     action: "a.action",
     locker: "a.locker_id",
     result: "a.result",

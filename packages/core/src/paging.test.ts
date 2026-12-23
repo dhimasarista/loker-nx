@@ -14,7 +14,14 @@ import {
   queryUsers,
   type Database,
 } from "./index.js";
-import { addUser, at, freshDb, holdLocker, T0 } from "./test-helpers.js";
+import {
+  addNimUser,
+  addUser,
+  at,
+  freshDb,
+  holdLocker,
+  T0,
+} from "./test-helpers.js";
 
 function seedAudit(db: Database, count: number) {
   for (let i = 0; i < count; i++) {
@@ -150,6 +157,14 @@ describe("queryAudit", () => {
     expect(found.items[0]?.actor).toBe("cari@contoh.com");
   });
 
+  it("shows the NIM as actor for an account without an email", () => {
+    const db = freshDb(1);
+    const user = addNimUser(db, "2021555");
+    appendAudit(db, { actor: user.id, action: "login", result: "ok" }, T0);
+    const found = queryAudit(db, { q: "2021555" });
+    expect(found.items.map((e) => e.actor)).toEqual(["2021555"]);
+  });
+
   it("sorts only by whitelisted columns", () => {
     const db = freshDb(1);
     seedAudit(db, 10);
@@ -197,6 +212,16 @@ describe("queryUsers", () => {
     expect(queryUsers(db, { q: "warga1", size: 50 }).total).toBe(11);
   });
 
+  it("finds an account by NIM and lists it without an email", () => {
+    const db = freshDb(1);
+    addNimUser(db, "2021777");
+    addUser(db, "budi@kantor.id");
+    const found = queryUsers(db, { q: "2021777" });
+    expect(found.items).toHaveLength(1);
+    expect(found.items[0]).toMatchObject({ nim: "2021777", email: null });
+    expect(queryUsers(db, { sort: "email" }).total).toBe(2);
+  });
+
   it("sorts by name in both directions and falls back on bad keys", () => {
     const db = freshDb(1);
     for (const n of ["bayu", "Adi", "citra"]) addUser(db, `${n}@x.id`);
@@ -221,6 +246,14 @@ describe("queryUsers", () => {
 });
 
 describe("queryLockers", () => {
+  it("shows a NIM as holder and finds the locker by it", () => {
+    const db = freshDb(2);
+    holdLocker(db, addNimUser(db, "2021999").id, "A02");
+    expect(queryLockers(db, { q: "2021999" }).items).toMatchObject([
+      { id: "A02", holder: "2021999" },
+    ]);
+  });
+
   it("pages lockers and shows the holder", () => {
     const db = freshDb(6);
     const user = addUser(db, "pemegang@x.id");

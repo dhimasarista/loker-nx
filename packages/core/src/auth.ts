@@ -7,6 +7,7 @@ import { createSession, type NewSession } from "./sessions.js";
 import {
   createUser,
   findUserByEmail,
+  findUserByNim,
   setUserRole,
   stripHash,
   type User,
@@ -19,6 +20,8 @@ function firstIssue(error: { issues: readonly { path: PropertyKey[] }[] }) {
   const messages: Record<string, string> = {
     name: "Nama wajib diisi",
     email: "Email tidak valid",
+    nim: "NIM tidak valid",
+    identifier: "NIM atau email tidak valid",
     password: "Password minimal 8 karakter",
   };
   return messages[field] ?? "Data tidak valid";
@@ -38,6 +41,7 @@ export async function register(
     db,
     {
       email: parsed.data.email,
+      nim: parsed.data.nim,
       name: parsed.data.name,
       passwordHash,
       role: "user",
@@ -62,8 +66,13 @@ export async function login(
   now: Date,
 ): Promise<Result<AuthSuccess>> {
   const parsed = loginRequestSchema.safeParse(raw);
-  if (!parsed.success) return fail("validation_failed", "Email tidak valid");
-  const found = findUserByEmail(db, parsed.data.email);
+  if (!parsed.success)
+    return fail("validation_failed", firstIssue(parsed.error));
+  const { kind, identifier } = parsed.data;
+  const found =
+    kind === "email"
+      ? findUserByEmail(db, identifier)
+      : findUserByNim(db, identifier);
   const valid = await verifyPassword(
     parsed.data.password,
     found?.passwordHash ?? (await dummyPasswordHash()),
@@ -75,11 +84,11 @@ export async function login(
         actor: found?.id ?? "anonymous",
         action: "login",
         result: "denied",
-        detail: found ? null : parsed.data.email,
+        detail: found ? null : identifier,
       },
       now,
     );
-    return fail("unauthorized", "Email atau password salah");
+    return fail("unauthorized", "NIM/email atau password salah");
   }
   const user = stripHash(found);
   // Only after the password matched, so a disabled account is not revealed

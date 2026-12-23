@@ -7,7 +7,9 @@ export type Role = "user" | "admin";
 
 export type User = {
   readonly id: string;
-  readonly email: string;
+  /** At least one of email and nim is set. */
+  readonly email: string | null;
+  readonly nim: string | null;
   readonly name: string;
   readonly role: Role;
   readonly createdAt: string;
@@ -21,7 +23,8 @@ export type User = {
 
 type UserRow = {
   id: string;
-  email: string;
+  email: string | null;
+  nim: string | null;
   name: string;
   role: Role;
   created_at: string;
@@ -35,6 +38,7 @@ function toUser(row: UserRow): User {
   return {
     id: row.id,
     email: row.email,
+    nim: row.nim,
     name: row.name,
     role: row.role,
     createdAt: row.created_at,
@@ -50,6 +54,7 @@ export function stripHash(user: User & { passwordHash: string }): User {
   return {
     id: user.id,
     email: user.email,
+    nim: user.nim,
     name: user.name,
     role: user.role,
     createdAt: user.createdAt,
@@ -59,8 +64,18 @@ export function stripHash(user: User & { passwordHash: string }): User {
   };
 }
 
+/** What to show for a person in lists, titles and logs: email, else NIM. */
+export function userLabel(user: {
+  readonly email: string | null;
+  readonly nim: string | null;
+}): string {
+  return user.email ?? user.nim ?? "";
+}
+
 export type NewUser = {
-  readonly email: string;
+  /** Give an email, a NIM, or both; already normalized. */
+  readonly email?: string | null | undefined;
+  readonly nim?: string | null | undefined;
   readonly name: string;
   readonly passwordHash: string;
   readonly role: Role;
@@ -71,13 +86,21 @@ export function createUser(
   input: NewUser,
   now: Date,
 ): Result<User> {
-  const exists = db
-    .prepare("SELECT 1 FROM users WHERE email = ?")
-    .get(input.email);
-  if (exists) return fail("conflict", "Email sudah terdaftar");
+  const email = input.email ?? null;
+  const nim = input.nim ?? null;
+  if (email === null && nim === null) {
+    return fail("validation_failed", "Isi NIM atau email");
+  }
+  if (email !== null && findUserByEmail(db, email)) {
+    return fail("conflict", "Email sudah terdaftar");
+  }
+  if (nim !== null && findUserByNim(db, nim)) {
+    return fail("conflict", "NIM sudah terdaftar");
+  }
   const row: UserRow = {
     id: randomUUID(),
-    email: input.email,
+    email,
+    nim,
     name: input.name,
     role: input.role,
     created_at: iso(now),
@@ -87,11 +110,12 @@ export function createUser(
     barcode: newUniqueBarcode(db),
   };
   db.prepare(
-    `INSERT INTO users (id, email, name, password_hash, role, created_at, barcode)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO users (id, email, nim, name, password_hash, role, created_at, barcode)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     row.id,
     row.email,
+    row.nim,
     row.name,
     row.password_hash,
     row.role,
@@ -106,6 +130,15 @@ export function findUserByEmail(
   email: string,
 ): (User & { readonly passwordHash: string }) | null {
   const row = db.prepare("SELECT * FROM users WHERE email = ?").get(email) as
+    UserRow | undefined;
+  return row ? { ...toUser(row), passwordHash: row.password_hash } : null;
+}
+
+export function findUserByNim(
+  db: Database,
+  nim: string,
+): (User & { readonly passwordHash: string }) | null {
+  const row = db.prepare("SELECT * FROM users WHERE nim = ?").get(nim) as
     UserRow | undefined;
   return row ? { ...toUser(row), passwordHash: row.password_hash } : null;
 }
@@ -183,7 +216,7 @@ export function updatePasswordHash(
 export function listAdminEmails(db: Database): string[] {
   const rows = db
     .prepare(
-      "SELECT email FROM users WHERE role = 'admin' AND disabled_at IS NULL ORDER BY created_at",
+      "SELECT email FROM users WHERE role = 'admin' AND disabled_at IS NULL AND email IS NOT NULL ORDER BY created_at",
     )
     .all() as { email: string }[];
   return rows.map((r) => r.email);

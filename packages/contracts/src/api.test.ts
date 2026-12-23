@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   apiErrorSchema,
   listLockersResponseSchema,
+  NIM_MAX_LENGTH,
+  NIM_MIN_LENGTH,
   loginRequestSchema,
+  nimSchema,
   registerRequestSchema,
   unlockResponseSchema,
 } from "./index.js";
@@ -64,13 +67,82 @@ describe("registerRequestSchema", () => {
   });
 });
 
+describe("nimSchema", () => {
+  it("keeps digits as text, leading zeros included", () => {
+    expect(nimSchema.parse("  0012345 ")).toBe("0012345");
+  });
+
+  it.each(["12a45", "12 345", "12-345", "", "1234", "٣٤٥٦٧"])(
+    "rejects %j",
+    (value) => {
+      expect(nimSchema.safeParse(value).success).toBe(false);
+    },
+  );
+
+  it("accepts the shortest and the longest length", () => {
+    expect(nimSchema.safeParse("1".repeat(NIM_MIN_LENGTH)).success).toBe(true);
+    expect(nimSchema.safeParse("1".repeat(NIM_MAX_LENGTH)).success).toBe(true);
+    expect(nimSchema.safeParse("1".repeat(NIM_MAX_LENGTH + 1)).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("registerRequestSchema with a NIM", () => {
+  const base = { name: "Sari", password: "rahasia-123" };
+
+  it("accepts a NIM without an email", () => {
+    const parsed = registerRequestSchema.parse({ ...base, nim: " 2021001 " });
+    expect(parsed.nim).toBe("2021001");
+    expect(parsed.email).toBeUndefined();
+  });
+
+  it("requires at least one of email or NIM", () => {
+    expect(registerRequestSchema.safeParse(base).success).toBe(false);
+  });
+
+  it("rejects a bad NIM and points at the nim field", () => {
+    const result = registerRequestSchema.safeParse({ ...base, nim: "12ab" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path[0]).toBe("nim");
+  });
+});
+
 describe("loginRequestSchema", () => {
   it("requires a non-empty password", () => {
     const result = loginRequestSchema.safeParse({
-      email: "budi@contoh.com",
+      identifier: "budi@contoh.com",
       password: "",
     });
     expect(result.success).toBe(false);
+  });
+
+  it("reads an identifier with @ as a lowercase email", () => {
+    const parsed = loginRequestSchema.parse({
+      identifier: "  Budi@Contoh.com ",
+      password: "x",
+    });
+    expect(parsed).toMatchObject({
+      kind: "email",
+      identifier: "budi@contoh.com",
+    });
+  });
+
+  it("reads any other identifier as a NIM", () => {
+    const parsed = loginRequestSchema.parse({
+      identifier: " 2021001 ",
+      password: "x",
+    });
+    expect(parsed).toMatchObject({ kind: "nim", identifier: "2021001" });
+  });
+
+  it.each(["bukan-email@", "abc", "12"])("rejects identifier %j", (value) => {
+    const result = loginRequestSchema.safeParse({
+      identifier: value,
+      password: "x",
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path[0]).toBe("identifier");
   });
 });
 

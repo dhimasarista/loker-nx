@@ -26,15 +26,30 @@ export function openDatabase(path: string): Database {
   return db;
 }
 
+/**
+ * Foreign keys are off while migrating: rebuilding a table other tables point
+ * at (DROP + RENAME) would otherwise cascade-delete their rows. Each step
+ * checks the keys before it commits, so a bad rebuild rolls back.
+ */
 function migrate(db: Database): void {
   const row = db.prepare("PRAGMA user_version").get() as {
     user_version: number;
   };
-  for (let v = row.user_version; v < MIGRATIONS.length; v++) {
-    transaction(db, () => {
-      db.exec(MIGRATIONS[v]!);
-      db.exec(`PRAGMA user_version = ${v + 1}`);
-    });
+  if (row.user_version >= MIGRATIONS.length) return;
+  db.exec("PRAGMA foreign_keys = OFF");
+  try {
+    for (let v = row.user_version; v < MIGRATIONS.length; v++) {
+      transaction(db, () => {
+        db.exec(MIGRATIONS[v]!);
+        const broken = db.prepare("PRAGMA foreign_key_check").all();
+        if (broken.length > 0) {
+          throw new Error(`migration ${v + 1} breaks a foreign key`);
+        }
+        db.exec(`PRAGMA user_version = ${v + 1}`);
+      });
+    }
+  } finally {
+    db.exec("PRAGMA foreign_keys = ON");
   }
 }
 
@@ -60,4 +75,3 @@ export function transaction<T>(db: Database, fn: () => T): T {
 export function backupTo(db: Database, targetPath: string): void {
   db.exec(`VACUUM INTO '${targetPath.replaceAll("'", "''")}'`);
 }
-

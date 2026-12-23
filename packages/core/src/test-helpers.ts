@@ -28,6 +28,21 @@ export function addUser(
   return result.value;
 }
 
+/** An account that signs in with a NIM and has no email. */
+export function addNimUser(
+  db: Database,
+  nim: string,
+  role: Role = "user",
+): User {
+  const result = createUser(
+    db,
+    { nim, name: `mhs${nim}`, passwordHash: "x", role },
+    T0,
+  );
+  if (!result.ok) throw new Error(result.message);
+  return result.value;
+}
+
 export function plcUp(db: Database, now = T0): void {
   recordHeartbeat(db, true, now);
 }

@@ -11,7 +11,7 @@ import {
   resetPassword,
 } from "./index.js";
 import { hashPassword } from "./password.js";
-import { addUser, at, freshDb, T0 } from "./test-helpers.js";
+import { addNimUser, addUser, at, freshDb, T0 } from "./test-helpers.js";
 import { updatePasswordHash } from "./users.js";
 
 async function withPassword(email: string, password: string) {
@@ -44,6 +44,23 @@ describe("password resets", () => {
     });
   });
 
+  it("sends nothing for a NIM-only account, whether asked by NIM or by email", () => {
+    const db = freshDb(1);
+    addNimUser(db, "2021001");
+    expect(createPasswordReset(db, "2021001", T0)).toBeNull();
+    expect(createPasswordReset(db, "2021001@x.id", T0)).toBeNull();
+    expect(
+      db.prepare("SELECT count(*) AS n FROM password_resets").get(),
+    ).toEqual({ n: 0 });
+  });
+
+  it("leaves NIM-only admins out of the alert recipients", () => {
+    const db = freshDb(1);
+    addNimUser(db, "2021001", "admin");
+    addUser(db, "ops@x.id", "admin");
+    expect(listAdminEmails(db)).toEqual(["ops@x.id"]);
+  });
+
   it("sets the new password, burns the token and ends all sessions", async () => {
     const { db, user } = await withPassword("budi@example.com", "lama12345");
     const session = createSession(db, user.id, T0);
@@ -56,7 +73,7 @@ describe("password resets", () => {
       (
         await login(
           db,
-          { email: "budi@example.com", password: "baru12345" },
+          { identifier: "budi@example.com", password: "baru12345" },
           at(2000),
         )
       ).ok,

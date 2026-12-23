@@ -16,6 +16,7 @@ import {
   findUserById,
   findUserWithHash,
   updatePasswordHash,
+  userLabel,
   type User,
 } from "./users.js";
 
@@ -93,7 +94,7 @@ export async function adminResetPassword(
   actor: Actor,
   userId: string,
   now: Date,
-): Promise<Result<{ email: string; tempPassword: string }>> {
+): Promise<Result<{ label: string; tempPassword: string }>> {
   const denied = adminOnly(actor);
   if (denied) return denied;
   if (userId === actor.id) {
@@ -115,11 +116,11 @@ export async function adminResetPassword(
         actor: actor.id,
         action: "admin_password_reset",
         result: "ok",
-        detail: user.email,
+        detail: userLabel(user),
       },
       now,
     );
-    return ok({ email: user.email, tempPassword });
+    return ok({ label: userLabel(user), tempPassword });
   });
 }
 
@@ -171,7 +172,7 @@ export function setUserDisabled(
         actor: actor.id,
         action: disabled ? "user_disable" : "user_enable",
         result: "ok",
-        detail: user.email,
+        detail: userLabel(user),
       },
       now,
     );
@@ -188,7 +189,7 @@ export function regenerateBarcode(
   userId: string,
   actor: Actor,
   now: Date,
-): Result<{ email: string; barcode: string }> {
+): Result<{ label: string; barcode: string }> {
   const denied = adminOnly(actor);
   if (denied) return denied;
   return transaction(db, () => {
@@ -205,10 +206,10 @@ export function regenerateBarcode(
         actor: actor.id,
         action: "barcode_regenerate",
         result: "ok",
-        detail: user.email,
+        detail: userLabel(user),
       },
       now,
     );
-    return ok({ email: user.email, barcode });
+    return ok({ label: userLabel(user), barcode });
   });
 }

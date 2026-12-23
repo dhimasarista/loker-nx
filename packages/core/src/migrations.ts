@@ -277,4 +277,32 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE lockers ADD COLUMN door_open_at TEXT;
   ALTER TABLE lockers ADD COLUMN door_closed_at TEXT;
   `,
+  // NIM login (2026-12-23): an account has an email, a NIM, or both. Email
+  // becomes nullable, which SQLite only allows by rebuilding the table; the
+  // data, barcode index and every foreign key into users stay as they are
+  // (migrate() switches foreign keys off for the rebuild and checks them
+  // before commit). Old accounts keep their email and get a NULL nim.
+  `
+  CREATE TABLE users_next (
+    id TEXT PRIMARY KEY,
+    email TEXT UNIQUE,
+    nim TEXT,
+    name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('user', 'admin')),
+    created_at TEXT NOT NULL,
+    must_change_password INTEGER NOT NULL DEFAULT 0,
+    disabled_at TEXT,
+    barcode TEXT,
+    CHECK (email IS NOT NULL OR nim IS NOT NULL)
+  );
+  INSERT INTO users_next
+    (id, email, nim, name, password_hash, role, created_at, must_change_password, disabled_at, barcode)
+  SELECT id, email, NULL, name, password_hash, role, created_at, must_change_password, disabled_at, barcode
+  FROM users;
+  DROP TABLE users;
+  ALTER TABLE users_next RENAME TO users;
+  CREATE UNIQUE INDEX users_barcode ON users (barcode);
+  CREATE UNIQUE INDEX users_nim ON users (nim);
+  `,
 ];

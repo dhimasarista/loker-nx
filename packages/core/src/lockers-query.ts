@@ -24,12 +24,12 @@ const LIKE = "LIKE ? ESCAPE '\\'";
 
 const SPEC: PageSpec<LockerListRow, LockerView> = {
   select:
-    "l.id, l.label, l.status, l.door, l.coil, l.door_input, u.email AS holder, a.phase",
+    "l.id, l.label, l.status, l.door, l.coil, l.door_input, COALESCE(u.email, u.nim) AS holder, a.phase",
   from: `FROM lockers l
     LEFT JOIN assignments a ON a.locker_id = l.id AND a.status = 'active'
     LEFT JOIN users u ON u.id = a.user_id`,
-  searchWhere: `(l.id ${LIKE} OR l.label ${LIKE} OR u.email ${LIKE})`,
-  searchParams: 3,
+  searchWhere: `(l.id ${LIKE} OR l.label ${LIKE} OR u.email ${LIKE} OR u.nim ${LIKE})`,
+  searchParams: 4,
   sortColumns: {
     id: "l.id",
     label: "l.label COLLATE NOCASE",

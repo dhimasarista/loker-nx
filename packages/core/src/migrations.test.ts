@@ -333,3 +333,123 @@ describe("door polarity migration", () => {
     db.close();
   });
 });
+
+/** A database as the release before NIM login left it: accounts with their data. */
+function beforeNim(): string {
+  const dir = mkdtempSync(join(tmpdir(), "loker-migrate-"));
+  dirs.push(dir);
+  const file = join(dir, "loker.db");
+  const db = new DatabaseSync(file);
+  const before = MIGRATIONS.findIndex((sql) => sql.includes("users_next"));
+  for (const sql of MIGRATIONS.slice(0, before)) db.exec(sql);
+  db.exec(`PRAGMA user_version = ${before}`);
+  const user = db.prepare(
+    `INSERT INTO users (id, email, name, password_hash, role, created_at, barcode, must_change_password)
+     VALUES (?, ?, ?, 'hash', ?, ?, ?, ?)`,
+  );
+  user.run("u1", "budi@x.io", "Budi", "user", T0.toISOString(), "BC1", 1);
+  user.run("u2", "sari@x.io", "Sari", "admin", T0.toISOString(), "BC2", 0);
+  db.prepare(
+    "INSERT INTO sessions (id, user_id, created_at, expires_at) VALUES ('s1', 'u1', ?, ?)",
+  ).run(T0.toISOString(), at(DAY).toISOString());
+  db.prepare(
+    "INSERT INTO password_resets (token_hash, user_id, created_at, expires_at) VALUES ('t1', 'u1', ?, ?)",
+  ).run(T0.toISOString(), at(DAY).toISOString());
+  db.prepare(
+    "INSERT INTO lockers (id, label, coil, door_input, status) VALUES ('A01', 'LOKER-01', 0, 0, 'assigned')",
+  ).run();
+  db.prepare(
+    `INSERT INTO assignments (id, locker_id, user_id, starts_at, status, phase)
+     VALUES ('r1', 'A01', 'u1', ?, 'active', 'stored')`,
+  ).run(T0.toISOString());
+  db.close();
+  return file;
+}
+
+describe("NIM login migration", () => {
+  const count = (db: ReturnType<typeof openDatabase>, table: string) =>
+    (db.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
+
+  it("keeps every account and everything that points at it", () => {
+    const db = openDatabase(beforeNim());
+    const rows = db
+      .prepare(
+        "SELECT id, email, nim, name, password_hash, role, barcode, must_change_password FROM users ORDER BY id",
+      )
+      .all();
+    expect(rows).toEqual([
+      {
+        id: "u1",
+        email: "budi@x.io",
+        nim: null,
+        name: "Budi",
+        password_hash: "hash",
+        role: "user",
+        barcode: "BC1",
+        must_change_password: 1,
+      },
+      {
+        id: "u2",
+        email: "sari@x.io",
+        nim: null,
+        name: "Sari",
+        password_hash: "hash",
+        role: "admin",
+        barcode: "BC2",
+        must_change_password: 0,
+      },
+    ]);
+    expect(count(db, "sessions")).toBe(1);
+    expect(count(db, "password_resets")).toBe(1);
+    expect(count(db, "assignments")).toBe(1);
+    expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    db.close();
+  });
+
+  it("leaves foreign keys on and the old rules in force", () => {
+    const db = openDatabase(beforeNim());
+    expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({
+      foreign_keys: 1,
+    });
+    const insertUser = db.prepare(
+      `INSERT INTO users (id, email, nim, name, password_hash, role, created_at)
+       VALUES (?, ?, ?, 'N', 'h', 'user', ?)`,
+    );
+    const t = T0.toISOString();
+    expect(() => insertUser.run("x1", "budi@x.io", null, t)).toThrow(/UNIQUE/);
+    expect(() =>
+      db
+        .prepare(
+          "INSERT INTO sessions (id, user_id, created_at, expires_at) VALUES ('s9', 'nobody', ?, ?)",
+        )
+        .run(t, t),
+    ).toThrow(/FOREIGN KEY/);
+    db.prepare("DELETE FROM users WHERE id = 'u1'").run();
+    expect(count(db, "sessions")).toBe(0);
+    expect(count(db, "assignments")).toBe(0);
+    db.close();
+  });
+
+  it("allows a NIM-only account, many NULLs, and no duplicate NIM", () => {
+    const db = openDatabase(beforeNim());
+    const insertUser = db.prepare(
+      `INSERT INTO users (id, email, nim, name, password_hash, role, created_at)
+       VALUES (?, ?, ?, 'N', 'h', 'user', ?)`,
+    );
+    const t = T0.toISOString();
+    insertUser.run("n1", null, "2021001", t);
+    insertUser.run("n2", null, "2021002", t);
+    expect(() => insertUser.run("n3", null, "2021001", t)).toThrow(/UNIQUE/);
+    expect(() => insertUser.run("n4", null, null, t)).toThrow(/CHECK/);
+    db.close();
+  });
+
+  it("runs once: reopening changes nothing", () => {
+    const file = beforeNim();
+    openDatabase(file).close();
+    const db = openDatabase(file);
+    expect(count(db, "users")).toBe(2);
+    expect(count(db, "sessions")).toBe(1);
+    db.close();
+  });
+});

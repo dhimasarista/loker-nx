@@ -4,18 +4,55 @@ import { publicLockerSchema } from "./locker.js";
 
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
 
+/** NIM length bounds; change here to adapt to another campus. */
+export const NIM_MIN_LENGTH = 5;
+export const NIM_MAX_LENGTH = 20;
+
+/** Digits only, kept as text so leading zeros survive. */
+export const nimSchema = z
+  .string()
+  .trim()
+  .regex(/^[0-9]+$/)
+  .min(NIM_MIN_LENGTH)
+  .max(NIM_MAX_LENGTH);
+
 export const MIN_PASSWORD_LENGTH = 8;
 
-export const registerRequestSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  email: emailSchema,
-  password: z.string().min(MIN_PASSWORD_LENGTH).max(128),
-});
+export const registerRequestSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    email: emailSchema.optional(),
+    nim: nimSchema.optional(),
+    password: z.string().min(MIN_PASSWORD_LENGTH).max(128),
+  })
+  .refine((value) => value.email !== undefined || value.nim !== undefined, {
+    path: ["email"],
+  });
 
-export const loginRequestSchema = z.object({
-  email: emailSchema,
-  password: z.string().min(1).max(128),
-});
+/**
+ * One field for both: an identifier with "@" is an email, anything else a
+ * NIM. The result carries the normalized value and which one it is.
+ */
+export const loginRequestSchema = z
+  .object({
+    identifier: z.string().trim().min(1).max(254),
+    password: z.string().min(1).max(128),
+  })
+  .transform((value, ctx) => {
+    const kind = value.identifier.includes("@") ? "email" : "nim";
+    const parsed = (kind === "email" ? emailSchema : nimSchema).safeParse(
+      value.identifier,
+    );
+    if (!parsed.success) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["identifier"],
+        message: "invalid",
+      });
+      return z.NEVER;
+    }
+    return { kind, identifier: parsed.data, password: value.password } as const;
+  });
 
 export const listLockersResponseSchema = z.object({
   lockers: z.array(publicLockerSchema),

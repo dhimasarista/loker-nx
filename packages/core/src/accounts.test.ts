@@ -34,7 +34,7 @@ async function withPassword(
 }
 
 function signIn(db: Database, email: string, password: string, now = T0) {
-  return login(db, { email, password }, now);
+  return login(db, { identifier: email, password }, now);
 }
 
 describe("password rules", () => {
@@ -133,7 +133,7 @@ describe("adminResetPassword", () => {
 
     const result = await adminResetPassword(db, admin, budi.id, at(1000));
     if (!result.ok) throw new Error(result.message);
-    expect(result.value.email).toBe("budi@x.id");
+    expect(result.value.label).toBe("budi@x.id");
     expect(findSessionUser(db, session.token, at(1000))).toBeNull();
     expect(isPasswordResetUsable(db, link.token, at(1000))).toBe(false);
     expect((await signIn(db, "budi@x.id", "lama-12345")).ok).toBe(false);

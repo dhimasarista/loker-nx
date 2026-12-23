@@ -57,7 +57,7 @@ export function createPasswordReset(
       now,
     );
   });
-  return { token, email: user.email, name: user.name, expiresAt };
+  return { token, email, name: user.name, expiresAt };
 }
 
 type ResetRow = { user_id: string; expires_at: string; used_at: string | null };

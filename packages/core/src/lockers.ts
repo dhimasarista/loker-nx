@@ -75,7 +75,7 @@ export function hasActiveAssignment(db: Database, lockerId: string): boolean {
 export function listLockers(db: Database): LockerView[] {
   const rows = db
     .prepare(
-      `SELECT l.*, u.email AS holder, a.phase
+      `SELECT l.*, COALESCE(u.email, u.nim) AS holder, a.phase
        FROM lockers l
        LEFT JOIN assignments a ON a.locker_id = l.id AND a.status = 'active'
        LEFT JOIN users u ON u.id = a.user_id

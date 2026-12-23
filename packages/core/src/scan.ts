@@ -9,7 +9,7 @@ import { DOOR_OPEN_MESSAGE, listDoorWarnings } from "./door-warning.js";
 import { getPlcStatus } from "./plc-status.js";
 import { RATE_LIMITS, hitRateLimit } from "./rate-limit.js";
 import { fail, iso, ok, type Result } from "./result.js";
-import { findUserByBarcode } from "./users.js";
+import { findUserByBarcode, userLabel } from "./users.js";
 
 /** What the user picked on the HMI before scanning. */
 export type ScanIntent = "store" | "retrieve";
@@ -107,7 +107,7 @@ export function scanBarcode(
           actor: options.stationActor ?? "station",
           action: "scan_denied",
           result: "denied",
-          detail: user ? `disabled ${user.email}` : "unknown barcode",
+          detail: user ? `disabled ${userLabel(user)}` : "unknown barcode",
         },
         now,
       );
